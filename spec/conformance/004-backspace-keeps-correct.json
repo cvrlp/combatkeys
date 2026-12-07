@@ -1,0 +1,13 @@
+{
+  "name": "backspace cannot delete correctly typed text",
+  "rulesVersion": 1,
+  "text": "ab",
+  "events": [
+    { "key": "a", "t": 0 }, { "key": "Backspace", "t": 100 }, { "key": "b", "t": 200 }
+  ],
+  "expected": {
+    "correctLength": 2, "wrong": "", "finished": true,
+    "totalKeystrokes": 2, "correctKeystrokes": 2, "durationMs": 200,
+    "wpm": 120, "rawWpm": 120, "accuracy": 1, "progress": 1
+  }
+}

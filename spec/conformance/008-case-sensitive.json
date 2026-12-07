@@ -1,0 +1,13 @@
+{
+  "name": "keys are case-sensitive",
+  "rulesVersion": 1,
+  "text": "Ab",
+  "events": [
+    { "key": "a", "t": 0 }, { "key": "Backspace", "t": 100 }, { "key": "A", "t": 200 }, { "key": "b", "t": 300 }
+  ],
+  "expected": {
+    "correctLength": 2, "wrong": "", "finished": true,
+    "totalKeystrokes": 3, "correctKeystrokes": 2, "durationMs": 300,
+    "wpm": 80, "rawWpm": 120, "accuracy": 0.67, "progress": 1
+  }
+}

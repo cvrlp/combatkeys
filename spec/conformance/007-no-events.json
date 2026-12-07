@@ -1,0 +1,11 @@
+{
+  "name": "no keystrokes",
+  "rulesVersion": 1,
+  "text": "abc",
+  "events": [],
+  "expected": {
+    "correctLength": 0, "wrong": "", "finished": false,
+    "totalKeystrokes": 0, "correctKeystrokes": 0, "durationMs": 0,
+    "wpm": 0, "rawWpm": 0, "accuracy": 0, "progress": 0
+  }
+}

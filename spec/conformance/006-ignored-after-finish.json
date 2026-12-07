@@ -1,0 +1,13 @@
+{
+  "name": "keys after finishing are ignored",
+  "rulesVersion": 1,
+  "text": "ab",
+  "events": [
+    { "key": "a", "t": 0 }, { "key": "b", "t": 250 }, { "key": "c", "t": 400 }
+  ],
+  "expected": {
+    "correctLength": 2, "wrong": "", "finished": true,
+    "totalKeystrokes": 2, "correctKeystrokes": 2, "durationMs": 250,
+    "wpm": 96, "rawWpm": 96, "accuracy": 1, "progress": 1
+  }
+}

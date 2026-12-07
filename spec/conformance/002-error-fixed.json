@@ -1,0 +1,14 @@
+{
+  "name": "a fixed mistake still costs accuracy",
+  "rulesVersion": 1,
+  "text": "cat",
+  "events": [
+    { "key": "c", "t": 0 }, { "key": "x", "t": 100 }, { "key": "Backspace", "t": 200 },
+    { "key": "a", "t": 300 }, { "key": "t", "t": 400 }
+  ],
+  "expected": {
+    "correctLength": 3, "wrong": "", "finished": true,
+    "totalKeystrokes": 4, "correctKeystrokes": 3, "durationMs": 400,
+    "wpm": 90, "rawWpm": 120, "accuracy": 0.75, "progress": 1
+  }
+}

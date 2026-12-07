@@ -1,0 +1,15 @@
+{
+  "name": "wrong characters are capped at 10",
+  "rulesVersion": 1,
+  "text": "a",
+  "events": [
+    { "key": "x", "t": 0 }, { "key": "x", "t": 100 }, { "key": "x", "t": 200 }, { "key": "x", "t": 300 },
+    { "key": "x", "t": 400 }, { "key": "x", "t": 500 }, { "key": "x", "t": 600 }, { "key": "x", "t": 700 },
+    { "key": "x", "t": 800 }, { "key": "x", "t": 900 }, { "key": "x", "t": 1000 }, { "key": "x", "t": 1100 }
+  ],
+  "expected": {
+    "correctLength": 0, "wrong": "xxxxxxxxxx", "finished": false,
+    "totalKeystrokes": 12, "correctKeystrokes": 0, "durationMs": 1100,
+    "wpm": 0, "rawWpm": 130.91, "accuracy": 0, "progress": 0
+  }
+}

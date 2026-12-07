@@ -1,0 +1,14 @@
+{
+  "name": "perfect typing",
+  "rulesVersion": 1,
+  "text": "hi there",
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": "t", "t": 300 },
+    { "key": "h", "t": 400 }, { "key": "e", "t": 500 }, { "key": "r", "t": 600 }, { "key": "e", "t": 700 }
+  ],
+  "expected": {
+    "correctLength": 8, "wrong": "", "finished": true,
+    "totalKeystrokes": 8, "correctKeystrokes": 8, "durationMs": 700,
+    "wpm": 137.14, "rawWpm": 137.14, "accuracy": 1, "progress": 1
+  }
+}

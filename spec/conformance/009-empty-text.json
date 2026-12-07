@@ -1,0 +1,11 @@
+{
+  "name": "an empty text never finishes and treats every key as wrong",
+  "rulesVersion": 1,
+  "text": "",
+  "events": [{ "key": "a", "t": 100 }],
+  "expected": {
+    "correctLength": 0, "wrong": "a", "finished": false,
+    "totalKeystrokes": 1, "correctKeystrokes": 0, "durationMs": 100,
+    "wpm": 0, "rawWpm": 120, "accuracy": 0, "progress": 0
+  }
+}

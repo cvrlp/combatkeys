@@ -1,0 +1,13 @@
+{
+  "name": "a mistake blocks progress until fixed",
+  "rulesVersion": 1,
+  "text": "cat",
+  "events": [
+    { "key": "c", "t": 0 }, { "key": "x", "t": 100 }, { "key": "a", "t": 200 }, { "key": "t", "t": 300 }
+  ],
+  "expected": {
+    "correctLength": 1, "wrong": "xat", "finished": false,
+    "totalKeystrokes": 4, "correctKeystrokes": 1, "durationMs": 300,
+    "wpm": 40, "rawWpm": 160, "accuracy": 0.25, "progress": 0.33
+  }
+}
