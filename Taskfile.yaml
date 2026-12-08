@@ -42,3 +42,9 @@ tasks:
     dir: backend
     cmds:
       - docker run --rm -v "{{.TASKFILE_DIR}}/backend:/src" -w /src sqlc/sqlc:1.31.1 generate
+
+  db:seed:
+    desc: Load the typing texts into the database
+    dir: backend
+    cmds:
+      - go run ./cmd/seed
