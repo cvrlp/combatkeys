@@ -1,0 +1,23 @@
+import { BACKSPACE } from "@combatkeys/engine";
+
+export interface KeyLike {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  isComposing: boolean;
+}
+
+export function toEngineKey(e: KeyLike): string | null {
+  if (e.isComposing) return null;
+  if (e.metaKey) return null;
+
+  const altGr = e.ctrlKey && e.altKey;
+  if (e.ctrlKey && !altGr) return null;
+
+  if (e.key === "Backspace") {
+    return e.ctrlKey || e.altKey ? null : BACKSPACE;
+  }
+
+  return e.key.length === 1 ? e.key : null;
+}

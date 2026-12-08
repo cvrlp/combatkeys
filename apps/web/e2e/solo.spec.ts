@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { openTypingTest } from "./helpers";
+
+test("typing the passage perfectly shows 100% accuracy", async ({ page }) => {
+  const { text } = await openTypingTest(page);
+  await page.keyboard.type(text);
+  await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
+  await expect(page.getByTestId("result-accuracy")).toHaveText("100%");
+  await expect(page.getByTestId("result-wpm")).toBeVisible();
+});
+
+test("a mistake blocks progress until it's fixed", async ({ page }) => {
+  const { area, text } = await openTypingTest(page);
+  await page.keyboard.type(text[0] === "#" ? "%" : "#");
+  await expect(area.locator("span").first()).toHaveAttribute("data-status", "incorrect");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(text);
+  await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
+  await expect(page.getByTestId("result-accuracy")).toHaveText("99%");
+});
+
+test("pasting does nothing", async ({ page }) => {
+  const { area } = await openTypingTest(page);
+  await page.keyboard.press("Control+V");
+  await expect(area.locator("span").first()).toHaveAttribute("data-status", "current");
+});
+
+test("clicking outside the text doesn't stop typing", async ({ page }) => {
+  const { text } = await openTypingTest(page);
+  await page.keyboard.type(text.slice(0, 5));
+  await page.getByTestId("instruments").click();
+  await page.keyboard.type(text.slice(5));
+  await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
+});
+
+test("typing works after clicking Restart", async ({ page }) => {
+  const { area, text } = await openTypingTest(page);
+  await page.getByTestId("restart").click();
+  await expect(area).not.toHaveAttribute("data-text", text);
+  const next = await area.getAttribute("data-text");
+  if (!next) throw new Error("typing area has no data-text");
+  await page.keyboard.type(next);
+  await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
+  await expect(page.getByTestId("result-accuracy")).toHaveText("100%");
+});
+
+test("keys typed into a text field stay in that field", async ({ page }) => {
+  const { area } = await openTypingTest(page);
+  await page.evaluate(() => {
+    const input = document.createElement("input");
+    input.dataset.testid = "probe";
+    document.body.append(input);
+  });
+  const probe = page.getByTestId("probe");
+  await probe.click();
+  await page.keyboard.type("ab");
+  await expect(probe).toHaveValue("ab");
+  await expect(area.locator("span").first()).toHaveAttribute("data-status", "current");
+});

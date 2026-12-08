@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@custom-variant typing (&:where([data-typing] *));
+
+:root {
+  color-scheme: dark;
+  --theme-font: var(--font-ubuntu);
+  --theme-bg: #0c0c0c;
+  --theme-main: #b7976a;
+  --theme-caret: #bebebe;
+  --theme-sub: #404040;
+  --theme-sub-alt: #121212;
+  --theme-text: #d3c2c3;
+  --theme-error: #9d7b7d;
+  --theme-error-extra: #a78587;
+}
+
+@theme {
+  --color-*: initial;
+  --container-page: 96rem;
+}
+
+@theme inline {
+  --color-surface: var(--theme-bg);
+  --color-panel: var(--theme-sub-alt);
+  --color-accent: var(--theme-main);
+  --color-caret: var(--theme-caret);
+  --color-muted: var(--theme-sub);
+  --color-fg: var(--theme-text);
+  --color-error: var(--theme-error);
+  --color-error-dim: var(--theme-error-extra);
+  --font-sans: var(--theme-font), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--theme-bg);
+  color: var(--theme-text);
+}
