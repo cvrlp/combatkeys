@@ -48,3 +48,21 @@ tasks:
     dir: backend
     cmds:
       - go run ./cmd/seed
+
+  generate:api:
+    desc: Generate the Go server code from the OpenAPI contract
+    dir: backend
+    cmds:
+      - go generate ./...
+
+  generate:
+    desc: Run every code generator
+    cmds:
+      - task: generate:sql
+      - task: generate:api
+
+  dev:api:
+    desc: Run the API server
+    dir: backend
+    cmds:
+      - go run ./cmd/server

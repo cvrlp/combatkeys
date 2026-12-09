@@ -1,0 +1,359 @@
+openapi: 3.0.3
+info:
+  title: CombatKeys API
+  version: 0.1.0
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Is the process running
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Status"
+
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Can the process reach the database
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Status"
+        "503":
+          $ref: "#/components/responses/Error"
+
+  /v1/session:
+    post:
+      operationId: createSession
+      summary: Start a guest session, or return the current one
+      description: >
+        Returns the player for a valid session cookie. Otherwise creates a guest
+        player and sets the session cookie.
+      security:
+        - {}
+        - session: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Player"
+        "201":
+          description: A new guest player, with the session cookie set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: The current player
+      responses:
+        "200":
+          $ref: "#/components/responses/Player"
+        "401":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateMe
+      summary: Change the nickname or the ghost consent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMe"
+      responses:
+        "200":
+          $ref: "#/components/responses/Player"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteMe
+      summary: Delete the player and all their data
+      responses:
+        "204":
+          description: Deleted, and the session cookie cleared.
+        "401":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/texts/random:
+    get:
+      operationId: getRandomText
+      summary: A random active text
+      security: []
+      parameters:
+        - name: exclude
+          in: query
+          description: A text id to avoid, usually the one just typed.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Text"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/results:
+    post:
+      operationId: submitResult
+      summary: Save a finished solo test, scored by the server
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: "^[A-Za-z0-9_-]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewResult"
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "201":
+          $ref: "#/components/responses/Result"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "415":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me/results:
+    get:
+      operationId: listMyResults
+      summary: The current player's results, newest first
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+security:
+  - session: []
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: ck_session
+
+  responses:
+    Status:
+      description: The status.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Status"
+    Player:
+      description: The player.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Player"
+    Result:
+      description: The result.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Result"
+    Error:
+      description: An error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Status:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_request
+            - invalid_events
+            - invalid_idempotency_key
+            - invalid_nickname
+            - no_session
+            - text_not_found
+            - body_too_large
+            - unsupported_media_type
+            - not_finished
+            - implausible_result
+            - not_implemented
+            - not_ready
+            - no_texts
+            - internal
+        message:
+          type: string
+
+    Player:
+      type: object
+      additionalProperties: false
+      required: [id, nickname, ghostConsent, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nickname:
+          type: string
+        ghostConsent:
+          type: boolean
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    UpdateMe:
+      type: object
+      additionalProperties: false
+      properties:
+        nickname:
+          type: string
+        ghostConsent:
+          type: boolean
+
+    Text:
+      type: object
+      additionalProperties: false
+      required: [id, body, source, license]
+      properties:
+        id:
+          type: string
+        body:
+          type: string
+        source:
+          type: string
+        license:
+          type: string
+          enum: [public-domain, original]
+
+    Keystroke:
+      type: object
+      additionalProperties: false
+      required: [key, t]
+      properties:
+        key:
+          type: string
+        t:
+          type: integer
+          format: int64
+          minimum: 0
+
+    NewResult:
+      type: object
+      additionalProperties: false
+      required: [textId, events]
+      properties:
+        textId:
+          type: string
+        events:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            $ref: "#/components/schemas/Keystroke"
+
+    Result:
+      type: object
+      additionalProperties: false
+      required: [id, textId, mode, rulesVersion, wpm, rawWpm, accuracy, durationMs, vsGhosts, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        textId:
+          type: string
+        mode:
+          type: string
+          enum: [solo, race]
+        rulesVersion:
+          type: integer
+        wpm:
+          type: number
+          format: double
+        rawWpm:
+          type: number
+          format: double
+        accuracy:
+          type: number
+          format: double
+        durationMs:
+          type: integer
+          format: int64
+        vsGhosts:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ResultList:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Result"
