@@ -27,7 +27,6 @@ const (
 	ErrorCodeNoSession             ErrorCode = "no_session"
 	ErrorCodeNoTexts               ErrorCode = "no_texts"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
-	ErrorCodeNotImplemented        ErrorCode = "not_implemented"
 	ErrorCodeNotReady              ErrorCode = "not_ready"
 	ErrorCodeTextNotFound          ErrorCode = "text_not_found"
 	ErrorCodeUnsupportedMediaType  ErrorCode = "unsupported_media_type"
@@ -55,8 +54,6 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeNoTexts:
 		return true
 	case ErrorCodeNotFinished:
-		return true
-	case ErrorCodeNotImplemented:
 		return true
 	case ErrorCodeNotReady:
 		return true

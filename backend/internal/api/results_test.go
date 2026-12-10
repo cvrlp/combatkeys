@@ -1,0 +1,224 @@
+package api_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/content"
+	"github.com/cvrlp/combatkeys/backend/internal/engine"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
+)
+
+const (
+	sampleTextID = "text-a"
+	sampleText   = "the quick brown fox"
+)
+
+func seedText(t *testing.T, st *store.Store) {
+	t.Helper()
+	err := st.SyncTexts(t.Context(), []content.Text{{ID: sampleTextID, Body: sampleText, Source: "Test", License: "original"}})
+	if err != nil {
+		t.Fatalf("SyncTexts: %v", err)
+	}
+}
+
+func newGuest(t *testing.T, srv *httptest.Server) *http.Client {
+	t.Helper()
+	client := withJar(t, srv)
+	if res := doWith(t, client, http.MethodPost, srv.URL+"/v1/session", nil, nil); res.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /v1/session: status %d, want 201", res.StatusCode)
+	}
+	return client
+}
+
+func typePerfectly(text string, gapMs int64) []engine.Keystroke {
+	events := make([]engine.Keystroke, len(text))
+	for i := range len(text) {
+		events[i] = engine.Keystroke{Key: text[i : i+1], T: int64(i) * gapMs}
+	}
+	return events
+}
+
+func resultBody(textID string, events []engine.Keystroke) map[string]any {
+	return map[string]any{"textId": textID, "events": events}
+}
+
+func submit(t *testing.T, srv *httptest.Server, client *http.Client, key string, body any) *http.Response {
+	t.Helper()
+	data, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := http.Header{"Content-Type": {"application/json"}}
+	if key != "" {
+		header.Set("Idempotency-Key", key)
+	}
+	return doWith(t, client, http.MethodPost, srv.URL+"/v1/results", header, bytes.NewReader(data))
+}
+
+func submitOK(t *testing.T, srv *httptest.Server, client *http.Client, key string, events []engine.Keystroke) apigen.Result {
+	t.Helper()
+	res := submit(t, srv, client, key, resultBody(sampleTextID, events))
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /v1/results with key %s: status %d, want 201", key, res.StatusCode)
+	}
+	return decode[apigen.Result](t, res)
+}
+
+func TestSubmitResult(t *testing.T) {
+	t.Parallel()
+	srv, st, _ := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+
+	events := slices.Insert(typePerfectly(sampleText, 100), 1,
+		engine.Keystroke{Key: "x", T: 50},
+		engine.Keystroke{Key: engine.Backspace, T: 60},
+	)
+	state, err := engine.Replay(sampleText, events)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := engine.ComputeStats(state)
+
+	got := submitOK(t, srv, client, "key-1", events)
+	if got.TextID != sampleTextID || got.Mode != apigen.ResultModeSolo || got.RulesVersion != engine.RulesVersion || got.VsGhosts ||
+		got.Wpm != want.WPM || got.RawWpm != want.RawWPM || got.Accuracy != want.Accuracy || got.DurationMs != want.DurationMs {
+		t.Errorf("saved %+v, want stats %+v", got, want)
+	}
+
+	tied := typePerfectly(sampleText, 100)
+	tied[2].T = tied[1].T
+	second := submitOK(t, srv, client, "key-2", tied)
+
+	res := doWith(t, client, http.MethodGet, srv.URL+"/v1/me/results", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /v1/me/results: status %d, want 200", res.StatusCode)
+	}
+	list := decode[apigen.ResultList](t, res)
+	if len(list.Results) != 2 || list.Results[0].ID != second.ID || list.Results[1].ID != got.ID {
+		t.Errorf("history %+v, want %s then %s", list.Results, second.ID, got.ID)
+	}
+}
+
+func TestSubmitResultIdempotency(t *testing.T) {
+	t.Parallel()
+	srv, st, _ := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+	events := typePerfectly(sampleText, 100)
+	body := resultBody(sampleTextID, events)
+
+	first := submitOK(t, srv, client, "same-key", events)
+	res := submit(t, srv, client, "same-key", body)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("retry: status %d, want 200", res.StatusCode)
+	}
+	if retry := decode[apigen.Result](t, res); retry.ID != first.ID {
+		t.Errorf("retry returned %s, want the first result %s", retry.ID, first.ID)
+	}
+
+	wantError(t, submit(t, srv, client, "", body), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
+	for _, key := range []string{"bad key!", strings.Repeat("a", 65)} {
+		wantError(t, submit(t, srv, client, key, body), http.StatusBadRequest, apigen.ErrorCodeInvalidIdempotencyKey)
+	}
+	if res := submit(t, srv, client, strings.Repeat("a", 64), body); res.StatusCode != http.StatusCreated {
+		t.Errorf("a 64-character key: status %d, want 201", res.StatusCode)
+	}
+}
+
+func TestSubmitResultRejects(t *testing.T) {
+	t.Parallel()
+	srv, st, pool := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+	perfect := typePerfectly(sampleText, 100)
+
+	backwards := slices.Clone(perfect)
+	backwards[2].T = backwards[1].T - 1
+	afterFinish := append(slices.Clone(perfect), engine.Keystroke{Key: "x", T: 2000})
+
+	cases := []struct {
+		name   string
+		client *http.Client
+		body   any
+		status int
+		code   apigen.ErrorCode
+	}{
+		{"no session", srv.Client(), resultBody(sampleTextID, perfect), http.StatusUnauthorized, apigen.ErrorCodeNoSession},
+		{"unknown text", client, resultBody("missing", perfect), http.StatusNotFound, apigen.ErrorCodeTextNotFound},
+		{"client-sent stats", client, map[string]any{"textId": sampleTextID, "events": perfect, "wpm": 999}, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest},
+		{"time goes backwards", client, resultBody(sampleTextID, backwards), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
+		{"an event after the finish", client, resultBody(sampleTextID, afterFinish), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
+		{"not finished", client, resultBody(sampleTextID, perfect[:5]), http.StatusUnprocessableEntity, apigen.ErrorCodeNotFinished},
+		{"too fast", client, resultBody(sampleTextID, typePerfectly(sampleText, 1)), http.StatusUnprocessableEntity, apigen.ErrorCodeImplausibleResult},
+	}
+	for i, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			wantError(t, submit(t, srv, c.client, fmt.Sprintf("key-%d", i), c.body), c.status, c.code)
+		})
+	}
+
+	var n int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM results").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("%d results stored after only rejected submissions, want 0", n)
+	}
+}
+
+func TestListMyResults(t *testing.T) {
+	t.Parallel()
+	srv, st, _ := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+	list := func(query string) *http.Response {
+		return doWith(t, client, http.MethodGet, srv.URL+"/v1/me/results"+query, nil, nil)
+	}
+	count := func(query string) int {
+		t.Helper()
+		res := list(query)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("GET /v1/me/results%s: status %d, want 200", query, res.StatusCode)
+		}
+		got := decode[apigen.ResultList](t, res)
+		if got.Results == nil {
+			t.Fatalf("GET /v1/me/results%s: results is null, want a list", query)
+		}
+		return len(got.Results)
+	}
+
+	if n := count(""); n != 0 {
+		t.Errorf("a new player has %d results, want 0", n)
+	}
+
+	events := typePerfectly(sampleText, 100)
+	var last apigen.Result
+	for i := range 21 {
+		last = submitOK(t, srv, client, fmt.Sprintf("key-%d", i), events)
+	}
+	submitOK(t, srv, newGuest(t, srv), "key-0", events)
+
+	if n := count(""); n != 20 {
+		t.Errorf("without a limit: %d results, want 20", n)
+	}
+	if n := count("?limit=100"); n != 21 {
+		t.Errorf("with limit=100: %d results, want 21, all of them this player's", n)
+	}
+	res := list("?limit=1")
+	if got := decode[apigen.ResultList](t, res); len(got.Results) != 1 || got.Results[0].ID != last.ID {
+		t.Errorf("with limit=1: %+v, want only the newest result %s", got.Results, last.ID)
+	}
+	for _, query := range []string{"?limit=0", "?limit=101"} {
+		wantError(t, list(query), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
+	}
+	wantError(t, do(t, srv, http.MethodGet, "/v1/me/results", nil, nil), http.StatusUnauthorized, apigen.ErrorCodeNoSession)
+}

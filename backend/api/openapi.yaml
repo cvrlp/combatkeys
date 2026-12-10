@@ -241,7 +241,6 @@ components:
             - unsupported_media_type
             - not_finished
             - implausible_result
-            - not_implemented
             - not_ready
             - no_texts
             - internal
