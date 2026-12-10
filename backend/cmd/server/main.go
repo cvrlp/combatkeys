@@ -42,7 +42,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 
 	srv := &http.Server{
 		Addr:              cfg.addr,
-		Handler:           api.NewHandler(store.New(pool), api.Config{WebOrigin: cfg.webOrigin}, logger),
+		Handler:           api.NewHandler(store.New(pool), api.Config{WebOrigin: cfg.webOrigin, CookieDomain: cfg.cookieDomain}, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}

@@ -1,0 +1,66 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
+)
+
+func (s *server) GetMe(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requirePlayer(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, toAPIPlayer(p))
+}
+
+func (s *server) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requirePlayer(w, r)
+	if !ok {
+		return
+	}
+	var body apigen.UpdateMe
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if body.Nickname != nil {
+		if err := player.ValidateNickname(*body.Nickname); err != nil {
+			writeError(w, http.StatusBadRequest, apigen.ErrorCodeInvalidNickname, err.Error())
+			return
+		}
+	}
+	updated, err := s.store.UpdatePlayer(r.Context(), p.ID, store.PlayerUpdate{
+		Nickname:     body.Nickname,
+		GhostConsent: body.GhostConsent,
+	})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toAPIPlayer(updated))
+}
+
+func (s *server) DeleteMe(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.requirePlayer(w, r)
+	if !ok {
+		return
+	}
+	if err := s.store.DeletePlayer(r.Context(), p.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.internalError(w, r, err)
+		return
+	}
+	s.clearSessionCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func toAPIPlayer(p store.Player) apigen.Player {
+	return apigen.Player{
+		ID:           p.ID,
+		Nickname:     p.Nickname,
+		GhostConsent: p.GhostConsent,
+		CreatedAt:    p.CreatedAt,
+	}
+}

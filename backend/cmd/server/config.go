@@ -8,17 +8,19 @@ import (
 )
 
 type config struct {
-	databaseURL string
-	addr        string
-	webOrigin   string
-	logLevel    slog.Level
+	databaseURL  string
+	addr         string
+	webOrigin    string
+	cookieDomain string
+	logLevel     slog.Level
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
 	cfg := config{
-		databaseURL: getenv("DATABASE_URL"),
-		addr:        cmp.Or(getenv("ADDR"), ":8080"),
-		webOrigin:   cmp.Or(getenv("WEB_ORIGIN"), "http://localhost:3000"),
+		databaseURL:  getenv("DATABASE_URL"),
+		addr:         cmp.Or(getenv("ADDR"), ":8080"),
+		webOrigin:    cmp.Or(getenv("WEB_ORIGIN"), "http://localhost:3000"),
+		cookieDomain: getenv("COOKIE_DOMAIN"),
 	}
 	if cfg.databaseURL == "" {
 		return config{}, errors.New("DATABASE_URL is not set")

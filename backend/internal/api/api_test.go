@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/player"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -24,23 +26,44 @@ func newTestAPI(t *testing.T, cfg api.Config) (*httptest.Server, *store.Store, *
 	t.Helper()
 	pool := storetest.NewDB(t)
 	st := store.New(pool)
+	return newTestServer(t, st, cfg), st, pool
+}
+
+func newTestServer(t *testing.T, st *store.Store, cfg api.Config) *httptest.Server {
+	t.Helper()
 	srv := httptest.NewTLSServer(api.NewHandler(st, cfg, slog.New(slog.DiscardHandler)))
 	t.Cleanup(srv.Close)
-	return srv, st, pool
+	return srv
+}
+
+func withJar(t *testing.T, srv *httptest.Server) *http.Client {
+	t.Helper()
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatalf("cookie jar: %v", err)
+	}
+	client := *srv.Client()
+	client.Jar = jar
+	return &client
 }
 
 func do(t *testing.T, srv *httptest.Server, method, path string, header http.Header, body io.Reader) *http.Response {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, srv.URL+path, body)
+	return doWith(t, srv.Client(), method, srv.URL+path, header, body)
+}
+
+func doWith(t *testing.T, client *http.Client, method, url string, header http.Header, body io.Reader) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, url, body)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 	for name, values := range header {
 		req.Header[name] = values
 	}
-	res, err := srv.Client().Do(req)
+	res, err := client.Do(req)
 	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
+		t.Fatalf("%s %s: %v", method, url, err)
 	}
 	t.Cleanup(func() { _ = res.Body.Close() })
 	return res
@@ -66,4 +89,15 @@ func wantError(t *testing.T, res *http.Response, status int, code apigen.ErrorCo
 	if got := decode[apigen.Error](t, res); got.Code != code {
 		t.Fatalf("error code %q, want %q", got.Code, code)
 	}
+}
+
+func sessionCookie(t *testing.T, res *http.Response) *http.Cookie {
+	t.Helper()
+	for _, c := range res.Cookies() {
+		if c.Name == player.SessionCookie {
+			return c
+		}
+	}
+	t.Fatalf("no %s cookie in %v", player.SessionCookie, res.Header.Values("Set-Cookie"))
+	return nil
 }

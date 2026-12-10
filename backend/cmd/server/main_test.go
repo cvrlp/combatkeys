@@ -27,12 +27,13 @@ func TestLoadConfig(t *testing.T) {
 	}
 
 	cfg, err = loadConfig(envFrom(map[string]string{
-		"DATABASE_URL": "postgres://db",
-		"ADDR":         "localhost:9000",
-		"WEB_ORIGIN":   "https://combatkeys.com",
-		"LOG_LEVEL":    "debug",
+		"DATABASE_URL":  "postgres://db",
+		"ADDR":          "localhost:9000",
+		"WEB_ORIGIN":    "https://combatkeys.com",
+		"COOKIE_DOMAIN": "combatkeys.com",
+		"LOG_LEVEL":     "debug",
 	}))
-	want = config{databaseURL: "postgres://db", addr: "localhost:9000", webOrigin: "https://combatkeys.com", logLevel: slog.LevelDebug}
+	want = config{databaseURL: "postgres://db", addr: "localhost:9000", webOrigin: "https://combatkeys.com", cookieDomain: "combatkeys.com", logLevel: slog.LevelDebug}
 	if err != nil || cfg != want {
 		t.Errorf("all set: got %+v, %v; want %+v", cfg, err, want)
 	}
@@ -49,7 +50,11 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	t.Parallel()
 	pool := storetest.NewDB(t)
 	addr := freeAddr(t)
-	env := envFrom(map[string]string{"DATABASE_URL": pool.Config().ConnString(), "ADDR": addr})
+	env := envFrom(map[string]string{
+		"DATABASE_URL":  pool.Config().ConnString(),
+		"ADDR":          addr,
+		"COOKIE_DOMAIN": "combatkeys.com",
+	})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	var logs bytes.Buffer
@@ -57,6 +62,7 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	go func() { done <- run(ctx, env, &logs) }()
 
 	waitForOK(t, "http://"+addr+"/readyz")
+	wantCookieDomain(t, "http://"+addr+"/v1/session", "combatkeys.com")
 	cancel()
 
 	select {
@@ -101,4 +107,19 @@ func waitForOK(t *testing.T, url string) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("%s never answered 200", url)
+}
+
+func wantCookieDomain(t *testing.T, url, domain string) {
+	t.Helper()
+	res, err := http.Post(url, "", nil)
+	if err != nil {
+		t.Fatalf("POST %s: %v", url, err)
+	}
+	_ = res.Body.Close()
+	for _, c := range res.Cookies() {
+		if c.Domain == domain {
+			return
+		}
+	}
+	t.Errorf("POST %s: no cookie with Domain=%s in %v", url, domain, res.Header.Values("Set-Cookie"))
 }

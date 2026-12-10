@@ -3,24 +3,31 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
 type Config struct {
-	WebOrigin string
+	WebOrigin    string
+	CookieDomain string
+	Now          func() time.Time
 }
 
 type server struct {
 	store *store.Store
+	cfg   Config
 	log   *slog.Logger
 }
 
 var _ apigen.ServerInterface = (*server)(nil)
 
 func NewHandler(st *store.Store, cfg Config, log *slog.Logger) http.Handler {
-	s := &server{store: st, log: log}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	s := &server{store: st, cfg: cfg, log: log}
 	routes := apigen.HandlerWithOptions(s, apigen.StdHTTPServerOptions{
 		ErrorHandlerFunc: invalidParams,
 	})

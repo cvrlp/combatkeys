@@ -1,0 +1,74 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
+)
+
+func (s *server) CreateSession(w http.ResponseWriter, r *http.Request) {
+	p, err := s.currentPlayer(r)
+	if err == nil {
+		writeJSON(w, http.StatusOK, toAPIPlayer(p))
+		return
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		s.internalError(w, r, err)
+		return
+	}
+
+	token, hash := player.NewSessionToken()
+	p, err = s.store.CreateGuest(r.Context(), player.RandomNickname(), hash, s.cfg.Now().Add(player.SessionLifetime))
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	s.setSessionCookie(w, token)
+	writeJSON(w, http.StatusCreated, toAPIPlayer(p))
+}
+
+func (s *server) currentPlayer(r *http.Request) (store.Player, error) {
+	cookie, err := r.Cookie(player.SessionCookie)
+	if err != nil {
+		return store.Player{}, store.ErrNotFound
+	}
+	return s.store.PlayerBySession(r.Context(), player.HashToken(cookie.Value), s.cfg.Now())
+}
+
+func (s *server) requirePlayer(w http.ResponseWriter, r *http.Request) (store.Player, bool) {
+	p, err := s.currentPlayer(r)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusUnauthorized, apigen.ErrorCodeNoSession, "no valid session; call POST /v1/session first")
+		return store.Player{}, false
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return store.Player{}, false
+	}
+	return p, true
+}
+
+func (s *server) setSessionCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, s.newSessionCookie(token, int(player.SessionLifetime/time.Second)))
+}
+
+func (s *server) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, s.newSessionCookie("", -1))
+}
+
+func (s *server) newSessionCookie(value string, maxAge int) *http.Cookie {
+	return &http.Cookie{
+		Name:     player.SessionCookie,
+		Value:    value,
+		Path:     "/",
+		Domain:   s.cfg.CookieDomain,
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
