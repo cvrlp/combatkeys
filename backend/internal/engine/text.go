@@ -13,7 +13,7 @@ func ValidateText(text string) error {
 		return fmt.Errorf("%w: empty", ErrInvalidText)
 	}
 	for i := range len(text) {
-		if c := text[i]; c < 0x20 || c > 0x7e {
+		if c := text[i]; !printable(c) {
 			return fmt.Errorf("%w: byte 0x%02x at index %d is not printable ASCII", ErrInvalidText, c, i)
 		}
 	}
@@ -24,4 +24,8 @@ func ValidateText(text string) error {
 		return fmt.Errorf("%w: two spaces in a row at index %d", ErrInvalidText, i)
 	}
 	return nil
+}
+
+func printable(c byte) bool {
+	return c >= 0x20 && c <= 0x7e
 }
