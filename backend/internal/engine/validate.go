@@ -20,22 +20,33 @@ func ValidateEvents(events []Keystroke) error {
 	if len(events) == 0 {
 		return fmt.Errorf("%w: no events", ErrInvalidEvents)
 	}
-	if len(events) > MaxEvents {
-		return fmt.Errorf("%w: %d events, at most %d allowed", ErrInvalidEvents, len(events), MaxEvents)
-	}
 	if events[0].T != 0 {
 		return fmt.Errorf("%w: event 0 has t=%d, want 0", ErrInvalidEvents, events[0].T)
 	}
 	for i, e := range events {
-		if !validKey(e.Key) {
-			return fmt.Errorf("%w: event %d has key %q, want one printable ASCII character or %s", ErrInvalidEvents, i, e.Key, Backspace)
+		if err := ValidateNext(events[:i], e); err != nil {
+			return err
 		}
-		if i > 0 && e.T < events[i-1].T {
-			return fmt.Errorf("%w: event %d has t=%d, before the previous t=%d", ErrInvalidEvents, i, e.T, events[i-1].T)
-		}
-		if e.T > MaxDurationMs {
-			return fmt.Errorf("%w: event %d has t=%d, past the %d ms limit", ErrInvalidEvents, i, e.T, MaxDurationMs)
-		}
+	}
+	return nil
+}
+
+func ValidateNext(recorded []Keystroke, k Keystroke) error {
+	i := len(recorded)
+	if i >= MaxEvents {
+		return fmt.Errorf("%w: event %d is past the limit of %d events", ErrInvalidEvents, i, MaxEvents)
+	}
+	if !validKey(k.Key) {
+		return fmt.Errorf("%w: event %d has key %q, want one printable ASCII character or %s", ErrInvalidEvents, i, k.Key, Backspace)
+	}
+	if k.T < 0 {
+		return fmt.Errorf("%w: event %d has t=%d, before the start", ErrInvalidEvents, i, k.T)
+	}
+	if i > 0 && k.T < recorded[i-1].T {
+		return fmt.Errorf("%w: event %d has t=%d, before the previous t=%d", ErrInvalidEvents, i, k.T, recorded[i-1].T)
+	}
+	if k.T > MaxDurationMs {
+		return fmt.Errorf("%w: event %d has t=%d, past the %d ms limit", ErrInvalidEvents, i, k.T, MaxDurationMs)
 	}
 	return nil
 }

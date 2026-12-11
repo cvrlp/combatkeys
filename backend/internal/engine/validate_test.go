@@ -56,6 +56,44 @@ func TestValidateEventsNamesTheBadEvent(t *testing.T) {
 	}
 }
 
+type nextCase struct {
+	recorded []engine.Keystroke
+	next     engine.Keystroke
+}
+
+func TestValidateNextAccepts(t *testing.T) {
+	cases := map[string]nextCase{
+		"the first key at the start":    {nil, key("a", 0)},
+		"the first key after the start": {nil, key("a", 250)},
+		"a tie":                         {[]engine.Keystroke{key("a", 100)}, key("b", 100)},
+		"a backspace":                   {[]engine.Keystroke{key("a", 100)}, key(engine.Backspace, 150)},
+		"exactly the longest run":       {nil, key("a", engine.MaxDurationMs)},
+		"exactly the most events":       {slices.Repeat([]engine.Keystroke{key("a", 0)}, engine.MaxEvents-1), key("a", 0)},
+	}
+	for name, c := range cases {
+		if err := engine.ValidateNext(c.recorded, c.next); err != nil {
+			t.Errorf("%s: ValidateNext = %v, want nil", name, err)
+		}
+	}
+}
+
+func TestValidateNextRejects(t *testing.T) {
+	cases := map[string]nextCase{
+		"t goes backwards": {[]engine.Keystroke{key("a", 100)}, key("b", 99)},
+		"t before 0":       {nil, key("a", -1)},
+		"past the longest": {nil, key("a", engine.MaxDurationMs+1)},
+		"too many events":  {slices.Repeat([]engine.Keystroke{key("a", 0)}, engine.MaxEvents), key("a", 0)},
+		"two characters":   {nil, key("ab", 5)},
+		"non-ASCII":        {nil, key("é", 5)},
+		"empty key":        {nil, key("", 5)},
+	}
+	for name, c := range cases {
+		if err := engine.ValidateNext(c.recorded, c.next); !errors.Is(err, engine.ErrInvalidEvents) {
+			t.Errorf("%s: ValidateNext = %v, want ErrInvalidEvents", name, err)
+		}
+	}
+}
+
 func TestReplay(t *testing.T) {
 	s, err := engine.Replay("ab", []engine.Keystroke{key("a", 0), key("x", 40), key(engine.Backspace, 60), key("b", 100)})
 	if err != nil || !s.Finished || s.DurationMs != 100 || s.TotalKeystrokes != 3 || s.CorrectKeystrokes != 2 {
