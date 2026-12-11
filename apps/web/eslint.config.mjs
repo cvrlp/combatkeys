@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/api/schema.d.ts",
+    "src/race/gen/**",
   ]),
 ]);
 

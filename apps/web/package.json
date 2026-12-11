@@ -13,6 +13,7 @@
     "generate:api": "openapi-typescript ../../backend/api/openapi.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
     "@combatkeys/engine": "workspace:*",
     "next": "16.5.0",
     "openapi-fetch": "^0.17.0",

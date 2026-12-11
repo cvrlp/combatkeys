@@ -1,0 +1,10 @@
+version: v2
+inputs:
+  - directory: proto
+plugins:
+  - local: ["go", "-C", "backend", "tool", "protoc-gen-go"]
+    out: backend
+    opt: module=github.com/cvrlp/combatkeys/backend
+  - local: protoc-gen-es
+    out: apps/web/src/race/gen
+    opt: target=ts

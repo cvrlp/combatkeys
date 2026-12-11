@@ -56,11 +56,19 @@ tasks:
       - go generate ./...
       - pnpm --filter web generate:api
 
+  generate:proto:
+    desc: Format and lint the race protocol, then generate its Go and TypeScript code
+    cmds:
+      - pnpm exec buf format -w
+      - pnpm exec buf lint
+      - pnpm exec buf generate
+
   generate:
     desc: Run every code generator
     cmds:
       - task: generate:sql
       - task: generate:api
+      - task: generate:proto
 
   dev:api:
     desc: Run the API server
