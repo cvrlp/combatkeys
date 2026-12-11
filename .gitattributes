@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+backend/internal/store/dbgen/** linguist-generated=true
+backend/internal/api/apigen/** linguist-generated=true
+apps/web/src/api/schema.d.ts linguist-generated=true

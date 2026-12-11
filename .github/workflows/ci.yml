@@ -16,7 +16,7 @@ jobs:
   web:
     name: Web
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -28,8 +28,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm --filter web exec playwright install --with-deps chromium
-      - run: pnpm --filter web e2e
 
   go:
     name: Go
@@ -59,3 +57,72 @@ jobs:
           version: v2.15.0
           install-mode: goinstall
           working-directory: backend
+
+  codegen:
+    name: Generated code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.mod
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+      - run: task generate
+      - name: Check the generated code is up to date
+        run: |
+          changes=$(git status --porcelain)
+          if [ -n "$changes" ]; then
+            echo "Generated code is out of date. Run task generate and commit the result:"
+            echo "$changes"
+            git diff
+            exit 1
+          fi
+
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: combatkeys
+          POSTGRES_PASSWORD: combatkeys
+          POSTGRES_DB: combatkeys
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U combatkeys -d combatkeys"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://combatkeys:combatkeys@localhost:5432/combatkeys?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.mod
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: go run ./cmd/migrate
+        working-directory: backend
+      - run: go run ./cmd/seed
+        working-directory: backend
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e
