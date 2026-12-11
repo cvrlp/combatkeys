@@ -3,10 +3,13 @@
 import { charStatuses, type CharStatus } from "@combatkeys/engine";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Readout } from "@/components/Readout";
-import { PASSAGES, type Passage } from "@/content/passages";
+import { api, type Text } from "@/api/client";
+import { getPlayer } from "@/player/session";
 import { toEngineKey } from "./keyboard";
 import { onRestartRequest } from "./restartRequest";
+import { SaveStatus } from "./SaveStatus";
 import { useHydrated } from "./useHydrated";
+import { useSaveResult } from "./useSaveResult";
 import { useTypingTest } from "./useTypingTest";
 
 const FADE = "transition-[opacity,visibility] duration-200";
@@ -19,9 +22,19 @@ const STATUS_CLASS: Record<CharStatus, string> = {
   pending: "text-muted",
 };
 
-function pickAnotherPassage(currentId: string): Passage {
-  const others = PASSAGES.filter((p) => p.id !== currentId);
-  return others[Math.floor(Math.random() * others.length)];
+async function fetchAnotherText(currentId: string): Promise<Text | null> {
+  try {
+    const { data } = await api.GET("/v1/texts/random", {
+      params: { query: { exclude: currentId } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function pause(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function isTextEntry(target: EventTarget | null): boolean {
@@ -31,32 +44,31 @@ function isTextEntry(target: EventTarget | null): boolean {
   );
 }
 
-export function TypingTest({ initialPassage }: { initialPassage: Passage }) {
-  const [passage, setPassage] = useState(initialPassage);
-  const { state, stats, onKey, reset } = useTypingTest(initialPassage.body);
+export function TypingTest({ initialText }: { initialText: Text }) {
+  const [text, setText] = useState(initialText);
+  const { state, stats, events, onKey, reset } = useTypingTest(initialText.body);
+  const save = useSaveResult({ textId: text.id, events, finished: state.finished });
   const hydrated = useHydrated();
   const [revealed, setRevealed] = useState(false);
   const started = state.totalKeystrokes > 0;
   const typing = started && !state.finished && !revealed;
-  const [incoming, setIncoming] = useState<Passage | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  function restart() {
-    if (incoming) return;
-    setIncoming(pickAnotherPassage(passage.id));
-  }
-
-  const showIncoming = useEffectEvent((next: Passage) => {
-    setPassage(next);
-    reset(next.body);
-    setIncoming(null);
-  });
-
-  useEffect(() => {
-    if (!incoming) return;
+  async function restart() {
+    if (changing) return;
+    setChanging(true);
+    setLoadFailed(false);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => showIncoming(incoming), reduceMotion ? 0 : SWAP_MS);
-    return () => window.clearTimeout(timer);
-  }, [incoming]);
+    const [next] = await Promise.all([
+      fetchAnotherText(text.id),
+      pause(reduceMotion ? 0 : SWAP_MS),
+    ]);
+    if (next) setText(next);
+    else setLoadFailed(true);
+    reset((next ?? text).body);
+    setChanging(false);
+  }
 
   const onWindowKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (isTextEntry(e.target)) return;
@@ -68,12 +80,16 @@ export function TypingTest({ initialPassage }: { initialPassage: Passage }) {
     const key = toEngineKey(e);
     if (key === null) return;
     e.preventDefault();
-    if (incoming) return;
+    if (changing) return;
     onKey(key);
     setRevealed(false);
   });
 
   const onRestartRequested = useEffectEvent(() => restart());
+
+  useEffect(() => {
+    getPlayer().catch(() => {});
+  }, []);
 
   useEffect(() => onRestartRequest(() => onRestartRequested()), []);
 
@@ -125,8 +141,9 @@ export function TypingTest({ initialPassage }: { initialPassage: Passage }) {
       <div
         data-testid="typing-area"
         data-text={state.text}
+        data-text-id={text.id}
         data-ready={hydrated}
-        className={`whitespace-pre-wrap text-xl leading-relaxed transition-opacity duration-150 motion-reduce:transition-none sm:text-3xl ${incoming ? "opacity-0" : ""}`}
+        className={`whitespace-pre-wrap text-xl leading-relaxed transition-opacity duration-150 motion-reduce:transition-none sm:text-3xl ${changing ? "opacity-0" : ""}`}
       >
         {[...state.text].map((char, i) => (
           <span key={i} data-status={statuses[i]} className={STATUS_CLASS[statuses[i]]}>
@@ -135,21 +152,29 @@ export function TypingTest({ initialPassage }: { initialPassage: Passage }) {
         ))}
       </div>
 
-      <div
-        className={`${FADE} flex items-center justify-between gap-4 self-start typing:invisible typing:opacity-0 ${incoming ? "opacity-0" : ""}`}
-      >
-        <p className="min-w-0 text-sm wrap-break-word text-muted">{passage.source}</p>
-        <button
-          type="button"
-          data-testid="restart"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            restart();
-          }}
-          className="shrink-0 rounded-md border border-panel bg-panel px-4 py-2 text-sm text-fg hover:border-accent/50 hover:text-accent"
+      <div className="flex flex-col gap-6 self-start">
+        <div
+          className={`${FADE} flex items-center justify-between gap-4 typing:invisible typing:opacity-0 ${changing ? "opacity-0" : ""}`}
         >
-          Restart
-        </button>
+          <p className="min-w-0 text-sm wrap-break-word text-muted">{text.source}</p>
+          {loadFailed && (
+            <p role="alert" className="ml-auto shrink-0 text-sm text-error">
+              Couldn&apos;t load a new passage.
+            </p>
+          )}
+          <button
+            type="button"
+            data-testid="restart"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              restart();
+            }}
+            className="shrink-0 rounded-md border border-panel bg-panel px-4 py-2 text-sm text-fg hover:border-accent/50 hover:text-accent"
+          >
+            Restart
+          </button>
+        </div>
+        <SaveStatus {...save} />
       </div>
     </section>
   );

@@ -1,0 +1,13 @@
+import createClient, { type Client } from "openapi-fetch";
+import type { components, paths } from "./schema";
+
+export type Text = components["schemas"]["Text"];
+export type Player = components["schemas"]["Player"];
+export type Result = components["schemas"]["Result"];
+export type Keystroke = components["schemas"]["Keystroke"];
+
+export function createApi(baseUrl: string): Client<paths> {
+  return createClient<paths>({ baseUrl, credentials: "include" });
+}
+
+export const api = createApi(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080");

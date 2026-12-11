@@ -14,10 +14,16 @@ export function normalizeText(raw: string): string {
   text = text.replace(/\s+/g, " ").trim();
 
   for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < 0x20 || code > 0x7e) {
-      throw new Error(`Untypeable character "${text[i]}" at index ${i}`);
+    const char = text.charAt(i);
+    if (!isPrintableAscii(char)) {
+      throw new Error(`Untypeable character "${char}" at index ${i}`);
     }
   }
   return text;
+}
+
+export function isPrintableAscii(char: string): boolean {
+  if (char.length !== 1) return false;
+  const code = char.charCodeAt(0);
+  return code >= 0x20 && code <= 0x7e;
 }

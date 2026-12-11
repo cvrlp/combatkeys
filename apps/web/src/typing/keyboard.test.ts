@@ -16,6 +16,10 @@ describe("toEngineKey", () => {
     expect(toEngineKey(k(key))).toBe(key);
   });
 
+  it.each(["é", "ñ", "€"])("ignores characters outside printable ASCII: %s", (key) => {
+    expect(toEngineKey(k(key))).toBeNull();
+  });
+
   it("passes Backspace", () => {
     expect(toEngineKey(k("Backspace"))).toBe(BACKSPACE);
   });

@@ -18,10 +18,24 @@ export default defineConfig({
       testMatch: /mobile\.spec\.ts/,
     },
   ],
-  webServer: {
-    command: process.env.CI ? "pnpm build && pnpm start" : "pnpm dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: "go run ./cmd/server",
+      cwd: "../../backend",
+      url: "http://localhost:8080/readyz",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        DATABASE_URL:
+          process.env.DATABASE_URL ??
+          "postgres://combatkeys:combatkeys@localhost:5432/combatkeys?sslmode=disable",
+      },
+    },
+    {
+      command: process.env.CI ? "pnpm build && pnpm start" : "pnpm dev",
+      url: "http://localhost:3000",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

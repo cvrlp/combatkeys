@@ -1,6 +1,5 @@
-import { io } from "next/cache";
 import { Suspense } from "react";
-import { PASSAGES } from "@/content/passages";
+import { createApi } from "@/api/client";
 import { KeyboardRequired } from "@/typing/KeyboardRequired";
 import { TypingTest } from "@/typing/TypingTest";
 
@@ -16,15 +15,17 @@ export default function Home() {
 }
 
 async function RandomTypingTest() {
-  const passage = await pickPassage();
+  const text = await fetchRandomText();
   return (
     <KeyboardRequired>
-      <TypingTest initialPassage={passage} />
+      <TypingTest initialText={text} />
     </KeyboardRequired>
   );
 }
 
-async function pickPassage() {
-  await io();
-  return PASSAGES[Math.floor(Math.random() * PASSAGES.length)];
+async function fetchRandomText() {
+  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
+  const { data, response } = await api.GET("/v1/texts/random");
+  if (!data) throw new Error(`GET /v1/texts/random failed with ${response.status}`);
+  return data;
 }

@@ -1,4 +1,4 @@
-import { BACKSPACE } from "@combatkeys/engine";
+import { BACKSPACE, isPrintableAscii } from "@combatkeys/engine";
 
 export interface KeyLike {
   key: string;
@@ -19,5 +19,5 @@ export function toEngineKey(e: KeyLike): string | null {
     return e.ctrlKey || e.altKey ? null : BACKSPACE;
   }
 
-  return e.key.length === 1 ? e.key : null;
+  return isPrintableAscii(e.key) ? e.key : null;
 }

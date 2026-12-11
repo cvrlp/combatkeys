@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeText } from "../src";
+import { isPrintableAscii, normalizeText } from "../src";
 
 describe("normalizeText", () => {
   it("replaces typographic punctuation with keyboard characters", () => {
@@ -17,5 +17,25 @@ describe("normalizeText", () => {
 
   it("rejects characters a keyboard can't type", () => {
     expect(() => normalizeText("caf\u00E9")).toThrow(/Untypeable character "é" at index 3/);
+  });
+});
+
+
+describe("isPrintableAscii", () => {
+  it.each([" ", "a", "Z", "!", "~"])("accepts %j", (char) => {
+    expect(isPrintableAscii(char)).toBe(true);
+  });
+
+  it.each([
+    { name: "an empty string", char: "" },
+    { name: "two characters", char: "ab" },
+    { name: "a newline", char: "\n" },
+    { name: "a tab", char: "\t" },
+    { name: "the delete character", char: "\x7f" },
+    { name: "an accented letter", char: "é" },
+    { name: "the euro sign", char: "€" },
+    { name: "an emoji", char: "😀" },
+  ])("rejects $name", ({ char }) => {
+    expect(isPrintableAscii(char)).toBe(false);
   });
 });

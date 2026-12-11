@@ -50,10 +50,11 @@ tasks:
       - go run ./cmd/seed
 
   generate:api:
-    desc: Generate the Go server code from the OpenAPI contract
+    desc: Generate the Go server code and the TypeScript types from the OpenAPI contract
     dir: backend
     cmds:
       - go generate ./...
+      - pnpm --filter web generate:api
 
   generate:
     desc: Run every code generator
@@ -66,3 +67,20 @@ tasks:
     dir: backend
     cmds:
       - go run ./cmd/server
+
+  dev:web:
+    desc: Run the web app
+    cmds:
+      - pnpm --filter web dev
+
+  dev:
+    desc: Run the API server and the web app together
+    deps: [dev:api, dev:web]
+
+  e2e:
+    desc: Run the end-to-end tests against the real stack
+    cmds:
+      - task: db:up
+      - task: db:migrate
+      - task: db:seed
+      - pnpm --filter web e2e
