@@ -34,6 +34,24 @@ type Player struct {
 	CreatedAt      time.Time
 }
 
+type Race struct {
+	ID         uuid.UUID
+	RoomCode   string
+	Kind       string
+	TextID     string
+	StartedAt  time.Time
+	FinishedAt time.Time
+}
+
+type RaceParticipant struct {
+	ID           int64
+	RaceID       uuid.UUID
+	PlayerID     uuid.UUID
+	Position     *int32
+	FinishedAt   *time.Time
+	DidNotFinish bool
+}
+
 type Result struct {
 	ID             uuid.UUID
 	PlayerID       uuid.UUID
@@ -47,6 +65,7 @@ type Result struct {
 	VsGhosts       bool
 	IdempotencyKey *string
 	CreatedAt      time.Time
+	RaceID         *uuid.UUID
 }
 
 type Session struct {

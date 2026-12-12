@@ -1,0 +1,108 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/cvrlp/combatkeys/backend/internal/engine"
+	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
+)
+
+type NewRace struct {
+	ID           uuid.UUID
+	RoomCode     string
+	Kind         string
+	TextID       string
+	RulesVersion int
+	StartedAt    time.Time
+	FinishedAt   time.Time
+	Participants []NewRaceParticipant
+}
+
+type NewRaceParticipant struct {
+	PlayerID uuid.UUID
+	Position int
+	Stats    engine.Stats
+	Events   []engine.Keystroke
+}
+
+func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
+	events := make([][]byte, len(r.Participants))
+	for i, p := range r.Participants {
+		if p.Position == 0 {
+			continue
+		}
+		data, err := encodeEvents(p.Events)
+		if err != nil {
+			return err
+		}
+		events[i] = data
+	}
+
+	return s.inTx(ctx, func(q *dbgen.Queries) error {
+		err := q.CreateRace(ctx, dbgen.CreateRaceParams{
+			ID:         r.ID,
+			RoomCode:   r.RoomCode,
+			Kind:       r.Kind,
+			TextID:     r.TextID,
+			StartedAt:  r.StartedAt,
+			FinishedAt: r.FinishedAt,
+		})
+		if err != nil {
+			return err
+		}
+		for i, p := range r.Participants {
+			if err := saveParticipant(ctx, q, r, p, events[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRaceParticipant, events []byte) error {
+	if p.Position == 0 {
+		return q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
+			RaceID:       r.ID,
+			PlayerID:     p.PlayerID,
+			DidNotFinish: true,
+		})
+	}
+
+	position := int32(p.Position)
+	finishedAt := r.StartedAt.Add(time.Duration(p.Stats.DurationMs) * time.Millisecond)
+	err := q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
+		RaceID:     r.ID,
+		PlayerID:   p.PlayerID,
+		Position:   &position,
+		FinishedAt: &finishedAt,
+	})
+	if err != nil {
+		return err
+	}
+
+	res, err := q.CreateRaceResult(ctx, dbgen.CreateRaceResultParams{
+		PlayerID:     p.PlayerID,
+		TextID:       r.TextID,
+		RaceID:       &r.ID,
+		RulesVersion: int32(r.RulesVersion),
+		Wpm:          p.Stats.WPM,
+		RawWpm:       p.Stats.RawWPM,
+		Accuracy:     p.Stats.Accuracy,
+		DurationMs:   int32(p.Stats.DurationMs),
+	})
+	if err != nil {
+		return err
+	}
+	err = q.CreateKeystrokes(ctx, dbgen.CreateKeystrokesParams{
+		ResultID:   res.ID,
+		Events:     events,
+		EventCount: int32(len(p.Events)),
+	})
+	if err != nil {
+		return err
+	}
+	return q.CreateAnticheatJob(ctx, res.ID)
+}

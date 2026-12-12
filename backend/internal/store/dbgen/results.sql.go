@@ -41,7 +41,7 @@ const createResult = `-- name: CreateResult :one
 INSERT INTO results (player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (player_id, idempotency_key) DO NOTHING
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
 `
 
 type CreateResultParams struct {
@@ -82,6 +82,7 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		&i.VsGhosts,
 		&i.IdempotencyKey,
 		&i.CreatedAt,
+		&i.RaceID,
 	)
 	return i, err
 }
@@ -100,7 +101,7 @@ func (q *Queries) KeystrokesByResult(ctx context.Context, resultID uuid.UUID) ([
 }
 
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
 FROM results
 WHERE player_id = $1
   AND idempotency_key = $2
@@ -127,12 +128,13 @@ func (q *Queries) ResultByIdempotencyKey(ctx context.Context, arg ResultByIdempo
 		&i.VsGhosts,
 		&i.IdempotencyKey,
 		&i.CreatedAt,
+		&i.RaceID,
 	)
 	return i, err
 }
 
 const resultsByPlayer = `-- name: ResultsByPlayer :many
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
 FROM results
 WHERE player_id = $1
 ORDER BY created_at DESC, id DESC
@@ -166,6 +168,7 @@ func (q *Queries) ResultsByPlayer(ctx context.Context, arg ResultsByPlayerParams
 			&i.VsGhosts,
 			&i.IdempotencyKey,
 			&i.CreatedAt,
+			&i.RaceID,
 		); err != nil {
 			return nil, err
 		}

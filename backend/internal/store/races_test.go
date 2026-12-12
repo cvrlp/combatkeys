@@ -1,0 +1,213 @@
+package store_test
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/cvrlp/combatkeys/backend/internal/engine"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
+)
+
+var raceStart = time.Date(2026, 12, 11, 9, 30, 0, 0, time.UTC)
+
+var raceEvents = []engine.Keystroke{
+	{Key: "t", T: 412},
+	{Key: "h", T: 530},
+	{Key: "e", T: 611},
+}
+
+func finisher(playerID uuid.UUID, position int, durationMs int64) store.NewRaceParticipant {
+	return store.NewRaceParticipant{
+		PlayerID: playerID,
+		Position: position,
+		Stats:    engine.Stats{DurationMs: durationMs, WPM: 60, RawWPM: 64, Accuracy: 0.95, Progress: 1},
+		Events:   raceEvents,
+	}
+}
+
+func newRace(participants ...store.NewRaceParticipant) store.NewRace {
+	return store.NewRace{
+		ID:           uuid.New(),
+		RoomCode:     "K7M2QX",
+		Kind:         "private",
+		TextID:       textA.ID,
+		RulesVersion: engine.RulesVersion,
+		StartedAt:    raceStart,
+		FinishedAt:   raceStart.Add(45 * time.Second),
+		Participants: participants,
+	}
+}
+
+func saveRace(t *testing.T, s *store.Store, r store.NewRace) {
+	t.Helper()
+	if err := s.SaveRace(t.Context(), r); err != nil {
+		t.Fatalf("SaveRace: %v", err)
+	}
+}
+
+type participantRow struct {
+	PlayerID     uuid.UUID
+	Position     *int32
+	FinishedAt   *time.Time
+	DidNotFinish bool
+}
+
+func (p participantRow) String() string {
+	position, finished := "none", "none"
+	if p.Position != nil {
+		position = fmt.Sprint(*p.Position)
+	}
+	if p.FinishedAt != nil {
+		finished = p.FinishedAt.Sub(raceStart).String()
+	}
+	return fmt.Sprintf("%s position=%s finished=%s dnf=%t", p.PlayerID, position, finished, p.DidNotFinish)
+}
+
+func TestSaveRace(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	ctx := t.Context()
+	syncTexts(t, s, textA)
+	a, b, c := newPlayer(t, s), newPlayer(t, s), newPlayer(t, s)
+	race := newRace(finisher(a.ID, 1, 30_000), finisher(b.ID, 2, 41_500), store.NewRaceParticipant{PlayerID: c.ID})
+	saveRace(t, s, race)
+
+	var code, kind, textID string
+	var startedAt, finishedAt time.Time
+	err := pool.QueryRow(ctx, "SELECT room_code, kind, text_id, started_at, finished_at FROM races WHERE id = $1", race.ID).
+		Scan(&code, &kind, &textID, &startedAt, &finishedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code != race.RoomCode || kind != race.Kind || textID != race.TextID ||
+		!startedAt.Equal(race.StartedAt) || !finishedAt.Equal(race.FinishedAt) {
+		t.Errorf("race row: %s %s %s %v %v, want it to match %+v", code, kind, textID, startedAt, finishedAt, race)
+	}
+
+	rows, err := pool.Query(ctx, `
+		SELECT player_id, position, finished_at, did_not_finish FROM race_participants
+		WHERE race_id = $1 ORDER BY position NULLS LAST`, race.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	participants, err := pgx.CollectRows(rows, pgx.RowToStructByPos[participantRow])
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, len(participants))
+	for i, p := range participants {
+		got[i] = p.String()
+	}
+	want := []string{
+		a.ID.String() + " position=1 finished=30s dnf=false",
+		b.ID.String() + " position=2 finished=41.5s dnf=false",
+		c.ID.String() + " position=none finished=none dnf=true",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("participants:\n got %q\nwant %q", got, want)
+	}
+
+	results, err := s.ResultsByPlayer(ctx, a.ID, 10)
+	if err != nil || len(results) != 1 {
+		t.Fatalf("a's results: %v, %v; want exactly one", results, err)
+	}
+	res, first := results[0], race.Participants[0]
+	if res.Mode != "race" || res.RaceID == nil || *res.RaceID != race.ID || res.TextID != race.TextID ||
+		res.RulesVersion != engine.RulesVersion || res.IdempotencyKey != nil || res.VsGhosts ||
+		res.Wpm != first.Stats.WPM || res.RawWpm != first.Stats.RawWPM || res.Accuracy != first.Stats.Accuracy ||
+		int64(res.DurationMs) != first.Stats.DurationMs {
+		t.Errorf("a's result %+v, want it to match %+v in race %s", res, first, race.ID)
+	}
+	if events, err := s.Keystrokes(ctx, res.ID); err != nil || !slices.Equal(events, raceEvents) {
+		t.Errorf("a's keystrokes = %v, %v; want %v", events, err, raceEvents)
+	}
+
+	if results, err := s.ResultsByPlayer(ctx, c.ID, 10); err != nil || len(results) != 0 {
+		t.Errorf("c did not finish but has results %v, %v", results, err)
+	}
+	for table, want := range map[string]int{"results": 2, "keystrokes": 2, "anticheat_jobs": 2} {
+		if n := countRows(t, pool, table); n != want {
+			t.Errorf("%d rows in %s, want %d: one for each finisher", n, table, want)
+		}
+	}
+}
+
+func TestSaveRaceIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	a := newPlayer(t, s)
+
+	race := newRace(finisher(a.ID, 1, 30_000), store.NewRaceParticipant{PlayerID: uuid.New()})
+	if err := s.SaveRace(t.Context(), race); err == nil {
+		t.Fatal("SaveRace succeeded although one participant is not a player")
+	}
+	for _, table := range []string{"races", "race_participants", "results", "keystrokes", "anticheat_jobs"} {
+		if n := countRows(t, pool, table); n != 0 {
+			t.Errorf("%d rows in %s after the failed save, want 0", n, table)
+		}
+	}
+}
+
+func TestDeletePlayerLeavesTheRace(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	a, b := newPlayer(t, s), newPlayer(t, s)
+	saveRace(t, s, newRace(finisher(a.ID, 1, 30_000), finisher(b.ID, 2, 41_500)))
+
+	if err := s.DeletePlayer(t.Context(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"races", "race_participants", "results", "keystrokes", "anticheat_jobs"} {
+		if n := countRows(t, pool, table); n != 1 {
+			t.Errorf("%d rows in %s, want 1: the race and b's rows", n, table)
+		}
+	}
+}
+
+func TestRaceConstraints(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	a, other := newPlayer(t, s), newPlayer(t, s)
+	race := newRace(finisher(a.ID, 1, 30_000))
+	saveRace(t, s, race)
+
+	const result = "INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms) VALUES ($1, $2, $3, $4, 1, 60, 64, 0.95, 30000)"
+	const participant = "INSERT INTO race_participants (race_id, player_id, position, finished_at, did_not_finish) VALUES ($1, $2, $3, $4, $5)"
+	const newRaceRow = "INSERT INTO races (id, room_code, kind, text_id, started_at, finished_at) VALUES (gen_random_uuid(), 'K7M2QX', $1, $2, $3, $4)"
+	finishedAt := raceStart.Add(40 * time.Second)
+
+	cases := map[string]struct {
+		sql  string
+		args []any
+	}{
+		"a race result with no race":       {result, []any{a.ID, textA.ID, "race", nil}},
+		"a solo result with a race":        {result, []any{a.ID, textA.ID, "solo", race.ID}},
+		"a finisher with no position":      {participant, []any{race.ID, other.ID, nil, finishedAt, false}},
+		"a finisher with no finish time":   {participant, []any{race.ID, other.ID, 2, nil, false}},
+		"did not finish with a position":   {participant, []any{race.ID, other.ID, 2, nil, true}},
+		"did not finish with a time":       {participant, []any{race.ID, other.ID, nil, finishedAt, true}},
+		"position 0":                       {participant, []any{race.ID, other.ID, 0, finishedAt, false}},
+		"two players in one position":      {participant, []any{race.ID, other.ID, 1, finishedAt, false}},
+		"the same player twice":            {participant, []any{race.ID, a.ID, 2, finishedAt, false}},
+		"a race that ends before it began": {newRaceRow, []any{"private", textA.ID, raceStart, raceStart.Add(-time.Second)}},
+		"an unknown kind of race":          {newRaceRow, []any{"ranked", textA.ID, raceStart, raceStart}},
+	}
+	for name, c := range cases {
+		_, err := pool.Exec(t.Context(), c.sql, c.args...)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "23") {
+			t.Errorf("%s: err = %v, want the database to reject it with a constraint violation (SQLSTATE 23...)", name, err)
+		}
+	}
+}

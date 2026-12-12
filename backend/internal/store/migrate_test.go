@@ -37,7 +37,7 @@ func TestMigrationsRoundTrip(t *testing.T) {
 	if _, err := migrator.Up(ctx); err != nil {
 		t.Fatalf("up: %v", err)
 	}
-	want := []string{"anticheat_jobs", "keystrokes", "players", "results", "sessions", "texts"}
+	want := []string{"anticheat_jobs", "keystrokes", "players", "race_participants", "races", "results", "sessions", "texts"}
 	if got := tableNames(t, pool); !slices.Equal(got, want) {
 		t.Errorf("tables after migrating up:\n got %v\nwant %v", got, want)
 	}
