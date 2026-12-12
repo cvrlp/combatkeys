@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 
@@ -24,31 +26,55 @@ var (
 	cat = game.Member{PlayerID: uuid.New(), Nickname: "Cat"}
 )
 
-var foxText = store.Text{ID: "fox", Body: "the quick brown fox"}
+var nicknames = map[string]string{
+	ann.PlayerID.String(): "Ann",
+	bob.PlayerID.String(): "Bob",
+	cat.PlayerID.String(): "Cat",
+}
+
+var (
+	foxText = store.Text{ID: "fox", Body: "the quick brown fox"}
+	dogText = store.Text{ID: "dog", Body: "jumps over the lazy dog"}
+)
 
 type fakeStore struct {
-	texts []store.Text
+	texts   []store.Text
+	saveErr error
+	saved   []store.NewRace
 }
 
 func (s *fakeStore) RandomText(_ context.Context, excludeID string) (store.Text, error) {
+	if len(s.texts) == 0 {
+		return store.Text{}, store.ErrNotFound
+	}
 	for _, text := range s.texts {
 		if text.ID != excludeID {
 			return text, nil
 		}
 	}
-	return store.Text{}, store.ErrNotFound
+	return s.texts[0], nil
+}
+
+func (s *fakeStore) SaveRace(_ context.Context, r store.NewRace) error {
+	s.saved = append(s.saved, r)
+	return s.saveErr
 }
 
 type fakeClient struct {
+	mu       sync.Mutex
 	messages []*racepb.ServerMessage
 }
 
 func (c *fakeClient) Send(m *racepb.ServerMessage) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.messages = append(c.messages, m)
 }
 
 func (c *fakeClient) take() []*racepb.ServerMessage {
 	synctest.Wait()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	messages := c.messages
 	c.messages = nil
 	return messages
@@ -83,6 +109,25 @@ func describe(m *racepb.ServerMessage) string {
 		return "error " + strings.TrimPrefix(m.GetError().GetCode().String(), "ERROR_CODE_")
 	case m.GetCountdown() != nil:
 		return "countdown"
+	case m.GetProgress() != nil:
+		line := "progress"
+		for _, p := range m.GetProgress().GetPlayers() {
+			line += fmt.Sprintf(" %s=%d", nicknames[p.GetPlayerId()], p.GetCorrectLength())
+		}
+		return line
+	case m.GetPlayerFinished() != nil:
+		finish := m.GetPlayerFinished()
+		return fmt.Sprintf("%s finished in %dms", nicknames[finish.GetPlayerId()], finish.GetDurationMs())
+	case m.GetRaceResults() != nil:
+		line := "results"
+		for _, p := range m.GetRaceResults().GetPlacings() {
+			place := strconv.Itoa(int(p.GetPosition()))
+			if p.GetDidNotFinish() {
+				place = "dnf"
+			}
+			line += fmt.Sprintf(" %s=%s", p.GetNickname(), place)
+		}
+		return line
 	default:
 		return m.String()
 	}
