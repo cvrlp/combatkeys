@@ -1,0 +1,109 @@
+import {
+  RacePhase,
+  type Countdown,
+  type ErrorCode,
+  type Placing,
+  type ServerMessage,
+} from "./gen/combatkeys/race/v1/race_pb";
+
+export interface RaceMember {
+  playerId: string;
+  nickname: string;
+}
+
+export interface Racer extends RaceMember {
+  correctLength: number;
+  finish: { durationMs: number; wpm: number; accuracy: number } | null;
+}
+
+export interface Race {
+  id: string;
+  textId: string;
+  text: string;
+  startAt: number;
+  racers: Racer[];
+}
+
+export interface RaceView {
+  code: string;
+  phase: RacePhase;
+  hostId: string;
+  members: RaceMember[];
+  race: Race | null;
+  results: Placing[] | null;
+  error: { code: ErrorCode; message: string } | null;
+}
+
+export const initialRaceView: RaceView = {
+  code: "",
+  phase: RacePhase.UNSPECIFIED,
+  hostId: "",
+  members: [],
+  race: null,
+  results: null,
+  error: null,
+};
+
+export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
+  switch (body.case) {
+    case "roomState": {
+      const { code, phase, hostPlayerId, members } = body.value;
+      return {
+        ...view,
+        code,
+        phase,
+        hostId: hostPlayerId,
+        members: members.map(({ playerId, nickname }) => ({ playerId, nickname })),
+      };
+    }
+    case "countdown":
+      return { ...view, race: startRace(body.value, view.members), results: null, error: null };
+    case "progress": {
+      const lengths = new Map(body.value.players.map((p) => [p.playerId, p.correctLength]));
+      return updateRacers(view, body.value.raceId, (racer) => ({
+        ...racer,
+        correctLength: lengths.get(racer.playerId) ?? racer.correctLength,
+      }));
+    }
+    case "playerFinished": {
+      const { raceId, playerId, durationMs, wpm, accuracy } = body.value;
+      return updateRacers(view, raceId, (racer, race) =>
+        racer.playerId === playerId
+          ? { ...racer, correctLength: race.text.length, finish: { durationMs, wpm, accuracy } }
+          : racer,
+      );
+    }
+    case "raceResults":
+      return { ...view, results: body.value.placings };
+    case "error":
+      return { ...view, error: { code: body.value.code, message: body.value.message } };
+    default:
+      return view;
+  }
+}
+
+function startRace(countdown: Countdown, members: readonly RaceMember[]): Race {
+  const nicknames = new Map(members.map((m) => [m.playerId, m.nickname]));
+  return {
+    id: countdown.raceId,
+    textId: countdown.textId,
+    text: countdown.text,
+    startAt: Number(countdown.startAt),
+    racers: countdown.participantIds.map((playerId) => ({
+      playerId,
+      nickname: nicknames.get(playerId) ?? "",
+      correctLength: 0,
+      finish: null,
+    })),
+  };
+}
+
+function updateRacers(
+  view: RaceView,
+  raceId: string,
+  update: (racer: Racer, race: Race) => Racer,
+): RaceView {
+  const { race } = view;
+  if (race?.id !== raceId) return view;
+  return { ...view, race: { ...race, racers: race.racers.map((racer) => update(racer, race)) } };
+}

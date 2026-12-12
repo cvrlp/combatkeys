@@ -1,0 +1,145 @@
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { describe, expect, it } from "vitest";
+import { ErrorCode, RacePhase, ServerMessageSchema } from "./gen/combatkeys/race/v1/race_pb";
+import { initialRaceView, reduceRace, type RaceView } from "./raceState";
+
+type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
+
+function progress(raceId: string, ...players: [id: string, length: number][]): ServerBody {
+  return {
+    case: "progress",
+    value: {
+      raceId,
+      players: players.map(([playerId, correctLength]) => ({ playerId, correctLength })),
+    },
+  };
+}
+
+function after(view: RaceView, ...bodies: ServerBody[]): RaceView {
+  return bodies.reduce((v, body) => reduceRace(v, create(ServerMessageSchema, { body })), view);
+}
+
+const ana = { playerId: "ana-id", nickname: "Ana" };
+const ben = { playerId: "ben-id", nickname: "Ben" };
+
+const lobby: ServerBody = {
+  case: "roomState",
+  value: { code: "K7M2QX", phase: RacePhase.WAITING, hostPlayerId: "ana-id", members: [ana, ben] },
+};
+const countdown: ServerBody = {
+  case: "countdown",
+  value: {
+    raceId: "race-1",
+    startAt: BigInt(5000),
+    textId: "text-a",
+    text: "go fast",
+    participantIds: ["ben-id", "ana-id"],
+  },
+};
+const benFinished: ServerBody = {
+  case: "playerFinished",
+  value: { raceId: "race-1", playerId: "ben-id", durationMs: 900, wpm: 93.3, accuracy: 1 },
+};
+const results: ServerBody = {
+  case: "raceResults",
+  value: {
+    raceId: "race-1",
+    placings: [
+      { playerId: "ben-id", nickname: "Ben", position: 1, durationMs: 900, wpm: 93.3, accuracy: 1 },
+      { playerId: "ana-id", nickname: "Ana", didNotFinish: true },
+    ],
+  },
+};
+const rejected: ServerBody = {
+  case: "error",
+  value: { code: ErrorCode.REJECTED_KEYSTROKES, message: "a key was typed later than it arrived" },
+};
+
+describe("reduceRace", () => {
+  it("shows the room", () => {
+    expect(after(initialRaceView, lobby)).toEqual({
+      code: "K7M2QX",
+      phase: RacePhase.WAITING,
+      hostId: "ana-id",
+      members: [ana, ben],
+      race: null,
+      results: null,
+      error: null,
+    });
+  });
+
+  it("starts a race with everyone at zero, in the server's order", () => {
+    expect(after(initialRaceView, lobby, countdown).race).toEqual({
+      id: "race-1",
+      textId: "text-a",
+      text: "go fast",
+      startAt: 5000,
+      racers: [
+        { ...ben, correctLength: 0, finish: null },
+        { ...ana, correctLength: 0, finish: null },
+      ],
+    });
+  });
+
+  it("moves the racers without changing the previous view", () => {
+    const before = after(initialRaceView, lobby, countdown, progress("race-1", ["ben-id", 2]));
+    const now = after(before, progress("race-1", ["ana-id", 4], ["nobody", 6]));
+
+    expect(now.race?.racers.map((r) => r.correctLength)).toEqual([2, 4]);
+    expect(before.race?.racers.map((r) => r.correctLength)).toEqual([2, 0]);
+  });
+
+  it("fills a finisher's bar, even if their last progress never arrived", () => {
+    const view = after(initialRaceView, lobby, countdown, benFinished);
+
+    expect(view.race?.racers).toEqual([
+      { ...ben, correctLength: 7, finish: { durationMs: 900, wpm: 93.3, accuracy: 1 } },
+      { ...ana, correctLength: 0, finish: null },
+    ]);
+  });
+
+  it("ignores progress and finishes from another race", () => {
+    const view = after(initialRaceView, lobby, countdown);
+
+    expect(
+      after(view, progress("race-0", ["ana-id", 4]), {
+        case: "playerFinished",
+        value: { raceId: "race-0", playerId: "ana-id", durationMs: 800 },
+      }),
+    ).toEqual(view);
+  });
+
+  it("shows someone who joined mid-race the room and the results", () => {
+    const view = after(initialRaceView, lobby, benFinished, results);
+
+    expect(view.race).toBeNull();
+    expect(view.results?.map((p) => p.nickname)).toEqual(["Ben", "Ana"]);
+  });
+
+  it("keeps the results and the error until the next race", () => {
+    const finished = after(initialRaceView, lobby, countdown, rejected, results, lobby);
+
+    expect(finished.results?.map((p) => [p.nickname, p.position, p.didNotFinish])).toEqual([
+      ["Ben", 1, false],
+      ["Ana", 0, true],
+    ]);
+    expect(finished.error).toEqual({
+      code: ErrorCode.REJECTED_KEYSTROKES,
+      message: "a key was typed later than it arrived",
+    });
+
+    const rematch = after(finished, countdown);
+    expect(rematch.results).toBeNull();
+    expect(rematch.error).toBeNull();
+  });
+
+  it.each<ServerBody>([
+    { case: "welcome", value: { playerId: "ana-id" } },
+    { case: "pong", value: { clientTime: 5 } },
+    { case: undefined },
+  ])("leaves the view alone for a message it doesn't show: $case", (body) => {
+    const view = after(initialRaceView, lobby, countdown);
+
+    expect(after(view, body)).toBe(view);
+  });
+});
