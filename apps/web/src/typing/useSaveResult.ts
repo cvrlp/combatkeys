@@ -53,6 +53,7 @@ export function useSaveResult(run: {
   }
 
   const onFinish = useEffectEvent((attempt: Attempt) => {
+    if (latest.current?.events === attempt.events) return;
     latest.current = attempt;
     save(attempt);
   });

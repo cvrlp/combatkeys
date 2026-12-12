@@ -4,10 +4,18 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requestRestart } from "@/typing/restartRequest";
 
-export function HomeLink({ className, children }: { className?: string; children: ReactNode }) {
+interface HomeLinkProps {
+  label?: string;
+  className?: string;
+  children: ReactNode;
+}
+
+export function HomeLink({ label, className, children }: HomeLinkProps) {
   return (
     <Link
       href="/"
+      aria-label={label}
+      title={label}
       className={className}
       onClick={(e) => {
         if (window.location.pathname !== "/") return;

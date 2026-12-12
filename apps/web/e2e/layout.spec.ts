@@ -20,7 +20,8 @@ test("the wordmark is bold and the same size as Monkeytype's", async ({ page }) 
 test("the logo sits as far from the top as Monkeytype's", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
-  const mark = await page.getByRole("banner").locator("svg").boundingBox();
+  const home = page.getByRole("banner").getByRole("link", { name: "combatkeys" });
+  const mark = await home.locator("svg").boundingBox();
   if (!mark) throw new Error("no layout");
   expect(mark.y + mark.height / 2).toBe(50);
 });
@@ -48,4 +49,24 @@ test("solo has no progress bar", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("typing-area")).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
+});
+
+test("the navbar icons are equally tall, level and spaced like Monkeytype's", async ({ page }) => {
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  const [keyboard, flag] = await banner.locator("nav svg").evaluateAll((icons) =>
+    icons.map((icon) => {
+      const shapes = [...icon.children].map((shape) => shape.getBoundingClientRect());
+      const top = Math.min(...shapes.map((shape) => shape.top));
+      const bottom = Math.max(...shapes.map((shape) => shape.bottom));
+      const { left } = icon.getBoundingClientRect();
+      return { left, height: bottom - top, middle: (top + bottom) / 2 };
+    }),
+  );
+  const home = await banner.getByRole("link", { name: "combatkeys" }).boundingBox();
+  if (!home) throw new Error("no layout");
+  expect(flag.height).toBeCloseTo(keyboard.height, 1);
+  expect(flag.middle).toBeCloseTo(keyboard.middle, 1);
+  expect(keyboard.left - (home.x + home.width)).toBeCloseTo(16, 1);
+  expect(flag.left - keyboard.left).toBeCloseTo(44, 1);
 });

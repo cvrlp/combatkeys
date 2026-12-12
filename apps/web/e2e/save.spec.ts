@@ -79,3 +79,20 @@ test("a visitor gets one guest as soon as the page loads", async ({ page }) => {
   await expect(page.getByTestId("save-status")).toHaveText("Saved");
   expect(sessions).toBe(1);
 });
+
+test("coming back from a race room doesn't save the result again", async ({ page }) => {
+  const { text } = await openTypingTest(page);
+  await finishAndAnswer(page, text, "No");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved");
+
+  await page.getByRole("button", { name: "Race a friend" }).click();
+  await expect(page.getByTestId("members")).toBeVisible();
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url() === `${API}/v1/results`) saves += 1;
+  });
+  await page.getByRole("banner").getByRole("link", { name: "combatkeys" }).click();
+  await expect(page.getByTestId("instruments")).toBeVisible();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(saves).toBe(0);
+});

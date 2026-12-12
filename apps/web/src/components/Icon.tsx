@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+
+const SHAPES = {
+  crown: <path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z" />,
+  flag: <path d="M4.5 19.5v-15h15L16 9l3.5 4.5h-15" />,
+  keyboard: (
+    <>
+      <rect x="1" y="4.5" width="22" height="15" rx="2.5" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8" />
+    </>
+  ),
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </>
+  ),
+  play: <path d="M7 5l12 7-12 7z" />,
+  refresh: <path d="M19 12a7 7 0 1 1-2.05-4.95L19 9M19 4v5h-5" />,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof SHAPES;
+
+export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+    >
+      {SHAPES[name]}
+    </svg>
+  );
+}

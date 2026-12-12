@@ -10,4 +10,6 @@ export function createApi(baseUrl: string): Client<paths> {
   return createClient<paths>({ baseUrl, credentials: "include" });
 }
 
-export const api = createApi(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080");
+export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
+
+export const api = createApi(PUBLIC_API_URL);

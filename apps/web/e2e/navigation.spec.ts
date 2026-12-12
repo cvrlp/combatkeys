@@ -1,0 +1,96 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openTypingTest } from "./helpers";
+
+function logo(page: Page) {
+  return page.getByRole("banner").getByRole("link", { name: "combatkeys" });
+}
+
+async function openLobby(page: Page) {
+  await page.getByRole("button", { name: "Race a friend" }).click();
+  const consent = page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" });
+  const members = page.getByTestId("members");
+  await expect(consent.or(members)).toBeVisible();
+  if (await consent.isVisible()) await consent.click();
+  await expect(members).toBeVisible();
+}
+
+async function watchFrames(page: Page) {
+  await page.evaluate(() => {
+    const frames = { bare: [] as string[], fades: new Set<string>() };
+    Object.assign(window, { frames });
+    const look = () => {
+      const shown = [...document.querySelectorAll<HTMLElement>("main")].find(
+        (main) => main.getClientRects().length > 0,
+      );
+      const content = shown?.querySelector("[data-testid=typing-area], [data-testid=race-room]");
+      const waiting = [...(shown?.querySelectorAll("p") ?? [])].find((p) =>
+        p.checkVisibility({ opacityProperty: true }),
+      );
+      if (!content && waiting) frames.bare.push(waiting.innerText);
+      if (!shown) frames.bare.push("(no page)");
+      for (const animation of document.getAnimations()) {
+        const pseudo = (animation.effect as KeyframeEffect).pseudoElement;
+        const fade = pseudo?.match(/^::view-transition-(old|new)/)?.[1];
+        if (fade) frames.fades.add(fade);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+}
+
+function seenFrames(page: Page) {
+  return page.evaluate(() => {
+    const { frames } = window as unknown as {
+      frames: { bare: string[]; fades: Set<string> };
+    };
+    return { bare: frames.bare, fades: [...frames.fades].sort() };
+  });
+}
+
+test("changing pages never flashes a loading message", async ({ page }) => {
+  await openTypingTest(page);
+  await openLobby(page);
+  await watchFrames(page);
+
+  await logo(page).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+  await openLobby(page);
+
+  expect((await seenFrames(page)).bare).toEqual([]);
+});
+
+test("the old page fades out and the new one fades in", async ({ page }) => {
+  await openTypingTest(page);
+  await openLobby(page);
+  await watchFrames(page);
+
+  await logo(page).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+
+  await expect.poll(async () => (await seenFrames(page)).fades).toEqual(["new", "old"]);
+});
+
+test("changing pages doesn't animate with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openTypingTest(page);
+  await openLobby(page);
+  await watchFrames(page);
+
+  await logo(page).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+
+  expect((await seenFrames(page)).fades).toEqual([]);
+});
+
+test("the navbar is the logo and two quiet icons", async ({ page }) => {
+  const { area, text } = await openTypingTest(page);
+  const banner = page.getByRole("banner");
+  await expect(banner).toHaveText("combatkeys");
+  await expect(banner.getByRole("button", { name: "Race a friend" })).toHaveAttribute(
+    "title",
+    "Race a friend",
+  );
+  await banner.getByRole("link", { name: "Typing test" }).click();
+  await expect(area).not.toHaveAttribute("data-text", text);
+});

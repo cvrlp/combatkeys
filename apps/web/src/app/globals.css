@@ -13,11 +13,20 @@
   --theme-text: #d3c2c3;
   --theme-error: #9d7b7d;
   --theme-error-extra: #a78587;
+  --fade: 150ms;
 }
 
 @theme {
   --color-*: initial;
   --container-page: 96rem;
+  --animate-fade-in: fade-in var(--fade) ease-out both;
+  --animate-appear-late: fade-in var(--fade) ease-out 500ms both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 @theme inline {
@@ -25,7 +34,11 @@
   --color-panel: var(--theme-sub-alt);
   --color-accent: var(--theme-main);
   --color-caret: var(--theme-caret);
-  --color-muted: var(--theme-sub);
+  --color-line: var(--theme-sub);
+  --color-stripe: color-mix(in srgb, var(--theme-text) 5%, var(--theme-bg));
+  --color-raised: color-mix(in srgb, var(--theme-text) 7%, var(--theme-bg));
+  --color-untyped: color-mix(in srgb, var(--theme-text) 46%, var(--theme-bg));
+  --color-muted: color-mix(in srgb, var(--theme-text) 63%, var(--theme-bg));
   --color-fg: var(--theme-text);
   --color-error: var(--theme-error);
   --color-error-dim: var(--theme-error-extra);
@@ -35,4 +48,28 @@
 body {
   background: var(--theme-bg);
   color: var(--theme-text);
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.page-out) {
+  animation: fade-in var(--fade) ease-in reverse both;
+}
+
+::view-transition-new(.page-in) {
+  animation: fade-in var(--fade) ease-out var(--fade) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fade: 0s;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

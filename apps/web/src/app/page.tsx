@@ -1,25 +1,18 @@
-import { Suspense } from "react";
 import { createApi } from "@/api/client";
+import { Page } from "@/components/Page";
 import { KeyboardRequired } from "@/typing/KeyboardRequired";
 import { TypingTest } from "@/typing/TypingTest";
 
-export default function Home() {
-  return (
-    <main className="mx-auto flex w-full max-w-page flex-1 flex-col items-center justify-center px-6">
-      <h1 className="sr-only">Typing test</h1>
-      <Suspense fallback={<p className="text-muted">Loading a passage...</p>}>
-        <RandomTypingTest />
-      </Suspense>
-    </main>
-  );
-}
+export const instant = false;
 
-async function RandomTypingTest() {
+export default async function Home() {
   const text = await fetchRandomText();
   return (
-    <KeyboardRequired>
-      <TypingTest initialText={text} />
-    </KeyboardRequired>
+    <Page title="Typing test">
+      <KeyboardRequired>
+        <TypingTest initialText={text} />
+      </KeyboardRequired>
+    </Page>
   );
 }
 

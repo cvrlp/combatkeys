@@ -1,0 +1,314 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const API = process.env.API_URL ?? "http://localhost:8080";
+
+test.describe.configure({ mode: "parallel" });
+test.setTimeout(120_000);
+
+async function createRoom(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Race a friend" }).click();
+  await page.waitForURL(/\/r\/[2-9A-HJKMNP-Z]{6}$/);
+  await enterRoom(page);
+  return page.url();
+}
+
+async function openRoom(page: Page, link: string) {
+  await page.goto(link);
+  await enterRoom(page);
+}
+
+async function enterRoom(page: Page) {
+  await page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" }).click();
+  await expect(page.getByTestId("members")).toBeVisible();
+}
+
+function members(page: Page) {
+  return page.getByTestId("members").locator("tbody tr");
+}
+
+function passage(page: Page) {
+  return page.getByTestId("race-room").getByTestId("typing-area");
+}
+
+async function nickname(page: Page): Promise<string> {
+  return (await (await page.request.get(`${API}/v1/me`)).json()).nickname;
+}
+
+async function waitForStart(...pages: Page[]) {
+  for (const page of pages) {
+    await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "racing", {
+      timeout: 10_000,
+    });
+    await expect(passage(page)).toHaveAttribute("data-ready", "true");
+  }
+}
+
+async function expectNoSidewaysScroll(...pages: Page[]) {
+  for (const page of pages) {
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+  }
+}
+
+async function attribute(page: Page, name: string) {
+  const value = await passage(page).getAttribute(name);
+  if (!value) throw new Error(`the passage has no ${name}`);
+  return value;
+}
+
+test("two guests race through a private link, even if one clock is 30 s fast", async ({
+  page: host,
+  browser,
+}) => {
+  const guest = await (await browser.newContext()).newPage();
+  await guest.addInitScript(() => {
+    const fast = performance.timeOrigin + 30_000;
+    Object.defineProperty(performance, "timeOrigin", { value: fast });
+  });
+  const link = await createRoom(host);
+  await expect(host.getByRole("button", { name: "Race a friend" })).not.toBeFocused();
+  await openRoom(guest, link);
+  await expect(members(host)).toHaveCount(2);
+  await expect(members(guest)).toHaveCount(2);
+  await expect(guest.getByTestId("start-race")).toHaveCount(0);
+  await expect(members(host).first()).toContainText("host");
+  await expect(host.getByTestId("members")).toContainText("2 of 8");
+  const hostName = await nickname(host);
+  const guestName = await nickname(guest);
+  await expect(members(host).getByRole("cell", { name: "(you)" })).toHaveText(`${hostName} (you)`);
+  await expect(members(guest).getByRole("cell", { name: "(you)" })).toHaveText(
+    `${guestName} (you)`,
+  );
+
+  await host.getByTestId("start-race").click();
+  await expect(guest.getByTestId("countdown")).toBeVisible();
+  await expect(guest.getByRole("banner")).toBeHidden();
+  await expect(guest.getByTestId("race-place")).toHaveCount(0);
+  const text = await attribute(host, "data-text");
+  const textId = await attribute(host, "data-text-id");
+  expect(await attribute(guest, "data-text")).toBe(text);
+  await expect(passage(host)).toHaveAttribute("data-ready", "false");
+  await host.keyboard.type(text[0]);
+
+  await waitForStart(host, guest);
+  await expect(passage(host).locator("span").first()).toHaveAttribute("data-status", "current");
+  await Promise.all([
+    host.keyboard.type(text, { delay: 50 }).then(async () => {
+      await expect(host.getByText("Waiting for the other racers")).toBeVisible();
+      await expect(guest.getByRole("progressbar", { name: hostName })).toHaveAttribute(
+        "aria-valuenow",
+        "100",
+      );
+      await expect(host.getByTestId("race-place")).toHaveText("1 / 2");
+      await expect(guest.getByTestId("race-place")).toHaveText("2 / 2");
+    }),
+    guest.keyboard.type(text, { delay: 100 }),
+  ]);
+
+  const nicknames = [];
+  for (const page of [host, guest]) {
+    await expect(page.getByTestId("race-results")).toBeVisible();
+    await expect(page.getByRole("banner")).toBeVisible();
+    nicknames.push(await nickname(page));
+    const { results } = await (await page.request.get(`${API}/v1/me/results`)).json();
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ mode: "race", textId, accuracy: 1 });
+  }
+  for (const page of [host, guest]) {
+    const rows = page.getByTestId("race-results").getByRole("row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText(nicknames[0]);
+    await expect(rows.nth(1).getByRole("cell").first()).toHaveText("1");
+    await expect(rows.nth(2)).toContainText(nicknames[1]);
+    await expect(rows.nth(2).getByRole("cell").first()).toHaveText("2");
+  }
+
+  for (const [page, name] of [[host, hostName], [guest, guestName]] as const) {
+    const mine = page.getByTestId("race-results").getByRole("cell", { name: "(you)" });
+    await expect(mine).toHaveText(`${name} (you)`);
+  }
+
+  await expect(guest.getByTestId("rematch")).toHaveCount(0);
+  await host.getByTestId("rematch").click();
+  for (const page of [host, guest]) {
+    await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "countdown");
+    await expect(passage(page)).not.toHaveAttribute("data-text-id", textId);
+    await expect(passage(page).locator("span").first()).toHaveAttribute("data-status", "current");
+  }
+});
+
+test("a racer whose connection stalled still gets the new passage in a rematch", async ({
+  page: host,
+  browser,
+}) => {
+  const guest = await (await browser.newContext()).newPage();
+  let stalled = false;
+  let catchUp = () => {};
+  await guest.routeWebSocket(/\/v1\/ws$/, (socket) => {
+    const waiting: (string | Buffer)[] = [];
+    socket.connectToServer().onMessage((message) => {
+      if (stalled) waiting.push(message);
+      else socket.send(message);
+    });
+    catchUp = () => waiting.splice(0).forEach((message) => socket.send(message));
+  });
+  await openRoom(guest, await createRoom(host));
+  await host.getByTestId("start-race").click();
+  await waitForStart(host, guest);
+  const text = await attribute(host, "data-text");
+
+  await host.keyboard.type(text, { delay: 50 });
+  stalled = true;
+  await guest.keyboard.type(text, { delay: 50 });
+  await host.getByTestId("rematch").click();
+  await expect(host.getByTestId("countdown")).toBeVisible();
+  stalled = false;
+  catchUp();
+
+  await expect(passage(guest)).toHaveAttribute("data-text", await attribute(host, "data-text"));
+  await expect(passage(guest).locator("span").first()).toHaveAttribute("data-status", "current");
+});
+
+test("the invite link can be copied", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const link = await createRoom(page);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+});
+
+test("if the browser blocks copying, the link can be copied by hand", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
+  });
+  const link = await createRoom(page);
+  await expect(page.getByTestId("invite-link")).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByTestId("invite-link")).toHaveValue(link);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(link);
+});
+
+test("a lowercase link opens the room", async ({ page: host, browser }) => {
+  const guest = await (await browser.newContext()).newPage();
+  const link = new URL(await createRoom(host));
+  await openRoom(guest, link.pathname.toLowerCase());
+  await expect(members(guest)).toHaveCount(2);
+});
+
+test("an unknown room shows not found", async ({ page }) => {
+  await page.goto("/r/ZZZZZZ");
+  await expect(page.getByText("This race room doesn't exist or has closed.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the typing test" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+});
+
+test("leaving the page leaves the room, and going back rejoins it", async ({
+  page: host,
+  browser,
+}) => {
+  const guest = await (await browser.newContext()).newPage();
+  await openRoom(guest, await createRoom(host));
+  await expect(members(host)).toHaveCount(2);
+
+  await guest.getByRole("banner").getByRole("link", { name: "combatkeys" }).click();
+  await expect(members(host)).toHaveCount(1);
+  await guest.goBack();
+  await expect(members(guest)).toHaveCount(2);
+  await expect(members(host)).toHaveCount(2);
+});
+
+test("someone who joins during a race waits for the next one", async ({ page: host, browser }) => {
+  const guest = await (await browser.newContext()).newPage();
+  const link = await createRoom(host);
+  await host.getByTestId("start-race").click();
+  await expect(host.getByTestId("countdown")).toBeVisible();
+
+  await guest.goto(link);
+  await guest.getByTestId("ghost-consent").getByRole("button", { name: "No" }).click();
+  await expect(guest.getByText("A race is in progress. You'll join the next one.")).toBeVisible();
+  await waitForStart(host);
+  await host.keyboard.type(await attribute(host, "data-text"), { delay: 50 });
+
+  const rows = guest.getByTestId("race-results").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(await nickname(host));
+  await expect(rows.nth(1).getByRole("cell")).toHaveText([
+    "",
+    `${await nickname(guest)} (you)`,
+    "",
+    "",
+  ]);
+  await expect(guest.getByTestId("room-code")).toHaveText(new URL(link).pathname.slice(3));
+  await expect(host.getByTestId("room-code")).toHaveCount(0);
+});
+
+test("someone who doesn't finish is listed last, without numbers", async ({ page: host, browser }) => {
+  const guest = await (await browser.newContext()).newPage();
+  await openRoom(guest, await createRoom(host));
+  await host.getByTestId("start-race").click();
+  await waitForStart(host, guest);
+  await guest.mouse.move(100, 400);
+  await guest.mouse.move(120, 420);
+  await guest.getByRole("banner").getByRole("link", { name: "combatkeys" }).click();
+  await host.keyboard.type(await attribute(host, "data-text"), { delay: 50 });
+
+  const rows = host.getByTestId("race-results").locator("tbody tr");
+  await expect(rows.nth(1).getByRole("cell")).toHaveText(["DNF", await nickname(guest), "", ""]);
+});
+
+test("the race fits a narrow window without sideways scrolling", async ({ page: host, browser }) => {
+  const narrow = { width: 360, height: 780 };
+  const guest = await (await browser.newContext({ viewport: narrow })).newPage();
+  await host.setViewportSize(narrow);
+  await openRoom(guest, await createRoom(host));
+  await expect(members(host)).toHaveCount(2);
+  await expectNoSidewaysScroll(host, guest);
+  await host.getByTestId("start-race").click();
+  await waitForStart(host, guest);
+  await expectNoSidewaysScroll(host, guest);
+  const text = await attribute(host, "data-text");
+  await Promise.all([
+    host.keyboard.type(text, { delay: 50 }),
+    guest.keyboard.type(text, { delay: 60 }),
+  ]);
+  await expect(host.getByTestId("race-results")).toBeVisible();
+  await expect(guest.getByTestId("race-results")).toBeVisible();
+  await expectNoSidewaysScroll(host, guest);
+});
+
+test("opening the room in a second tab closes the first", async ({ page }) => {
+  const link = await createRoom(page);
+  const second = await page.context().newPage();
+  await second.goto(link);
+  await expect(members(second)).toHaveCount(1);
+  await expect(page.getByText("You opened this room in another tab.")).toBeVisible();
+  await expect(page.getByTestId("members")).toHaveCount(0);
+});
+
+test("a lost connection says how to rejoin", async ({ page }) => {
+  let drop = () => {};
+  await page.routeWebSocket(/\/v1\/ws$/, (socket) => {
+    socket.connectToServer();
+    drop = () => void socket.close();
+  });
+  await createRoom(page);
+  drop();
+  await expect(page.getByText("Connection lost. Reload the page to rejoin.")).toBeVisible();
+});
+
+test("a room that can't be created says so", async ({ page }) => {
+  await page.route(`${API}/v1/rooms`, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Race a friend" }).click();
+  await expect(page.getByText("Couldn't create a room.")).toBeVisible();
+});
+
+test("the Esc hint is only shown where Esc works", async ({ page }) => {
+  await createRoom(page);
+  await expect(page.getByRole("contentinfo")).not.toContainText("esc");
+});
