@@ -9,13 +9,13 @@ const NAV_ICON =
 export function SiteHeader() {
   return (
     <header className="mx-auto flex h-20 w-full max-w-page items-center gap-2 px-6 pt-5 transition-[opacity,visibility] duration-200 typing:invisible typing:opacity-0">
-      <HomeLink className="flex items-center gap-2.5 text-2xl font-bold sm:text-[2rem]">
-        <LogoMark className="size-10" />
-        <span>
+      <HomeLink className="flex items-center gap-2.5 text-[1.625rem]">
+        <LogoMark className="h-4 w-7.5" />
+        <span className="-translate-y-0.75">
           <span className="text-accent">combat</span>keys
         </span>
       </HomeLink>
-      <nav className="mt-0.5 flex items-center gap-2 sm:mt-1.5">
+      <nav className="flex items-center gap-2">
         <HomeLink label="Typing test" className={NAV_ICON}>
           <Icon name="keyboard" className="size-5" />
         </HomeLink>

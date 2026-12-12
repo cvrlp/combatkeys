@@ -8,13 +8,20 @@ test("every page has a home link in the header and key hints in the footer", asy
   await expect(page.getByRole("contentinfo")).toContainText("new passage");
 });
 
-test("the wordmark is bold and the same size as Monkeytype's", async ({ page }) => {
+test("the wordmark is light and the mark is small and level with the navbar icons", async ({
+  page,
+}) => {
   await page.goto("/");
-  const home = page.getByRole("banner").getByRole("link", { name: "combatkeys" });
-  await expect(home).toHaveCSS("font-size", "32px");
-  await expect(home).toHaveCSS("font-weight", "700");
+  const banner = page.getByRole("banner");
+  const home = banner.getByRole("link", { name: "combatkeys" });
+  await expect(home).toHaveCSS("font-size", "26px");
+  await expect(home).toHaveCSS("font-weight", "400");
   const mark = await home.locator("svg").boundingBox();
-  expect(mark?.width).toBe(40);
+  const icon = await banner.locator("nav svg").first().boundingBox();
+  if (!mark || !icon) throw new Error("no layout");
+  expect(mark.width).toBe(30);
+  expect(mark.height).toBe(16);
+  expect(mark.y + mark.height / 2).toBe(icon.y + icon.height / 2);
 });
 
 test("the logo sits as far from the top as Monkeytype's", async ({ page }) => {
