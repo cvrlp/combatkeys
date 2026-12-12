@@ -1,0 +1,105 @@
+package game
+
+import (
+	"errors"
+	"log/slog"
+	"sync"
+
+	"github.com/google/uuid"
+)
+
+const codeAttempts = 5
+
+type Service struct {
+	rooms RoomDirectory
+	store Store
+	cfg   Config
+	log   *slog.Logger
+
+	mu          sync.Mutex
+	connections map[uuid.UUID]int
+}
+
+func NewService(st Store, cfg Config, log *slog.Logger) *Service {
+	return &Service{
+		rooms:       NewMemoryDirectory(cfg.MaxRooms),
+		store:       st,
+		cfg:         cfg,
+		log:         log,
+		connections: make(map[uuid.UUID]int),
+	}
+}
+
+func (s *Service) CreatePrivateRoom(host uuid.UUID) (string, error) {
+	for range codeAttempts {
+		code := NewRoomCode()
+		room := NewRoom(code, host, s.store, s.cfg, s.log)
+		err := s.rooms.Create(room)
+		if errors.Is(err, ErrCodeTaken) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		s.log.Info("room created", "room", code)
+		go func() {
+			room.Run()
+			s.rooms.Remove(code)
+			s.log.Info("room closed", "room", code)
+		}()
+		return code, nil
+	}
+	return "", ErrCodeTaken
+}
+
+func (s *Service) RoomInfo(code string) (RoomInfo, error) {
+	room, err := s.lookup(code)
+	if err != nil {
+		return RoomInfo{}, err
+	}
+	info, err := room.Info()
+	return info, closedIsNotFound(err)
+}
+
+func (s *Service) AcquireConnection(playerID uuid.UUID) (release func(), ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.connections[playerID] >= s.cfg.MaxConnectionsPerPlayer {
+		return nil, false
+	}
+	s.connections[playerID]++
+	return sync.OnceFunc(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.connections[playerID]--
+		if s.connections[playerID] == 0 {
+			delete(s.connections, playerID)
+		}
+	}), true
+}
+
+func (s *Service) join(code string, m Member, c Client) (*Room, error) {
+	room, err := s.lookup(code)
+	if err != nil {
+		return nil, err
+	}
+	if err := room.Join(m, c); err != nil {
+		return nil, closedIsNotFound(err)
+	}
+	return room, nil
+}
+
+func (s *Service) lookup(code string) (*Room, error) {
+	code, ok := NormalizeCode(code)
+	if !ok {
+		return nil, ErrRoomNotFound
+	}
+	return s.rooms.Lookup(code)
+}
+
+func closedIsNotFound(err error) error {
+	if errors.Is(err, ErrRoomClosed) {
+		return ErrRoomNotFound
+	}
+	return err
+}

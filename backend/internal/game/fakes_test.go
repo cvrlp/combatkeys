@@ -105,6 +105,10 @@ func describe(m *racepb.ServerMessage) string {
 		}
 		phase := strings.ToLower(strings.TrimPrefix(state.GetPhase().String(), "RACE_PHASE_"))
 		return fmt.Sprintf("%s host=%s members=%s", phase, host, strings.Join(names, ","))
+	case m.GetWelcome() != nil:
+		return "welcome " + m.GetWelcome().GetNickname()
+	case m.GetPong() != nil:
+		return fmt.Sprintf("pong %v", m.GetPong().GetClientTime())
 	case m.GetError() != nil:
 		return "error " + strings.TrimPrefix(m.GetError().GetCode().String(), "ERROR_CODE_")
 	case m.GetCountdown() != nil:

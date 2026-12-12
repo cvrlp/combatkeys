@@ -8,8 +8,19 @@ type Config struct {
 	MaxRaceDuration  time.Duration
 	ClockTolerance   time.Duration
 	StallTolerance   time.Duration
+	MaxRTT           time.Duration
 	IdleTimeout      time.Duration
 	MaxPlayers       int
+	MaxRooms         int
+
+	HelloTimeout            time.Duration
+	KeepaliveInterval       time.Duration
+	WriteTimeout            time.Duration
+	SendBuffer              int
+	MaxMessageBytes         int64
+	MaxBatchEvents          int
+	MessagesPerSecond       int
+	MaxConnectionsPerPlayer int
 }
 
 func DefaultConfig() Config {
@@ -19,7 +30,18 @@ func DefaultConfig() Config {
 		MaxRaceDuration:  10 * time.Minute,
 		ClockTolerance:   300 * time.Millisecond,
 		StallTolerance:   2 * time.Second,
+		MaxRTT:           time.Second,
 		IdleTimeout:      5 * time.Minute,
 		MaxPlayers:       8,
+		MaxRooms:         1000,
+
+		HelloTimeout:            10 * time.Second,
+		KeepaliveInterval:       15 * time.Second,
+		WriteTimeout:            5 * time.Second,
+		SendBuffer:              64,
+		MaxMessageBytes:         4096,
+		MaxBatchEvents:          200,
+		MessagesPerSecond:       30,
+		MaxConnectionsPerPlayer: 4,
 	}
 }
