@@ -178,6 +178,62 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/rooms:
+    post:
+      operationId: createRoom
+      summary: Create a private race room
+      responses:
+        "201":
+          $ref: "#/components/responses/Room"
+        "401":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/rooms/{code}:
+    get:
+      operationId: getRoom
+      summary: Look up a race room
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: The room code, in upper or lower case.
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/Room"
+        "404":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/ws:
+    get:
+      operationId: openRaceSocket
+      summary: Open the race WebSocket
+      description: >
+        Upgrades to a WebSocket that carries the binary messages defined in
+        proto/combatkeys/race/v1/race.proto. The Origin header must be the web
+        app's origin.
+      responses:
+        "101":
+          description: The connection is now a WebSocket.
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "426":
+          description: The request didn't ask for a WebSocket.
+        "429":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
 security:
   - session: []
 
@@ -207,6 +263,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Result"
+    Room:
+      description: The room.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Room"
     Error:
       description: An error.
       content:
@@ -243,6 +305,10 @@ components:
             - implausible_result
             - not_ready
             - no_texts
+            - room_not_found
+            - server_full
+            - forbidden_origin
+            - too_many_connections
             - internal
         message:
           type: string
@@ -356,3 +422,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Result"
+
+    Room:
+      type: object
+      additionalProperties: false
+      required: [code, players, maxPlayers]
+      properties:
+        code:
+          type: string
+        players:
+          type: integer
+        maxPlayers:
+          type: integer

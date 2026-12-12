@@ -18,6 +18,7 @@ import (
 // Defines values for ErrorCode.
 const (
 	ErrorCodeBodyTooLarge          ErrorCode = "body_too_large"
+	ErrorCodeForbiddenOrigin       ErrorCode = "forbidden_origin"
 	ErrorCodeImplausibleResult     ErrorCode = "implausible_result"
 	ErrorCodeInternal              ErrorCode = "internal"
 	ErrorCodeInvalidEvents         ErrorCode = "invalid_events"
@@ -28,7 +29,10 @@ const (
 	ErrorCodeNoTexts               ErrorCode = "no_texts"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
 	ErrorCodeNotReady              ErrorCode = "not_ready"
+	ErrorCodeRoomNotFound          ErrorCode = "room_not_found"
+	ErrorCodeServerFull            ErrorCode = "server_full"
 	ErrorCodeTextNotFound          ErrorCode = "text_not_found"
+	ErrorCodeTooManyConnections    ErrorCode = "too_many_connections"
 	ErrorCodeUnsupportedMediaType  ErrorCode = "unsupported_media_type"
 )
 
@@ -36,6 +40,8 @@ const (
 func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeBodyTooLarge:
+		return true
+	case ErrorCodeForbiddenOrigin:
 		return true
 	case ErrorCodeImplausibleResult:
 		return true
@@ -57,7 +63,13 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeNotReady:
 		return true
+	case ErrorCodeRoomNotFound:
+		return true
+	case ErrorCodeServerFull:
+		return true
 	case ErrorCodeTextNotFound:
+		return true
+	case ErrorCodeTooManyConnections:
 		return true
 	case ErrorCodeUnsupportedMediaType:
 		return true
@@ -153,6 +165,13 @@ type ResultList struct {
 	Results []Result `json:"results"`
 }
 
+// Room defines model for Room.
+type Room struct {
+	Code       string `json:"code"`
+	MaxPlayers int    `json:"maxPlayers"`
+	Players    int    `json:"players"`
+}
+
 // Status defines model for Status.
 type Status struct {
 	Status string `json:"status"`
@@ -220,12 +239,21 @@ type ServerInterface interface {
 	// SubmitResult Save a finished solo test, scored by the server
 	// (POST /v1/results)
 	SubmitResult(w http.ResponseWriter, r *http.Request, params SubmitResultParams)
+	// CreateRoom Create a private race room
+	// (POST /v1/rooms)
+	CreateRoom(w http.ResponseWriter, r *http.Request)
+	// GetRoom Look up a race room
+	// (GET /v1/rooms/{code})
+	GetRoom(w http.ResponseWriter, r *http.Request, code string)
 	// CreateSession Start a guest session, or return the current one
 	// (POST /v1/session)
 	CreateSession(w http.ResponseWriter, r *http.Request)
 	// GetRandomText A random active text
 	// (GET /v1/texts/random)
 	GetRandomText(w http.ResponseWriter, r *http.Request, params GetRandomTextParams)
+	// OpenRaceSocket Open the race WebSocket
+	// (GET /v1/ws)
+	OpenRaceSocket(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -385,6 +413,46 @@ func (siw *ServerInterfaceWrapper) SubmitResult(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// CreateRoom operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoom(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoom(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRoom operation middleware
+func (siw *ServerInterfaceWrapper) GetRoom(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", r.PathValue("code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRoom(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateSession operation middleware
 func (siw *ServerInterfaceWrapper) CreateSession(w http.ResponseWriter, r *http.Request) {
 
@@ -423,6 +491,20 @@ func (siw *ServerInterfaceWrapper) GetRandomText(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRandomText(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenRaceSocket operation middleware
+func (siw *ServerInterfaceWrapper) OpenRaceSocket(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenRaceSocket(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -561,6 +643,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/results", wrapper.ListMyResults)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rooms", wrapper.CreateRoom)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rooms/{code}", wrapper.GetRoom)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ws", wrapper.OpenRaceSocket)
 
 	return m
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
@@ -31,7 +32,13 @@ func newTestAPI(t *testing.T, cfg api.Config) (*httptest.Server, *store.Store, *
 
 func newTestServer(t *testing.T, st *store.Store, cfg api.Config) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewTLSServer(api.NewHandler(st, cfg, slog.New(slog.DiscardHandler)))
+	return newGameServer(t, st, cfg, game.DefaultConfig())
+}
+
+func newGameServer(t *testing.T, st *store.Store, cfg api.Config, gameCfg game.Config) *httptest.Server {
+	t.Helper()
+	log := slog.New(slog.DiscardHandler)
+	srv := httptest.NewTLSServer(api.NewHandler(st, game.NewService(st, gameCfg, log), cfg, log))
 	t.Cleanup(srv.Close)
 	return srv
 }

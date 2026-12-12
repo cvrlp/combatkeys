@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api"
+	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -40,9 +41,11 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	defer pool.Close()
 
+	st := store.New(pool)
+	games := game.NewService(st, game.DefaultConfig(), logger)
 	srv := &http.Server{
 		Addr:              cfg.addr,
-		Handler:           api.NewHandler(store.New(pool), api.Config{WebOrigin: cfg.webOrigin, CookieDomain: cfg.cookieDomain}, logger),
+		Handler:           api.NewHandler(st, games, api.Config{WebOrigin: cfg.webOrigin, CookieDomain: cfg.cookieDomain}, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
