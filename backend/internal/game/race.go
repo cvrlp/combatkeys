@@ -20,6 +20,7 @@ var (
 
 type racer struct {
 	seat
+	ghost    *ghost
 	state    engine.State
 	keys     []engine.Keystroke
 	shown    int
@@ -39,11 +40,12 @@ type race struct {
 	finishers []*racer
 }
 
-func newRace(text store.Text, startAt time.Time, seats []seat) *race {
-	racers := make([]*racer, len(seats))
+func newRace(text store.Text, startAt time.Time, seats []seat, ghosts []*racer) *race {
+	racers := make([]*racer, len(seats), len(seats)+len(ghosts))
 	for i, s := range seats {
 		racers[i] = &racer{seat: s, state: engine.NewState(text.Body)}
 	}
+	racers = append(racers, ghosts...)
 	return &race{id: uuid.New(), text: text, startAt: startAt, racers: racers}
 }
 
@@ -65,11 +67,11 @@ func (rc *race) drop(c Client) {
 }
 
 func (rc *race) deserted() bool {
-	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return !p.out })
+	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return p.ghost == nil && !p.out })
 }
 
 func (rc *race) over() bool {
-	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return !p.done() })
+	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return p.ghost == nil && !p.done() })
 }
 
 func (rc *race) apply(p *racer, batch []engine.Keystroke, arrived time.Time, rtt time.Duration, cfg Config) error {
@@ -134,7 +136,7 @@ func (rc *race) rank() []*racer {
 func (rc *race) results(ranked []*racer) *racepb.RaceResults {
 	placings := make([]*racepb.Placing, len(ranked))
 	for i, p := range ranked {
-		placings[i] = &racepb.Placing{PlayerId: p.PlayerID.String(), Nickname: p.Nickname, DidNotFinish: p.out}
+		placings[i] = &racepb.Placing{PlayerId: p.PlayerID.String(), Nickname: p.Nickname, DidNotFinish: p.out, Ghost: p.ghost != nil}
 		if !p.out {
 			stats := engine.ComputeStats(p.state)
 			placings[i].Position = uint32(p.position)
@@ -154,6 +156,11 @@ func (rc *race) record(roomCode string, ranked []*racer, finishedAt time.Time) s
 			participants[i].Position = p.position
 			participants[i].Stats = engine.ComputeStats(p.state)
 			participants[i].Events = p.keys
+		}
+		if p.ghost != nil {
+			participants[i].PlayerID = uuid.Nil
+			participants[i].Ghost = true
+			participants[i].GhostResultID = p.ghost.resultID
 		}
 	}
 	return store.NewRace{

@@ -124,11 +124,11 @@ func TestOnlyTheHostStarts(t *testing.T) {
 		annClient.take()
 		bobClient.take()
 
-		room.Ready(bobClient)
+		room.Ready(bobClient, false)
 		bobClient.expect(t, "error NOT_HOST")
 		annClient.expect(t)
 
-		room.Ready(&fakeClient{})
+		room.Ready(&fakeClient{}, false)
 		annClient.expect(t)
 		bobClient.expect(t)
 	})
@@ -143,7 +143,7 @@ func TestReadyStartsTheCountdown(t *testing.T) {
 		annClient.take()
 		bobClient.take()
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		bobClient.expect(t, "countdown", "countdown host=Ann members=Ann,Bob")
 		got := annClient.take()
 		if len(got) != 2 || got[0].GetCountdown() == nil || describe(got[1]) != "countdown host=Ann members=Ann,Bob" {
@@ -164,7 +164,7 @@ func TestReadyStartsTheCountdown(t *testing.T) {
 			t.Errorf("participants %v, want %v", countdown.GetParticipantIds(), want)
 		}
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		annClient.expect(t, "error WRONG_PHASE")
 		bobClient.expect(t)
 	})
@@ -176,7 +176,7 @@ func TestNoTextKeepsTheRoomWaiting(t *testing.T) {
 		annClient := join(t, room, ann)
 		annClient.take()
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		annClient.expect(t, "error INTERNAL")
 		join(t, room, bob)
 		annClient.expect(t, "waiting host=Ann members=Ann,Bob")
@@ -210,7 +210,7 @@ func TestManyPlayersAtOnce(t *testing.T) {
 				if err != nil && !errors.Is(err, game.ErrRoomFull) {
 					t.Errorf("Join: %v", err)
 				}
-				room.Ready(c)
+				room.Ready(c, false)
 				room.Keystrokes(c, typed("the", 0), time.Now(), 0)
 				if info, err := room.Info(); err != nil || info.Players > cfg.MaxPlayers {
 					t.Errorf("Info = %+v, %v; want at most %d players", info, err, cfg.MaxPlayers)

@@ -11,6 +11,9 @@ type Config struct {
 	MaxRTT           time.Duration
 	IdleTimeout      time.Duration
 	MaxPlayers       int
+	RaceSize         int
+	GhostReaction    time.Duration
+	DefaultWPM       float64
 	MaxRooms         int
 
 	HelloTimeout            time.Duration
@@ -33,6 +36,9 @@ func DefaultConfig() Config {
 		MaxRTT:           time.Second,
 		IdleTimeout:      5 * time.Minute,
 		MaxPlayers:       8,
+		RaceSize:         4,
+		GhostReaction:    600 * time.Millisecond,
+		DefaultWPM:       50,
 		MaxRooms:         1000,
 
 		HelloTimeout:            10 * time.Second,

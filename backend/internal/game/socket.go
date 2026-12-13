@@ -137,7 +137,7 @@ func (c *socket) handle(m *racepb.ClientMessage, arrived time.Time) error {
 	case *racepb.ClientMessage_JoinRoom:
 		c.join(body.JoinRoom.GetCode())
 	case *racepb.ClientMessage_Ready:
-		c.inRoom(func(r *Room) { r.Ready(c) })
+		c.inRoom(func(r *Room) { r.Ready(c, body.Ready.GetWithGhosts()) })
 	case *racepb.ClientMessage_KeystrokeBatch:
 		keys := body.KeystrokeBatch.GetKeystrokes()
 		if len(keys) > c.cfg.MaxBatchEvents {

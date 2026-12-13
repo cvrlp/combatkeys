@@ -154,6 +154,18 @@ func (p *racer) waitFor(t *testing.T, wanted func(*racepb.ServerMessage) bool) *
 	}
 }
 
+func (p *racer) typeTheRace(t *testing.T, gapMs int64) {
+	t.Helper()
+	countdown := p.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetCountdown() != nil }).GetCountdown()
+	batch := &racepb.KeystrokeBatch{}
+	for _, k := range typePerfectly(countdown.GetText(), gapMs) {
+		batch.Keystrokes = append(batch.Keystrokes, &racepb.Keystroke{Key: k.Key, T: uint32(k.T)})
+	}
+	finish := batch.Keystrokes[len(batch.Keystrokes)-1].GetT()
+	time.Sleep(time.Until(time.UnixMilli(countdown.GetStartAt() + int64(finish))))
+	p.send(t, &racepb.ClientMessage{Body: &racepb.ClientMessage_KeystrokeBatch{KeystrokeBatch: batch}})
+}
+
 func TestRenamingShowsInTheRoom(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newTestAPI(t, testConfig)
@@ -198,14 +210,7 @@ func TestRaceOverTheAPI(t *testing.T) {
 	racers[1].send(t, &racepb.ClientMessage{Body: &racepb.ClientMessage_Ready{Ready: &racepb.Ready{}}})
 	gaps := []int64{60, 65}
 	for i, p := range racers {
-		countdown := p.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetCountdown() != nil }).GetCountdown()
-		batch := &racepb.KeystrokeBatch{}
-		for _, k := range typePerfectly(countdown.GetText(), gaps[i]) {
-			batch.Keystrokes = append(batch.Keystrokes, &racepb.Keystroke{Key: k.Key, T: uint32(k.T)})
-		}
-		finish := batch.Keystrokes[len(batch.Keystrokes)-1].GetT()
-		time.Sleep(time.Until(time.UnixMilli(countdown.GetStartAt() + int64(finish))))
-		p.send(t, &racepb.ClientMessage{Body: &racepb.ClientMessage_KeystrokeBatch{KeystrokeBatch: batch}})
+		p.typeTheRace(t, gaps[i])
 	}
 
 	for i, p := range racers {
@@ -223,5 +228,41 @@ func TestRaceOverTheAPI(t *testing.T) {
 	err := pool.QueryRow(t.Context(), "SELECT (SELECT count(*) FROM races), (SELECT count(*) FROM race_participants)").Scan(&races, &participants)
 	if err != nil || races != 1 || participants != 2 {
 		t.Errorf("%d races and %d participants saved (err %v), want 1 and 2", races, participants, err)
+	}
+}
+
+func TestRaceAgainstAGhostOverTheAPI(t *testing.T) {
+	t.Parallel()
+	pool := storetest.NewDB(t)
+	st := store.New(pool)
+	seedText(t, st)
+	gameCfg := game.DefaultConfig()
+	gameCfg.Countdown = 200 * time.Millisecond
+	srv := newGameServer(t, st, testConfig, gameCfg)
+
+	recorder := newGuest(t, srv)
+	asJSON := http.Header{"Content-Type": {"application/json"}}
+	if res := doWith(t, recorder, http.MethodPatch, srv.URL+"/v1/me", asJSON, strings.NewReader(`{"ghostConsent":true}`)); res.StatusCode != http.StatusOK {
+		t.Fatalf("agree to be a ghost: status %d, want 200", res.StatusCode)
+	}
+	recording := submitOK(t, srv, recorder, "run-1", typePerfectly(sampleText, 100))
+
+	host := newGuest(t, srv)
+	p := enterRoom(t, srv, host, createRoom(t, srv, host).Code)
+	p.send(t, &racepb.ClientMessage{Body: &racepb.ClientMessage_Ready{Ready: &racepb.Ready{WithGhosts: true}}})
+	p.typeTheRace(t, 65)
+
+	placings := p.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetRaceResults() != nil }).GetRaceResults().GetPlacings()
+	if len(placings) != 2 || placings[0].GetGhost() || !placings[1].GetGhost() || placings[1].GetDurationMs() != 600+18*100 {
+		t.Errorf("placings %v, want the host and then a ghost that took 2400ms", placings)
+	}
+	history := decode[apigen.ResultList](t, doWith(t, host, http.MethodGet, srv.URL+"/v1/me/results", nil, nil)).Results
+	if len(history) != 1 || !history[0].VsGhosts {
+		t.Errorf("history %+v, want one race against ghosts", history)
+	}
+	var source string
+	err := pool.QueryRow(t.Context(), "SELECT ghost_result_id FROM race_participants WHERE is_ghost AND position = 2").Scan(&source)
+	if err != nil || source != recording.ID.String() {
+		t.Errorf("the ghost came from %q (err %v), want %s", source, err, recording.ID)
 	}
 }

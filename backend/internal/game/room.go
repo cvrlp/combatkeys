@@ -32,6 +32,8 @@ type Client interface {
 
 type Store interface {
 	RandomText(ctx context.Context, excludeID string) (store.Text, error)
+	PickRecordings(ctx context.Context, q store.RecordingQuery) (store.Text, []store.Recording, error)
+	AverageWPM(ctx context.Context, players []uuid.UUID) (map[uuid.UUID]float64, error)
 	SaveRace(ctx context.Context, r store.NewRace) error
 }
 
@@ -95,7 +97,7 @@ func (r *Room) Run() {
 		case <-r.start.C:
 			r.startRace()
 		case <-r.ticks.C:
-			r.sendProgress()
+			r.tick()
 		case <-r.limit.C:
 			r.finishRace()
 		case <-r.idle.C:
@@ -124,8 +126,8 @@ func (r *Room) Rename(c Client, nickname string) {
 	r.do(func() { r.rename(c, nickname) })
 }
 
-func (r *Room) Ready(c Client) {
-	r.do(func() { r.ready(c) })
+func (r *Room) Ready(c Client, withGhosts bool) {
+	r.do(func() { r.ready(c, withGhosts) })
 }
 
 func (r *Room) Keystrokes(c Client, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
@@ -193,7 +195,7 @@ func (r *Room) rename(c Client, nickname string) {
 	r.sendState()
 }
 
-func (r *Room) ready(c Client) {
+func (r *Room) ready(c Client, withGhosts bool) {
 	i := r.seatOf(c)
 	if i < 0 {
 		return
@@ -207,26 +209,39 @@ func (r *Room) ready(c Client) {
 		return
 	}
 
-	previous := ""
-	if r.race != nil {
-		previous = r.race.text.ID
+	ghosts := 0
+	if withGhosts {
+		ghosts = r.cfg.RaceSize - len(r.seats)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	text, err := r.store.RandomText(ctx, previous)
-	if err != nil {
+	if err := r.startCountdown(ghosts); err != nil {
 		r.log.Error("could not pick a text", "err", err)
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_INTERNAL, "could not start the race, try again"))
-		return
+	}
+}
+
+func (r *Room) startCountdown(ghosts int) error {
+	text, recordings, err := r.pickText(ghosts)
+	if err != nil {
+		return err
+	}
+	var rivals []*racer
+	for _, rec := range recordings {
+		if g, ok := newGhost(text, rec, r.cfg); ok {
+			rivals = append(rivals, g)
+		}
 	}
 
-	r.race = newRace(text, time.Now().Add(r.cfg.Countdown), r.seats)
+	r.race = newRace(text, time.Now().Add(r.cfg.Countdown), r.seats, rivals)
 	r.phase = racepb.RacePhase_RACE_PHASE_COUNTDOWN
 	r.start.Reset(r.cfg.Countdown)
 
-	participants := make([]string, len(r.seats))
-	for i, s := range r.seats {
-		participants[i] = s.PlayerID.String()
+	participants := make([]string, len(r.race.racers))
+	for i, p := range r.race.racers {
+		participants[i] = p.PlayerID.String()
+	}
+	members := make([]*racepb.Member, len(rivals))
+	for i, g := range rivals {
+		members[i] = &racepb.Member{PlayerId: g.PlayerID.String(), Nickname: g.Nickname, GhostWpm: uint32(g.ghost.wpm)}
 	}
 	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Countdown{Countdown: &racepb.Countdown{
 		RaceId:         r.race.id.String(),
@@ -234,8 +249,53 @@ func (r *Room) ready(c Client) {
 		TextId:         text.ID,
 		Text:           text.Body,
 		ParticipantIds: participants,
+		Ghosts:         members,
 	}}})
 	r.sendState()
+	return nil
+}
+
+func (r *Room) pickText(ghosts int) (store.Text, []store.Recording, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	previous := ""
+	if r.race != nil {
+		previous = r.race.text.ID
+	}
+	if ghosts > 0 {
+		text, recordings, err := r.pickRecordings(ctx, ghosts, previous)
+		if err == nil {
+			return text, recordings, nil
+		}
+		r.log.Error("could not pick ghosts", "err", err)
+	}
+	text, err := r.store.RandomText(ctx, previous)
+	return text, nil, err
+}
+
+func (r *Room) pickRecordings(ctx context.Context, count int, previous string) (store.Text, []store.Recording, error) {
+	players := make([]uuid.UUID, len(r.seats))
+	for i, s := range r.seats {
+		players[i] = s.PlayerID
+	}
+	averages, err := r.store.AverageWPM(ctx, players)
+	if err != nil {
+		return store.Text{}, nil, err
+	}
+	total := 0.0
+	for _, id := range players {
+		wpm, ok := averages[id]
+		if !ok {
+			wpm = r.cfg.DefaultWPM
+		}
+		total += wpm
+	}
+	return r.store.PickRecordings(ctx, store.RecordingQuery{
+		TargetWPM:      total / float64(len(players)),
+		Count:          count,
+		ExcludeText:    previous,
+		ExcludePlayers: players,
+	})
 }
 
 func (r *Room) startRace() {
@@ -247,7 +307,7 @@ func (r *Room) startRace() {
 	r.phase = racepb.RacePhase_RACE_PHASE_RACING
 	r.ticks.Reset(r.cfg.ProgressInterval)
 	r.limit.Reset(r.cfg.MaxRaceDuration)
-	r.log.Info("race started", "race", r.race.id, "participants", len(r.race.racers))
+	r.log.Info("race started", "race", r.race.id, "participants", len(r.race.racers), "ghosts", len(r.race.racingGhosts()))
 	r.sendState()
 	r.finishIfOver()
 }
@@ -265,20 +325,36 @@ func (r *Room) keystrokes(c Client, batch []engine.Keystroke, arrived time.Time,
 		p.out = true
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_REJECTED_KEYSTROKES, err.Error()))
 	}
-	if p.state.Finished {
-		stats := engine.ComputeStats(p.state)
-		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_PlayerFinished{PlayerFinished: &racepb.PlayerFinished{
-			RaceId:     r.race.id.String(),
-			PlayerId:   p.PlayerID.String(),
-			DurationMs: uint32(stats.DurationMs),
-			Wpm:        stats.WPM,
-			Accuracy:   stats.Accuracy,
-		}}})
-	}
+	r.announceIfFinished(p)
 	r.finishIfOver()
 }
 
-func (r *Room) sendProgress() {
+func (r *Room) announceIfFinished(p *racer) {
+	if !p.state.Finished {
+		return
+	}
+	stats := engine.ComputeStats(p.state)
+	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_PlayerFinished{PlayerFinished: &racepb.PlayerFinished{
+		RaceId:     r.race.id.String(),
+		PlayerId:   p.PlayerID.String(),
+		DurationMs: uint32(stats.DurationMs),
+		Wpm:        stats.WPM,
+		Accuracy:   stats.Accuracy,
+	}}})
+}
+
+func (r *Room) playGhost(g *racer, until time.Duration) {
+	if err := r.race.play(g, until, r.cfg); err != nil {
+		g.out = true
+		r.log.Error("a ghost's keystrokes were rejected", "race", r.race.id, "err", err)
+	}
+}
+
+func (r *Room) tick() {
+	for _, g := range r.race.racingGhosts() {
+		r.playGhost(g, time.Since(r.race.startAt))
+		r.announceIfFinished(g)
+	}
 	if progress := r.race.progress(); progress != nil {
 		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Progress{Progress: progress}})
 	}
@@ -294,6 +370,9 @@ func (r *Room) finishRace() {
 	r.ticks.Stop()
 	r.limit.Stop()
 	r.phase = racepb.RacePhase_RACE_PHASE_FINISHED
+	for _, g := range r.race.racingGhosts() {
+		r.playGhost(g, wholeRecording)
+	}
 	ranked := r.race.rank()
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)

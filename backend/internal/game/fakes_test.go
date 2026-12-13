@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -38,9 +39,14 @@ var (
 )
 
 type fakeStore struct {
-	texts   []store.Text
-	saveErr error
-	saved   []store.NewRace
+	texts      []store.Text
+	recordings []store.Recording
+	averages   map[uuid.UUID]float64
+	averageErr error
+	pickErr    error
+	saveErr    error
+	queries    []store.RecordingQuery
+	saved      []store.NewRace
 }
 
 func (s *fakeStore) RandomText(_ context.Context, excludeID string) (store.Text, error) {
@@ -53,6 +59,25 @@ func (s *fakeStore) RandomText(_ context.Context, excludeID string) (store.Text,
 		}
 	}
 	return s.texts[0], nil
+}
+
+func (s *fakeStore) PickRecordings(ctx context.Context, q store.RecordingQuery) (store.Text, []store.Recording, error) {
+	s.queries = append(s.queries, q)
+	if s.pickErr != nil {
+		return store.Text{}, nil, s.pickErr
+	}
+	text, err := s.RandomText(ctx, q.ExcludeText)
+	return text, s.recordings[:min(q.Count, len(s.recordings))], err
+}
+
+func (s *fakeStore) AverageWPM(_ context.Context, players []uuid.UUID) (map[uuid.UUID]float64, error) {
+	found := make(map[uuid.UUID]float64)
+	for _, id := range players {
+		if wpm, ok := s.averages[id]; ok {
+			found[id] = wpm
+		}
+	}
+	return found, s.averageErr
 }
 
 func (s *fakeStore) SaveRace(_ context.Context, r store.NewRace) error {
@@ -91,6 +116,10 @@ func (c *fakeClient) expect(t *testing.T, want ...string) {
 	}
 }
 
+func racerName(playerID string) string {
+	return cmp.Or(nicknames[playerID], "ghost")
+}
+
 func describe(m *racepb.ServerMessage) string {
 	switch {
 	case m.GetRoomState() != nil:
@@ -116,12 +145,12 @@ func describe(m *racepb.ServerMessage) string {
 	case m.GetProgress() != nil:
 		line := "progress"
 		for _, p := range m.GetProgress().GetPlayers() {
-			line += fmt.Sprintf(" %s=%d", nicknames[p.GetPlayerId()], p.GetCorrectLength())
+			line += fmt.Sprintf(" %s=%d", racerName(p.GetPlayerId()), p.GetCorrectLength())
 		}
 		return line
 	case m.GetPlayerFinished() != nil:
 		finish := m.GetPlayerFinished()
-		return fmt.Sprintf("%s finished in %dms", nicknames[finish.GetPlayerId()], finish.GetDurationMs())
+		return fmt.Sprintf("%s finished in %dms", racerName(finish.GetPlayerId()), finish.GetDurationMs())
 	case m.GetRaceResults() != nil:
 		line := "results"
 		for _, p := range m.GetRaceResults().GetPlacings() {

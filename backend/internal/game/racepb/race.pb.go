@@ -615,6 +615,7 @@ func (x *JoinRoom) GetCode() string {
 
 type Ready struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	WithGhosts    bool                   `protobuf:"varint,1,opt,name=with_ghosts,json=withGhosts,proto3" json:"with_ghosts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -647,6 +648,13 @@ func (x *Ready) ProtoReflect() protoreflect.Message {
 // Deprecated: Use Ready.ProtoReflect.Descriptor instead.
 func (*Ready) Descriptor() ([]byte, []int) {
 	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Ready) GetWithGhosts() bool {
+	if x != nil {
+		return x.WithGhosts
+	}
+	return false
 }
 
 type Keystroke struct {
@@ -897,6 +905,7 @@ type Member struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PlayerId      string                 `protobuf:"bytes,1,opt,name=player_id,json=playerId,proto3" json:"player_id,omitempty"`
 	Nickname      string                 `protobuf:"bytes,2,opt,name=nickname,proto3" json:"nickname,omitempty"`
+	GhostWpm      uint32                 `protobuf:"varint,3,opt,name=ghost_wpm,json=ghostWpm,proto3" json:"ghost_wpm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -943,6 +952,13 @@ func (x *Member) GetNickname() string {
 		return x.Nickname
 	}
 	return ""
+}
+
+func (x *Member) GetGhostWpm() uint32 {
+	if x != nil {
+		return x.GhostWpm
+	}
+	return 0
 }
 
 type RoomState struct {
@@ -1020,6 +1036,7 @@ type Countdown struct {
 	TextId         string                 `protobuf:"bytes,3,opt,name=text_id,json=textId,proto3" json:"text_id,omitempty"`
 	Text           string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	ParticipantIds []string               `protobuf:"bytes,5,rep,name=participant_ids,json=participantIds,proto3" json:"participant_ids,omitempty"`
+	Ghosts         []*Member              `protobuf:"bytes,6,rep,name=ghosts,proto3" json:"ghosts,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1085,6 +1102,13 @@ func (x *Countdown) GetText() string {
 func (x *Countdown) GetParticipantIds() []string {
 	if x != nil {
 		return x.ParticipantIds
+	}
+	return nil
+}
+
+func (x *Countdown) GetGhosts() []*Member {
+	if x != nil {
+		return x.Ghosts
 	}
 	return nil
 }
@@ -1278,6 +1302,7 @@ type Placing struct {
 	DurationMs    uint32                 `protobuf:"varint,5,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	Wpm           float64                `protobuf:"fixed64,6,opt,name=wpm,proto3" json:"wpm,omitempty"`
 	Accuracy      float64                `protobuf:"fixed64,7,opt,name=accuracy,proto3" json:"accuracy,omitempty"`
+	Ghost         bool                   `protobuf:"varint,8,opt,name=ghost,proto3" json:"ghost,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1359,6 +1384,13 @@ func (x *Placing) GetAccuracy() float64 {
 		return x.Accuracy
 	}
 	return 0
+}
+
+func (x *Placing) GetGhost() bool {
+	if x != nil {
+		return x.Ghost
+	}
+	return false
 }
 
 type RaceResults struct {
@@ -1496,8 +1528,10 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vclient_time\x18\x01 \x01(\x01R\n" +
 	"clientTime\"\x1e\n" +
 	"\bJoinRoom\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"\a\n" +
-	"\x05Ready\"+\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"(\n" +
+	"\x05Ready\x12\x1f\n" +
+	"\vwith_ghosts\x18\x01 \x01(\bR\n" +
+	"withGhosts\"+\n" +
 	"\tKeystroke\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\f\n" +
 	"\x01t\x18\x02 \x01(\rR\x01t\"O\n" +
@@ -1515,21 +1549,23 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vclient_time\x18\x01 \x01(\x01R\n" +
 	"clientTime\x12\x1f\n" +
 	"\vserver_time\x18\x02 \x01(\x03R\n" +
-	"serverTime\"A\n" +
+	"serverTime\"^\n" +
 	"\x06Member\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
-	"\bnickname\x18\x02 \x01(\tR\bnickname\"\xb0\x01\n" +
+	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1b\n" +
+	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xb0\x01\n" +
 	"\tRoomState\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1d.combatkeys.race.v1.RacePhaseR\x05phase\x12$\n" +
 	"\x0ehost_player_id\x18\x03 \x01(\tR\fhostPlayerId\x124\n" +
-	"\amembers\x18\x04 \x03(\v2\x1a.combatkeys.race.v1.MemberR\amembers\"\x95\x01\n" +
+	"\amembers\x18\x04 \x03(\v2\x1a.combatkeys.race.v1.MemberR\amembers\"\xc9\x01\n" +
 	"\tCountdown\x12\x17\n" +
 	"\arace_id\x18\x01 \x01(\tR\x06raceId\x12\x19\n" +
 	"\bstart_at\x18\x02 \x01(\x03R\astartAt\x12\x17\n" +
 	"\atext_id\x18\x03 \x01(\tR\x06textId\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12'\n" +
-	"\x0fparticipant_ids\x18\x05 \x03(\tR\x0eparticipantIds\"T\n" +
+	"\x0fparticipant_ids\x18\x05 \x03(\tR\x0eparticipantIds\x122\n" +
+	"\x06ghosts\x18\x06 \x03(\v2\x1a.combatkeys.race.v1.MemberR\x06ghosts\"T\n" +
 	"\x0ePlayerProgress\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12%\n" +
 	"\x0ecorrect_length\x18\x02 \x01(\rR\rcorrectLength\"a\n" +
@@ -1542,7 +1578,7 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vduration_ms\x18\x03 \x01(\rR\n" +
 	"durationMs\x12\x10\n" +
 	"\x03wpm\x18\x04 \x01(\x01R\x03wpm\x12\x1a\n" +
-	"\baccuracy\x18\x05 \x01(\x01R\baccuracy\"\xd3\x01\n" +
+	"\baccuracy\x18\x05 \x01(\x01R\baccuracy\"\xe9\x01\n" +
 	"\aPlacing\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1a\n" +
@@ -1551,7 +1587,8 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vduration_ms\x18\x05 \x01(\rR\n" +
 	"durationMs\x12\x10\n" +
 	"\x03wpm\x18\x06 \x01(\x01R\x03wpm\x12\x1a\n" +
-	"\baccuracy\x18\a \x01(\x01R\baccuracy\"_\n" +
+	"\baccuracy\x18\a \x01(\x01R\baccuracy\x12\x14\n" +
+	"\x05ghost\x18\b \x01(\bR\x05ghost\"_\n" +
 	"\vRaceResults\x12\x17\n" +
 	"\arace_id\x18\x01 \x01(\tR\x06raceId\x127\n" +
 	"\bplacings\x18\x02 \x03(\v2\x1b.combatkeys.race.v1.PlacingR\bplacings\"T\n" +
@@ -1634,14 +1671,15 @@ var file_combatkeys_race_v1_race_proto_depIdxs = []int32{
 	8,  // 14: combatkeys.race.v1.KeystrokeBatch.keystrokes:type_name -> combatkeys.race.v1.Keystroke
 	0,  // 15: combatkeys.race.v1.RoomState.phase:type_name -> combatkeys.race.v1.RacePhase
 	13, // 16: combatkeys.race.v1.RoomState.members:type_name -> combatkeys.race.v1.Member
-	16, // 17: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
-	19, // 18: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
-	1,  // 19: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	13, // 17: combatkeys.race.v1.Countdown.ghosts:type_name -> combatkeys.race.v1.Member
+	16, // 18: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
+	19, // 19: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
+	1,  // 20: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_combatkeys_race_v1_race_proto_init() }

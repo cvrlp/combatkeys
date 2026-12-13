@@ -28,7 +28,7 @@ func startCountdown(t *testing.T, st *fakeStore) (*game.Room, *fakeClient, *fake
 	room := startRoom(t, game.DefaultConfig(), st)
 	annClient := join(t, room, ann)
 	bobClient := join(t, room, bob)
-	room.Ready(annClient)
+	room.Ready(annClient, false)
 	annClient.take()
 	bobClient.take()
 	return room, annClient, bobClient
@@ -66,7 +66,7 @@ func TestRaceIsCancelledIfEveryRacerLeavesFirst(t *testing.T) {
 		catClient := join(t, room, cat)
 		catClient.expect(t, "waiting host=Cat members=Cat")
 
-		room.Ready(catClient)
+		room.Ready(catClient, false)
 		watcher := join(t, room, bob)
 		room.Leave(catClient)
 		watcher.take()
@@ -135,11 +135,7 @@ func TestTheRaceIsSavedAndSent(t *testing.T) {
 		room, annClient, bobClient := startRace(t, st)
 		start := time.Now()
 		keys := append([]engine.Keystroke{{Key: "x", T: 100}, {Key: engine.Backspace, T: 200}}, typed(foxText.Body, 9000)...)
-		state := engine.NewState(foxText.Body)
-		for _, k := range keys {
-			state = engine.Apply(state, k)
-		}
-		stats := engine.ComputeStats(state)
+		stats := statsOf(keys)
 
 		synctest.Sleep(9050 * time.Millisecond)
 		room.Keystrokes(annClient, keys[:5], time.Now(), 0)
@@ -280,7 +276,7 @@ func TestLeavingMidRace(t *testing.T) {
 		bobClient.expect(t, "Bob finished in 9000ms", "results Bob=1 Ann=dnf", "finished host=Bob members=Bob,Cat")
 		catClient.take()
 
-		room.Ready(bobClient)
+		room.Ready(bobClient, false)
 		synctest.Sleep(game.DefaultConfig().Countdown)
 		room.Keystrokes(bobClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		room.Leave(bobClient)
@@ -364,7 +360,7 @@ func TestKeystrokesFromSomeoneNotRacing(t *testing.T) {
 		room.Keystrokes(annClient, typed("the", 0), time.Now(), 0)
 		annClient.expect(t, "error NOT_IN_RACE")
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		synctest.Sleep(game.DefaultConfig().Countdown)
 		bobClient := join(t, room, bob)
 		bobClient.expect(t, "racing host=Ann members=Ann,Bob")
@@ -392,7 +388,7 @@ func TestRematch(t *testing.T) {
 		catClient := join(t, room, cat)
 		annClient.take()
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		annClient.expect(t, "error WRONG_PHASE")
 		arrived := time.Now().Add(9 * time.Second)
 		room.Keystrokes(annClient, typed(foxText.Body, 9000), arrived, 0)
@@ -401,7 +397,7 @@ func TestRematch(t *testing.T) {
 		bobClient.take()
 		catClient.take()
 
-		room.Ready(annClient)
+		room.Ready(annClient, false)
 		countdown := annClient.take()[0].GetCountdown()
 		if countdown.GetRaceId() == st.saved[0].ID.String() {
 			t.Error("the rematch has the same race ID as the first race")

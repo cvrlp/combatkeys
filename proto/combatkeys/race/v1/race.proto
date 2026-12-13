@@ -40,7 +40,9 @@ message JoinRoom {
   string code = 1;
 }
 
-message Ready {}
+message Ready {
+  bool with_ghosts = 1;
+}
 
 message Keystroke {
   string key = 1;
@@ -75,6 +77,7 @@ enum RacePhase {
 message Member {
   string player_id = 1;
   string nickname = 2;
+  uint32 ghost_wpm = 3;
 }
 
 message RoomState {
@@ -90,6 +93,7 @@ message Countdown {
   string text_id = 3;
   string text = 4;
   repeated string participant_ids = 5;
+  repeated Member ghosts = 6;
 }
 
 message PlayerProgress {
@@ -118,6 +122,7 @@ message Placing {
   uint32 duration_ms = 5;
   double wpm = 6;
   double accuracy = 7;
+  bool ghost = 8;
 }
 
 message RaceResults {
