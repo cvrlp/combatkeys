@@ -10,6 +10,8 @@ type Config struct {
 	StallTolerance   time.Duration
 	MaxRTT           time.Duration
 	IdleTimeout      time.Duration
+	TypingTimeout    time.Duration
+	QuickRaceWait    time.Duration
 	MaxPlayers       int
 	RaceSize         int
 	GhostReaction    time.Duration
@@ -35,6 +37,8 @@ func DefaultConfig() Config {
 		StallTolerance:   2 * time.Second,
 		MaxRTT:           time.Second,
 		IdleTimeout:      5 * time.Minute,
+		TypingTimeout:    30 * time.Second,
+		QuickRaceWait:    5 * time.Second,
 		MaxPlayers:       8,
 		RaceSize:         4,
 		GhostReaction:    600 * time.Millisecond,

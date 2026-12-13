@@ -231,6 +231,15 @@ func TestRaceOverTheAPI(t *testing.T) {
 	}
 }
 
+func agreeToBeAGhost(t *testing.T, srv *httptest.Server, client *http.Client) {
+	t.Helper()
+	asJSON := http.Header{"Content-Type": {"application/json"}}
+	res := doWith(t, client, http.MethodPatch, srv.URL+"/v1/me", asJSON, strings.NewReader(`{"ghostConsent":true}`))
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("agree to be a ghost: status %d, want 200", res.StatusCode)
+	}
+}
+
 func TestRaceAgainstAGhostOverTheAPI(t *testing.T) {
 	t.Parallel()
 	pool := storetest.NewDB(t)
@@ -241,10 +250,7 @@ func TestRaceAgainstAGhostOverTheAPI(t *testing.T) {
 	srv := newGameServer(t, st, testConfig, gameCfg)
 
 	recorder := newGuest(t, srv)
-	asJSON := http.Header{"Content-Type": {"application/json"}}
-	if res := doWith(t, recorder, http.MethodPatch, srv.URL+"/v1/me", asJSON, strings.NewReader(`{"ghostConsent":true}`)); res.StatusCode != http.StatusOK {
-		t.Fatalf("agree to be a ghost: status %d, want 200", res.StatusCode)
-	}
+	agreeToBeAGhost(t, srv, recorder)
 	recording := submitOK(t, srv, recorder, "run-1", typePerfectly(sampleText, 100))
 
 	host := newGuest(t, srv)
@@ -264,5 +270,41 @@ func TestRaceAgainstAGhostOverTheAPI(t *testing.T) {
 	err := pool.QueryRow(t.Context(), "SELECT ghost_result_id FROM race_participants WHERE is_ghost AND position = 2").Scan(&source)
 	if err != nil || source != recording.ID.String() {
 		t.Errorf("the ghost came from %q (err %v), want %s", source, err, recording.ID)
+	}
+}
+
+func TestQuickRaceOverTheAPI(t *testing.T) {
+	t.Parallel()
+	pool := storetest.NewDB(t)
+	st := store.New(pool)
+	seedText(t, st)
+	gameCfg := game.DefaultConfig()
+	gameCfg.QuickRaceWait = 500 * time.Millisecond
+	gameCfg.Countdown = 200 * time.Millisecond
+	srv := newGameServer(t, st, testConfig, gameCfg)
+
+	ghostly, private := newGuest(t, srv), newGuest(t, srv)
+	agreeToBeAGhost(t, srv, ghostly)
+	first, second := quickRace(t, srv, ghostly), quickRace(t, srv, private)
+	if first.Code != second.Code {
+		t.Fatalf("two visitors were sent to %s and %s, want the same race", first.Code, second.Code)
+	}
+	racers := []*racer{enterRoom(t, srv, ghostly, first.Code), enterRoom(t, srv, private, second.Code)}
+	gaps := []int64{60, 65}
+	for i, p := range racers {
+		p.typeTheRace(t, gaps[i])
+	}
+	for i, p := range racers {
+		placings := p.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetRaceResults() != nil }).GetRaceResults().GetPlacings()
+		if len(placings) != 2 || placings[i].GetDurationMs() != uint32(18*gaps[i]) {
+			t.Errorf("placings %v, want two racers, number %d in %dms", placings, i+1, 18*gaps[i])
+		}
+	}
+
+	var kind string
+	var ghosts int
+	err := pool.QueryRow(t.Context(), "SELECT (SELECT kind FROM races), (SELECT count(*) FROM ghost_pool)").Scan(&kind, &ghosts)
+	if err != nil || kind != "public" || ghosts != 1 {
+		t.Errorf("saved a %q race that gave %d ghosts (err %v), want a public one and 1 ghost: only one racer agreed", kind, ghosts, err)
 	}
 }

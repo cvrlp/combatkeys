@@ -20,12 +20,13 @@ var (
 
 type racer struct {
 	seat
-	ghost    *ghost
-	state    engine.State
-	keys     []engine.Keystroke
-	shown    int
-	out      bool
-	position int
+	ghost     *ghost
+	state     engine.State
+	keys      []engine.Keystroke
+	lastKeyAt time.Time
+	shown     int
+	out       bool
+	position  int
 }
 
 func (p *racer) done() bool {
@@ -43,7 +44,7 @@ type race struct {
 func newRace(text store.Text, startAt time.Time, seats []seat, ghosts []*racer) *race {
 	racers := make([]*racer, len(seats), len(seats)+len(ghosts))
 	for i, s := range seats {
-		racers[i] = &racer{seat: s, state: engine.NewState(text.Body)}
+		racers[i] = &racer{seat: s, state: engine.NewState(text.Body), lastKeyAt: startAt}
 	}
 	racers = append(racers, ghosts...)
 	return &race{id: uuid.New(), text: text, startAt: startAt, racers: racers}
@@ -74,6 +75,16 @@ func (rc *race) over() bool {
 	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return p.ghost == nil && !p.done() })
 }
 
+func (rc *race) stoppedTyping(timeout time.Duration) []*racer {
+	var stopped []*racer
+	for _, p := range rc.racers {
+		if p.ghost == nil && !p.done() && time.Since(p.lastKeyAt) >= timeout {
+			stopped = append(stopped, p)
+		}
+	}
+	return stopped
+}
+
 func (rc *race) apply(p *racer, batch []engine.Keystroke, arrived time.Time, rtt time.Duration, cfg Config) error {
 	elapsed := arrived.Sub(rc.startAt)
 	state, keys := p.state, p.keys
@@ -99,6 +110,9 @@ func (rc *race) apply(p *racer, batch []engine.Keystroke, arrived time.Time, rtt
 		}
 	}
 	p.state, p.keys = state, keys
+	if len(batch) > 0 {
+		p.lastKeyAt = arrived
+	}
 	return nil
 }
 
@@ -148,7 +162,7 @@ func (rc *race) results(ranked []*racer) *racepb.RaceResults {
 	return &racepb.RaceResults{RaceId: rc.id.String(), Placings: placings}
 }
 
-func (rc *race) record(roomCode string, ranked []*racer, finishedAt time.Time) store.NewRace {
+func (rc *race) record(roomCode, kind string, ranked []*racer, finishedAt time.Time) store.NewRace {
 	participants := make([]store.NewRaceParticipant, len(ranked))
 	for i, p := range ranked {
 		participants[i] = store.NewRaceParticipant{PlayerID: p.PlayerID}
@@ -166,7 +180,7 @@ func (rc *race) record(roomCode string, ranked []*racer, finishedAt time.Time) s
 	return store.NewRace{
 		ID:           rc.id,
 		RoomCode:     roomCode,
-		Kind:         "private",
+		Kind:         kind,
 		TextID:       rc.text.ID,
 		RulesVersion: engine.RulesVersion,
 		StartedAt:    rc.startAt,

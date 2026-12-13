@@ -51,6 +51,7 @@ type seat struct {
 type Room struct {
 	code    string
 	creator uuid.UUID
+	public  bool
 	store   Store
 	cfg     Config
 	log     *slog.Logger
@@ -59,13 +60,15 @@ type Room struct {
 	closed   chan struct{}
 
 	idle  *time.Timer
+	wait  *time.Timer
 	start *time.Timer
 	ticks *time.Ticker
 	limit *time.Timer
 
-	seats []seat
-	phase racepb.RacePhase
-	race  *race
+	seats     []seat
+	phase     racepb.RacePhase
+	waitUntil time.Time
+	race      *race
 }
 
 func NewRoom(code string, creator uuid.UUID, st Store, cfg Config, log *slog.Logger) *Room {
@@ -81,9 +84,18 @@ func NewRoom(code string, creator uuid.UUID, st Store, cfg Config, log *slog.Log
 	}
 }
 
+func NewPublicRoom(code string, st Store, cfg Config, log *slog.Logger) *Room {
+	cfg.MaxPlayers = cfg.RaceSize
+	r := NewRoom(code, uuid.Nil, st, cfg, log)
+	r.public = true
+	return r
+}
+
 func (r *Room) Run() {
 	defer close(r.closed)
 	r.idle = time.NewTimer(r.cfg.IdleTimeout)
+	r.wait = time.NewTimer(r.cfg.QuickRaceWait)
+	r.wait.Stop()
 	r.start = time.NewTimer(r.cfg.Countdown)
 	r.start.Stop()
 	r.ticks = time.NewTicker(r.cfg.ProgressInterval)
@@ -94,6 +106,8 @@ func (r *Room) Run() {
 		select {
 		case command := <-r.commands:
 			command()
+		case <-r.wait.C:
+			r.startQuickRace()
 		case <-r.start.C:
 			r.startRace()
 		case <-r.ticks.C:
@@ -144,6 +158,11 @@ func (r *Room) Info() (RoomInfo, error) {
 	return <-reply, nil
 }
 
+func (r *Room) HasSpace() bool {
+	reply := make(chan bool, 1)
+	return r.do(func() { reply <- r.hasSpace() }) && <-reply
+}
+
 func (r *Room) do(command func()) bool {
 	select {
 	case r.commands <- command:
@@ -161,12 +180,13 @@ func (r *Room) join(m Member, c Client) error {
 		r.race.drop(old)
 		r.seats[i] = seat{Member: m, client: c}
 	} else {
-		if len(r.seats) >= r.cfg.MaxPlayers {
+		if !r.hasSpace() {
 			return ErrRoomFull
 		}
 		r.seats = append(r.seats, seat{Member: m, client: c})
 	}
 	r.idle.Stop()
+	r.updateWait()
 	r.sendState()
 	r.finishIfOver()
 	return nil
@@ -181,9 +201,48 @@ func (r *Room) leave(c Client) {
 	if len(r.seats) == 0 {
 		r.idle.Reset(r.cfg.IdleTimeout)
 	}
+	r.updateWait()
 	r.race.drop(c)
 	r.sendState()
 	r.finishIfOver()
+}
+
+func (r *Room) hasSpace() bool {
+	open := !r.public || r.phase == racepb.RacePhase_RACE_PHASE_WAITING
+	return open && len(r.seats) < r.cfg.MaxPlayers
+}
+
+func (r *Room) updateWait() {
+	if !r.public || r.phase != racepb.RacePhase_RACE_PHASE_WAITING {
+		return
+	}
+	switch {
+	case len(r.seats) == 0:
+		r.stopWait()
+	case len(r.seats) == r.cfg.MaxPlayers:
+		r.startWait(0)
+	case r.waitUntil.IsZero():
+		r.startWait(r.cfg.QuickRaceWait)
+	}
+}
+
+func (r *Room) startWait(d time.Duration) {
+	r.waitUntil = time.Now().Add(d)
+	r.wait.Reset(d)
+}
+
+func (r *Room) stopWait() {
+	r.waitUntil = time.Time{}
+	r.wait.Stop()
+}
+
+func (r *Room) startQuickRace() {
+	if err := r.startCountdown(r.cfg.RaceSize - len(r.seats)); err != nil {
+		r.log.Error("could not pick a text", "err", err)
+		r.broadcast(errorMessage(racepb.ErrorCode_ERROR_CODE_INTERNAL, "could not start the race, trying again"))
+		r.startWait(r.cfg.QuickRaceWait)
+		r.sendState()
+	}
 }
 
 func (r *Room) rename(c Client, nickname string) {
@@ -200,7 +259,7 @@ func (r *Room) ready(c Client, withGhosts bool) {
 	if i < 0 {
 		return
 	}
-	if r.seats[i].PlayerID != r.host() {
+	if r.seats[i].PlayerID.String() != r.host() {
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_NOT_HOST, "only the host can start a race"))
 		return
 	}
@@ -233,6 +292,7 @@ func (r *Room) startCountdown(ghosts int) error {
 
 	r.race = newRace(text, time.Now().Add(r.cfg.Countdown), r.seats, rivals)
 	r.phase = racepb.RacePhase_RACE_PHASE_COUNTDOWN
+	r.stopWait()
 	r.start.Reset(r.cfg.Countdown)
 
 	participants := make([]string, len(r.race.racers))
@@ -301,6 +361,7 @@ func (r *Room) pickRecordings(ctx context.Context, count int, previous string) (
 func (r *Room) startRace() {
 	if r.race.deserted() {
 		r.phase = racepb.RacePhase_RACE_PHASE_WAITING
+		r.updateWait()
 		r.sendState()
 		return
 	}
@@ -358,6 +419,11 @@ func (r *Room) tick() {
 	if progress := r.race.progress(); progress != nil {
 		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Progress{Progress: progress}})
 	}
+	for _, p := range r.race.stoppedTyping(r.cfg.TypingTimeout) {
+		p.out = true
+		p.client.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_STOPPED_TYPING, "you stopped typing for too long"))
+	}
+	r.finishIfOver()
 }
 
 func (r *Room) finishIfOver() {
@@ -377,7 +443,7 @@ func (r *Room) finishRace() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if err := r.store.SaveRace(ctx, r.race.record(r.code, ranked, time.Now())); err != nil {
+	if err := r.store.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked, time.Now())); err != nil {
 		r.log.Error("could not save the race", "race", r.race.id, "err", err)
 	}
 	r.log.Info("race finished", "race", r.race.id, "participants", len(ranked), "finishers", len(r.race.finishers))
@@ -390,11 +456,21 @@ func (r *Room) seatOf(c Client) int {
 	return slices.IndexFunc(r.seats, func(s seat) bool { return s.client == c })
 }
 
-func (r *Room) host() uuid.UUID {
-	if slices.ContainsFunc(r.seats, func(s seat) bool { return s.PlayerID == r.creator }) {
-		return r.creator
+func (r *Room) kind() string {
+	if r.public {
+		return "public"
 	}
-	return r.seats[0].PlayerID
+	return "private"
+}
+
+func (r *Room) host() string {
+	if r.public {
+		return ""
+	}
+	if slices.ContainsFunc(r.seats, func(s seat) bool { return s.PlayerID == r.creator }) {
+		return r.creator.String()
+	}
+	return r.seats[0].PlayerID.String()
 }
 
 func (r *Room) sendState() {
@@ -405,11 +481,16 @@ func (r *Room) sendState() {
 	for i, s := range r.seats {
 		members[i] = &racepb.Member{PlayerId: s.PlayerID.String(), Nickname: s.Nickname}
 	}
+	startsAt := int64(0)
+	if !r.waitUntil.IsZero() {
+		startsAt = r.waitUntil.UnixMilli()
+	}
 	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_RoomState{RoomState: &racepb.RoomState{
 		Code:         r.code,
 		Phase:        r.phase,
-		HostPlayerId: r.host().String(),
+		HostPlayerId: r.host(),
 		Members:      members,
+		StartsAt:     startsAt,
 	}}})
 }
 

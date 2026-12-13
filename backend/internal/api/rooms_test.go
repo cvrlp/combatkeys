@@ -61,3 +61,38 @@ func TestCreateRoomWhenTheServerIsFull(t *testing.T) {
 	createRoom(t, srv, client)
 	wantError(t, doWith(t, client, http.MethodPost, srv.URL+"/v1/rooms", nil, nil), http.StatusServiceUnavailable, apigen.ErrorCodeServerFull)
 }
+
+func quickRace(t *testing.T, srv *httptest.Server, client *http.Client) apigen.Room {
+	t.Helper()
+	res := doWith(t, client, http.MethodPost, srv.URL+"/v1/quick-race", nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("POST /v1/quick-race: status %d, want 200", res.StatusCode)
+	}
+	return decode[apigen.Room](t, res)
+}
+
+func TestAQuickRaceHasNoPage(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	room := quickRace(t, srv, newGuest(t, srv))
+	if !roomCodePattern.MatchString(room.Code) || room.Players != 0 || room.MaxPlayers != 4 {
+		t.Errorf("found %+v, want a 6-character code, 0 players and room for 4", room)
+	}
+	wantError(t, do(t, srv, http.MethodGet, "/v1/rooms/"+room.Code, nil, nil), http.StatusNotFound, apigen.ErrorCodeRoomNotFound)
+}
+
+func TestQuickRaceNeedsASession(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	wantError(t, do(t, srv, http.MethodPost, "/v1/quick-race", nil, nil), http.StatusUnauthorized, apigen.ErrorCodeNoSession)
+}
+
+func TestQuickRaceWhenTheServerIsFull(t *testing.T) {
+	t.Parallel()
+	gameCfg := game.DefaultConfig()
+	gameCfg.MaxRooms = 1
+	srv := newGameServer(t, store.New(storetest.NewDB(t)), testConfig, gameCfg)
+	client := newGuest(t, srv)
+	createRoom(t, srv, client)
+	wantError(t, doWith(t, client, http.MethodPost, srv.URL+"/v1/quick-race", nil, nil), http.StatusServiceUnavailable, apigen.ErrorCodeServerFull)
+}

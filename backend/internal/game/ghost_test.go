@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -230,6 +231,28 @@ func TestASlowServerDoesNotDisqualifyAGhost(t *testing.T) {
 	})
 }
 
+func TestAGhostMayStopTyping(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		keys := typed("the", 1000)
+		for _, k := range typed(foxText.Body[3:], 5000) {
+			keys = append(keys, engine.Keystroke{Key: k.Key, T: 40_000 + k.T})
+		}
+		room, annClient, _ := startGhostRace(t, storeWithGhosts(recordedRace(keys)))
+		for i := range 2 {
+			synctest.Sleep(20 * time.Second)
+			room.Keystrokes(annClient, []engine.Keystroke{{Key: "x", T: 20_000 * int64(i+1)}}, time.Now(), 0)
+		}
+		synctest.Sleep(5 * time.Second)
+
+		finished := slices.ContainsFunc(annClient.take(), func(m *racepb.ServerMessage) bool {
+			return describe(m) == "ghost finished in 45000ms"
+		})
+		if !finished {
+			t.Error("a ghost that paused for 39 seconds didn't finish")
+		}
+	})
+}
+
 func TestARaceWithNoPeopleLeftEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := storeWithGhosts(recordedRace(typed(foxText.Body, 60*second)))
@@ -269,7 +292,7 @@ func TestGhostsAreAnonymous(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		recording := recordedRace(typed(foxText.Body, 5*second))
 		st := storeWithGhosts(recording)
-		st.texts = []store.Text{foxText}
+		st.setTexts(foxText)
 		room := startRoom(t, game.DefaultConfig(), st)
 		annClient := join(t, room, ann)
 		ids := make(map[string]bool)

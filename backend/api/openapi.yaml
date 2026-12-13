@@ -192,10 +192,28 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/quick-race:
+    post:
+      operationId: findQuickRace
+      summary: Find a quick race against whoever is around
+      description: >
+        Returns the open quick race, or opens a new one. Its waiting time starts
+        when the first player joins over the WebSocket. If others fill it first,
+        joining answers ROOM_FULL: ask again for another race.
+      responses:
+        "200":
+          $ref: "#/components/responses/Room"
+        "401":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/rooms/{code}:
     get:
       operationId: getRoom
-      summary: Look up a race room
+      summary: Look up a private race room
       security: []
       parameters:
         - name: code

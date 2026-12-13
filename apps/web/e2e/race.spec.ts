@@ -322,6 +322,21 @@ test("someone who doesn't finish is listed last, without numbers", async ({ page
   await expect(rows.nth(1).getByRole("cell")).toHaveText(["DNF", await nickname(guest), "", ""]);
 });
 
+test("someone who stops typing doesn't hold up the others", async ({ page: host, browser }) => {
+  const guest = await (await browser.newContext()).newPage();
+  await openRoom(guest, await createRoom(host));
+  await host.getByTestId("start-race").click();
+  await waitForStart(host, guest);
+  await guest.keyboard.type(await attribute(guest, "data-text"), { delay: 50 });
+  await expect(guest.getByText("Waiting for the other racers")).toBeVisible();
+
+  const results = guest.getByTestId("race-results").locator("tbody tr");
+  await expect(results).toHaveCount(2, { timeout: 35_000 });
+  await expect(results.nth(0)).toContainText("(you)");
+  await expect(results.nth(1)).toContainText("DNF");
+  await expect(host.getByRole("alert").getByText("You didn't type for 30 seconds")).toBeVisible();
+});
+
 test("the race fits a narrow window without sideways scrolling", async ({ page: host, browser }) => {
   const narrow = { width: 360, height: 780 };
   const guest = await (await browser.newContext({ viewport: narrow })).newPage();

@@ -145,6 +145,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/quick-race": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a quick race against whoever is around
+         * @description Returns the open quick race, or opens a new one. Its waiting time starts when the first player joins over the WebSocket. If others fill it first, joining answers ROOM_FULL: ask again for another race.
+         */
+        post: operations["findQuickRace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms/{code}": {
         parameters: {
             query?: never;
@@ -152,7 +172,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Look up a race room */
+        /** Look up a private race room */
         get: operations["getRoom"];
         put?: never;
         post?: never;
@@ -491,6 +511,21 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: components["responses"]["Room"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    findQuickRace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Room"];
             401: components["responses"]["Error"];
             503: components["responses"]["Error"];
             default: components["responses"]["Error"];

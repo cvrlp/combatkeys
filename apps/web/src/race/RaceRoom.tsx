@@ -25,6 +25,8 @@ const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
 const WARNING: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.REJECTED_KEYSTROKES]:
     "Your keystrokes were rejected, so this race doesn't count for you.",
+  [ErrorCode.STOPPED_TYPING]:
+    "You didn't type for 30 seconds, so this race doesn't count for you.",
   [ErrorCode.INTERNAL]: "Couldn't start the race. Try again.",
 };
 

@@ -236,13 +236,16 @@ type ServerInterface interface {
 	// ListMyResults The current player's results, newest first
 	// (GET /v1/me/results)
 	ListMyResults(w http.ResponseWriter, r *http.Request, params ListMyResultsParams)
+	// FindQuickRace Find a quick race against whoever is around
+	// (POST /v1/quick-race)
+	FindQuickRace(w http.ResponseWriter, r *http.Request)
 	// SubmitResult Save a finished solo test, scored by the server
 	// (POST /v1/results)
 	SubmitResult(w http.ResponseWriter, r *http.Request, params SubmitResultParams)
 	// CreateRoom Create a private race room
 	// (POST /v1/rooms)
 	CreateRoom(w http.ResponseWriter, r *http.Request)
-	// GetRoom Look up a race room
+	// GetRoom Look up a private race room
 	// (GET /v1/rooms/{code})
 	GetRoom(w http.ResponseWriter, r *http.Request, code string)
 	// CreateSession Start a guest session, or return the current one
@@ -359,6 +362,20 @@ func (siw *ServerInterfaceWrapper) ListMyResults(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyResults(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindQuickRace operation middleware
+func (siw *ServerInterfaceWrapper) FindQuickRace(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindQuickRace(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -644,6 +661,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/results", wrapper.ListMyResults)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rooms", wrapper.CreateRoom)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/quick-race", wrapper.FindQuickRace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/rooms/{code}", wrapper.GetRoom)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ws", wrapper.OpenRaceSocket)
 

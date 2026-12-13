@@ -14,12 +14,8 @@ func (s *server) CreateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, err := s.games.CreatePrivateRoom(p.ID)
-	if errors.Is(err, game.ErrServerFull) {
-		writeError(w, http.StatusServiceUnavailable, apigen.ErrorCodeServerFull, "too many rooms are open; try again in a few minutes")
-		return
-	}
 	if err != nil {
-		s.internalError(w, r, err)
+		s.roomError(w, r, err)
 		return
 	}
 	info, err := s.games.RoomInfo(code)
@@ -28,6 +24,26 @@ func (s *server) CreateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, toAPIRoom(info))
+}
+
+func (s *server) FindQuickRace(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requirePlayer(w, r); !ok {
+		return
+	}
+	info, err := s.games.QuickRace()
+	if err != nil {
+		s.roomError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toAPIRoom(info))
+}
+
+func (s *server) roomError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, game.ErrServerFull) {
+		writeError(w, http.StatusServiceUnavailable, apigen.ErrorCodeServerFull, "too many rooms are open; try again in a few minutes")
+		return
+	}
+	s.internalError(w, r, err)
 }
 
 func (s *server) GetRoom(w http.ResponseWriter, r *http.Request, code string) {

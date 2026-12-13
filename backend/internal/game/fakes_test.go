@@ -25,12 +25,14 @@ var (
 	ann = game.Member{PlayerID: uuid.New(), Nickname: "Ann"}
 	bob = game.Member{PlayerID: uuid.New(), Nickname: "Bob"}
 	cat = game.Member{PlayerID: uuid.New(), Nickname: "Cat"}
+	dan = game.Member{PlayerID: uuid.New(), Nickname: "Dan"}
 )
 
 var nicknames = map[string]string{
 	ann.PlayerID.String(): "Ann",
 	bob.PlayerID.String(): "Bob",
 	cat.PlayerID.String(): "Cat",
+	dan.PlayerID.String(): "Dan",
 }
 
 var (
@@ -39,6 +41,7 @@ var (
 )
 
 type fakeStore struct {
+	mu         sync.Mutex
 	texts      []store.Text
 	recordings []store.Recording
 	averages   map[uuid.UUID]float64
@@ -49,7 +52,15 @@ type fakeStore struct {
 	saved      []store.NewRace
 }
 
+func (s *fakeStore) setTexts(texts ...store.Text) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.texts = texts
+}
+
 func (s *fakeStore) RandomText(_ context.Context, excludeID string) (store.Text, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if len(s.texts) == 0 {
 		return store.Text{}, store.ErrNotFound
 	}
@@ -168,7 +179,11 @@ func describe(m *racepb.ServerMessage) string {
 
 func startRoom(t *testing.T, cfg game.Config, st game.Store) *game.Room {
 	t.Helper()
-	room := game.NewRoom(roomCode, ann.PlayerID, st, cfg, slog.New(slog.DiscardHandler))
+	return runRoom(t, game.NewRoom(roomCode, ann.PlayerID, st, cfg, slog.New(slog.DiscardHandler)))
+}
+
+func runRoom(t *testing.T, room *game.Room) *game.Room {
+	t.Helper()
 	done := make(chan struct{})
 	go func() {
 		room.Run()

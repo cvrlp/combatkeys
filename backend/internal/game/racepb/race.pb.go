@@ -90,6 +90,7 @@ const (
 	ErrorCode_ERROR_CODE_REJECTED_KEYSTROKES  ErrorCode = 8
 	ErrorCode_ERROR_CODE_REPLACED             ErrorCode = 9
 	ErrorCode_ERROR_CODE_INTERNAL             ErrorCode = 10
+	ErrorCode_ERROR_CODE_STOPPED_TYPING       ErrorCode = 11
 )
 
 // Enum value maps for ErrorCode.
@@ -106,6 +107,7 @@ var (
 		8:  "ERROR_CODE_REJECTED_KEYSTROKES",
 		9:  "ERROR_CODE_REPLACED",
 		10: "ERROR_CODE_INTERNAL",
+		11: "ERROR_CODE_STOPPED_TYPING",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":          0,
@@ -119,6 +121,7 @@ var (
 		"ERROR_CODE_REJECTED_KEYSTROKES":  8,
 		"ERROR_CODE_REPLACED":             9,
 		"ERROR_CODE_INTERNAL":             10,
+		"ERROR_CODE_STOPPED_TYPING":       11,
 	}
 )
 
@@ -967,6 +970,7 @@ type RoomState struct {
 	Phase         RacePhase              `protobuf:"varint,2,opt,name=phase,proto3,enum=combatkeys.race.v1.RacePhase" json:"phase,omitempty"`
 	HostPlayerId  string                 `protobuf:"bytes,3,opt,name=host_player_id,json=hostPlayerId,proto3" json:"host_player_id,omitempty"`
 	Members       []*Member              `protobuf:"bytes,4,rep,name=members,proto3" json:"members,omitempty"`
+	StartsAt      int64                  `protobuf:"varint,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1027,6 +1031,13 @@ func (x *RoomState) GetMembers() []*Member {
 		return x.Members
 	}
 	return nil
+}
+
+func (x *RoomState) GetStartsAt() int64 {
+	if x != nil {
+		return x.StartsAt
+	}
+	return 0
 }
 
 type Countdown struct {
@@ -1553,12 +1564,13 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x06Member\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1b\n" +
-	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xb0\x01\n" +
+	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xcd\x01\n" +
 	"\tRoomState\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1d.combatkeys.race.v1.RacePhaseR\x05phase\x12$\n" +
 	"\x0ehost_player_id\x18\x03 \x01(\tR\fhostPlayerId\x124\n" +
-	"\amembers\x18\x04 \x03(\v2\x1a.combatkeys.race.v1.MemberR\amembers\"\xc9\x01\n" +
+	"\amembers\x18\x04 \x03(\v2\x1a.combatkeys.race.v1.MemberR\amembers\x12\x1b\n" +
+	"\tstarts_at\x18\x05 \x01(\x03R\bstartsAt\"\xc9\x01\n" +
 	"\tCountdown\x12\x17\n" +
 	"\arace_id\x18\x01 \x01(\tR\x06raceId\x12\x19\n" +
 	"\bstart_at\x18\x02 \x01(\x03R\astartAt\x12\x17\n" +
@@ -1600,7 +1612,7 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x12RACE_PHASE_WAITING\x10\x01\x12\x18\n" +
 	"\x14RACE_PHASE_COUNTDOWN\x10\x02\x12\x15\n" +
 	"\x11RACE_PHASE_RACING\x10\x03\x12\x17\n" +
-	"\x13RACE_PHASE_FINISHED\x10\x04*\xc8\x02\n" +
+	"\x13RACE_PHASE_FINISHED\x10\x04*\xe7\x02\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12#\n" +
@@ -1613,7 +1625,8 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x1eERROR_CODE_REJECTED_KEYSTROKES\x10\b\x12\x17\n" +
 	"\x13ERROR_CODE_REPLACED\x10\t\x12\x17\n" +
 	"\x13ERROR_CODE_INTERNAL\x10\n" +
-	"B:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
+	"\x12\x1d\n" +
+	"\x19ERROR_CODE_STOPPED_TYPING\x10\vB:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
 
 var (
 	file_combatkeys_race_v1_race_proto_rawDescOnce sync.Once

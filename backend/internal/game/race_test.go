@@ -335,10 +335,17 @@ func TestANewTabForTheLastRacerEndsTheRace(t *testing.T) {
 func TestTheRaceTimeLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := &fakeStore{texts: []store.Text{foxText}}
-		room, annClient, _ := startRace(t, st)
+		room, annClient, bobClient := startRace(t, st)
 		start := time.Now()
+		end := start.Add(game.DefaultConfig().MaxRaceDuration)
 
-		synctest.Sleep(game.DefaultConfig().MaxRaceDuration - time.Nanosecond)
+		for time.Until(end) > 20*time.Second {
+			synctest.Sleep(20 * time.Second)
+			wrongKey := []engine.Keystroke{{Key: "x", T: time.Since(start).Milliseconds()}}
+			room.Keystrokes(annClient, wrongKey, time.Now(), 0)
+			room.Keystrokes(bobClient, wrongKey, time.Now(), 0)
+		}
+		synctest.Sleep(time.Until(end) - time.Nanosecond)
 		annClient.expect(t)
 		synctest.Sleep(time.Nanosecond)
 		annClient.expect(t, "results Ann=dnf Bob=dnf", "finished host=Ann members=Ann,Bob")
@@ -349,6 +356,69 @@ func TestTheRaceTimeLimit(t *testing.T) {
 		room.Keystrokes(annClient, typed(foxText.Body, 9000), start.Add(9*time.Second), 0)
 		synctest.Sleep(time.Second)
 		annClient.expect(t)
+	})
+}
+
+func TestSomeoneWhoStopsTypingDidNotFinish(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
+		synctest.Sleep(time.Second)
+		room.Keystrokes(bobClient, typed("the", 1000), time.Now(), 0)
+		synctest.Sleep(19 * time.Second)
+		room.Keystrokes(annClient, []engine.Keystroke{{Key: "x", T: 20_000}}, time.Now(), 0)
+		room.Keystrokes(bobClient, nil, time.Now(), 0)
+		annClient.take()
+		bobClient.take()
+
+		synctest.Sleep(11*time.Second - time.Nanosecond)
+		bobClient.expect(t)
+		synctest.Sleep(time.Nanosecond)
+		bobClient.expect(t, "error STOPPED_TYPING")
+		annClient.expect(t)
+
+		synctest.Sleep(9 * time.Second)
+		keys := []engine.Keystroke{{Key: engine.Backspace, T: 39_000}}
+		for _, k := range typed(foxText.Body, 900) {
+			keys = append(keys, engine.Keystroke{Key: k.Key, T: 39_000 + k.T})
+		}
+		room.Keystrokes(bobClient, typed(foxText.Body, 900)[3:], time.Now(), 0)
+		room.Keystrokes(annClient, keys, time.Now(), 0)
+		got := annClient.take()
+		if len(got) < 2 || describe(got[len(got)-2]) != "results Ann=1 Bob=dnf" {
+			t.Errorf("Ann received %v, want results with only Ann finishing", got)
+		}
+	})
+}
+
+func TestAFinisherMayWaitForTheOthers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
+		synctest.Sleep(9 * time.Second)
+		room.Keystrokes(annClient, typed(foxText.Body, 9000), time.Now(), 0)
+		synctest.Sleep(16 * time.Second)
+		room.Keystrokes(bobClient, typed("the", 25_000), time.Now(), 0)
+		synctest.Sleep(time.Second)
+		annClient.take()
+
+		synctest.Sleep(20 * time.Second)
+		annClient.expect(t)
+		room.Leave(bobClient)
+		annClient.expect(t, "racing host=Ann members=Ann", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann")
+	})
+}
+
+func TestARaceNobodyTypesInEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := &fakeStore{texts: []store.Text{foxText}}
+		_, annClient, bobClient := startRace(t, st)
+
+		synctest.Sleep(game.DefaultConfig().TypingTimeout)
+		for _, c := range []*fakeClient{annClient, bobClient} {
+			c.expect(t, "error STOPPED_TYPING", "results Ann=dnf Bob=dnf", "finished host=Ann members=Ann,Bob")
+		}
+		if len(st.saved) != 1 {
+			t.Errorf("saved %d races, want 1", len(st.saved))
+		}
 	})
 }
 

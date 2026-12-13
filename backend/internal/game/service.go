@@ -19,6 +19,9 @@ type Service struct {
 	mu          sync.Mutex
 	connections map[uuid.UUID]int
 	sockets     map[*socket]struct{}
+
+	quickMu sync.Mutex
+	quick   *Room
 }
 
 func NewService(st Store, cfg Config, log *slog.Logger) *Service {
@@ -33,31 +36,55 @@ func NewService(st Store, cfg Config, log *slog.Logger) *Service {
 }
 
 func (s *Service) CreatePrivateRoom(host uuid.UUID) (string, error) {
+	room, err := s.open(func(code string) *Room { return NewRoom(code, host, s.store, s.cfg, s.log) })
+	if err != nil {
+		return "", err
+	}
+	return room.Code(), nil
+}
+
+func (s *Service) QuickRace() (RoomInfo, error) {
+	s.quickMu.Lock()
+	defer s.quickMu.Unlock()
+	if s.quick == nil || !s.quick.HasSpace() {
+		room, err := s.open(func(code string) *Room { return NewPublicRoom(code, s.store, s.cfg, s.log) })
+		if err != nil {
+			return RoomInfo{}, err
+		}
+		s.quick = room
+	}
+	return s.quick.Info()
+}
+
+func (s *Service) open(newRoom func(code string) *Room) (*Room, error) {
 	for range codeAttempts {
 		code := NewRoomCode()
-		room := NewRoom(code, host, s.store, s.cfg, s.log)
+		room := newRoom(code)
 		err := s.rooms.Create(room)
 		if errors.Is(err, ErrCodeTaken) {
 			continue
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		s.log.Info("room created", "room", code)
+		s.log.Info("room created", "room", code, "kind", room.kind())
 		go func() {
 			room.Run()
 			s.rooms.Remove(code)
 			s.log.Info("room closed", "room", code)
 		}()
-		return code, nil
+		return room, nil
 	}
-	return "", ErrCodeTaken
+	return nil, ErrCodeTaken
 }
 
 func (s *Service) RoomInfo(code string) (RoomInfo, error) {
 	room, err := s.lookup(code)
 	if err != nil {
 		return RoomInfo{}, err
+	}
+	if room.public {
+		return RoomInfo{}, ErrRoomNotFound
 	}
 	info, err := room.Info()
 	return info, closedIsNotFound(err)

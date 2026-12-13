@@ -85,6 +85,7 @@ message RoomState {
   RacePhase phase = 2;
   string host_player_id = 3;
   repeated Member members = 4;
+  int64 starts_at = 5;
 }
 
 message Countdown {
@@ -142,6 +143,7 @@ enum ErrorCode {
   ERROR_CODE_REJECTED_KEYSTROKES = 8;
   ERROR_CODE_REPLACED = 9;
   ERROR_CODE_INTERNAL = 10;
+  ERROR_CODE_STOPPED_TYPING = 11;
 }
 
 message Error {
