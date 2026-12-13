@@ -113,11 +113,11 @@ describe("connectToRoom", () => {
     });
   });
 
-  it("asks for the race to start", () => {
+  it.each([true, false])("asks for the race to start, with ghosts: %s", (withGhosts) => {
     const { connection, socket } = join();
-    connection.start();
+    connection.start(withGhosts);
 
-    expect(socket.takeSent().map((body) => body.case)).toEqual(["ready"]);
+    expect(socket.takeSent()).toMatchObject([{ case: "ready", value: { withGhosts } }]);
   });
 
   it("sends keystrokes in batches, and the last ones as soon as you finish", () => {

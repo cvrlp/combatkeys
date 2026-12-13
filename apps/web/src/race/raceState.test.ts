@@ -75,10 +75,28 @@ describe("reduceRace", () => {
       text: "go fast",
       startAt: 5000,
       racers: [
-        { ...ben, correctLength: 0, finish: null },
-        { ...ana, correctLength: 0, finish: null },
+        { ...ben, ghostWpm: null, correctLength: 0, finish: null },
+        { ...ana, ghostWpm: null, correctLength: 0, finish: null },
       ],
     });
+  });
+
+  it("puts ghosts in the race with their speed, but not in the room", () => {
+    const view = after(initialRaceView, lobby, {
+      case: "countdown",
+      value: {
+        raceId: "race-1",
+        participantIds: ["ben-id", "ana-id", "ghost-id"],
+        ghosts: [{ playerId: "ghost-id", nickname: "Ghost · 55 WPM", ghostWpm: 55 }],
+      },
+    });
+
+    expect(view.race?.racers.map((r) => [r.nickname, r.ghostWpm])).toEqual([
+      ["Ben", null],
+      ["Ana", null],
+      ["Ghost · 55 WPM", 55],
+    ]);
+    expect(view.members).toEqual([ana, ben]);
   });
 
   it("moves the racers without changing the previous view", () => {
@@ -93,8 +111,13 @@ describe("reduceRace", () => {
     const view = after(initialRaceView, lobby, countdown, benFinished);
 
     expect(view.race?.racers).toEqual([
-      { ...ben, correctLength: 7, finish: { durationMs: 900, wpm: 93.3, accuracy: 1 } },
-      { ...ana, correctLength: 0, finish: null },
+      {
+        ...ben,
+        ghostWpm: null,
+        correctLength: 7,
+        finish: { durationMs: 900, wpm: 93.3, accuracy: 1 },
+      },
+      { ...ana, ghostWpm: null, correctLength: 0, finish: null },
     ]);
   });
 

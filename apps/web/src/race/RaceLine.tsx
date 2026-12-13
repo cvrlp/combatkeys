@@ -19,13 +19,13 @@ export function RaceLine({ racers, me, myLength, textLength }: RaceLineProps) {
   return (
     <div ref={measure} className="relative h-16">
       <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-line" />
-      {others.map(({ playerId, nickname, correctLength }) => (
+      {others.map(({ playerId, nickname, ghostWpm, correctLength }) => (
         <Mark
           key={playerId}
-          name={`${nickname}'s progress`}
-          label={labelled.has(playerId) ? initials(nickname) : ""}
+          name={ghostWpm === null ? `${nickname}'s progress` : `${ghostWpm} WPM ghost's progress`}
+          label={labelled.has(playerId) ? (ghostWpm ?? initials(nickname)) : ""}
           progress={correctLength / textLength}
-          className="top-1/2 flex-col-reverse pt-1 text-caret"
+          className={`top-1/2 flex-col-reverse pt-1 ${ghostWpm === null ? "text-caret" : "text-muted"}`}
         />
       ))}
       <Mark
@@ -40,7 +40,7 @@ export function RaceLine({ racers, me, myLength, textLength }: RaceLineProps) {
 
 interface MarkProps {
   name: string;
-  label: string;
+  label: string | number;
   progress: number;
   className: string;
 }

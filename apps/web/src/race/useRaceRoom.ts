@@ -15,7 +15,7 @@ export interface RaceRoomState {
   me: string | null;
   connection: Session["connection"];
   serverToLocal: (serverTime: number) => number;
-  start: () => void;
+  start: (withGhosts: boolean) => void;
   sendKeystroke: (keystroke: KeystrokeEvent) => void;
   finish: () => void;
 }
@@ -47,7 +47,7 @@ export function useRaceRoom(code: string): RaceRoomState {
     me: session.me,
     connection: session.connection,
     serverToLocal: (serverTime) => serverTime - session.clockOffset,
-    start: () => connection.current?.start(),
+    start: (withGhosts) => connection.current?.start(withGhosts),
     sendKeystroke: (keystroke) => connection.current?.sendKeystroke(keystroke),
     finish: () => connection.current?.finish(),
   };

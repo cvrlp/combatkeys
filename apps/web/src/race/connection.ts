@@ -5,7 +5,7 @@ import { ErrorCode, type ServerMessage } from "./gen/combatkeys/race/v1/race_pb"
 import { decodeServerMessage, encodeClientMessage, raceSocketUrl, type ClientBody } from "./protocol";
 
 export interface RaceConnection {
-  start: () => void;
+  start: (withGhosts: boolean) => void;
   sendKeystroke: (keystroke: KeystrokeEvent) => void;
   finish: () => void;
   close: () => void;
@@ -83,7 +83,7 @@ export function connectToRoom(
   );
 
   return {
-    start: () => send({ case: "ready", value: {} }),
+    start: (withGhosts) => send({ case: "ready", value: { withGhosts } }),
     sendKeystroke: batcher.push,
     finish: batcher.flush,
     close: () => {

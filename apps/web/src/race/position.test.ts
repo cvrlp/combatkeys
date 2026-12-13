@@ -4,7 +4,7 @@ import type { Racer } from "./raceState";
 
 function racer(playerId: string, correctLength: number, durationMs?: number): Racer {
   const finish = durationMs === undefined ? null : { durationMs, wpm: 80, accuracy: 1 };
-  return { playerId, nickname: playerId, correctLength, finish };
+  return { playerId, nickname: playerId, ghostWpm: null, correctLength, finish };
 }
 
 describe("livePlace", () => {

@@ -1,35 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-
-const API = process.env.API_URL ?? "http://localhost:8080";
+import {
+  API,
+  attribute,
+  createRoom,
+  expectNoSidewaysScroll,
+  members,
+  openRoom,
+  passage,
+  waitForStart,
+} from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
 test.setTimeout(120_000);
-
-async function createRoom(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Race a friend" }).click();
-  await page.waitForURL(/\/r\/[2-9A-HJKMNP-Z]{6}$/);
-  await enterRoom(page);
-  return page.url();
-}
-
-async function openRoom(page: Page, link: string) {
-  await page.goto(link);
-  await enterRoom(page);
-}
-
-async function enterRoom(page: Page) {
-  await page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" }).click();
-  await expect(page.getByTestId("members")).toBeVisible();
-}
-
-function members(page: Page) {
-  return page.getByTestId("members").locator("tbody tr");
-}
-
-function passage(page: Page) {
-  return page.getByTestId("race-room").getByTestId("typing-area");
-}
 
 async function nickname(page: Page): Promise<string> {
   return (await (await page.request.get(`${API}/v1/me`)).json()).nickname;
@@ -42,30 +24,6 @@ function nameBox(page: Page) {
 async function openNameBox(page: Page) {
   await page.getByRole("button", { name: "(you)" }).click();
   await expect(nameBox(page)).toBeFocused();
-}
-
-async function waitForStart(...pages: Page[]) {
-  for (const page of pages) {
-    await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "racing", {
-      timeout: 10_000,
-    });
-    await expect(passage(page)).toHaveAttribute("data-ready", "true");
-  }
-}
-
-async function expectNoSidewaysScroll(...pages: Page[]) {
-  for (const page of pages) {
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBe(0);
-  }
-}
-
-async function attribute(page: Page, name: string) {
-  const value = await passage(page).getAttribute(name);
-  if (!value) throw new Error(`the passage has no ${name}`);
-  return value;
 }
 
 test("two guests race through a private link, even if one clock is 30 s fast", async ({

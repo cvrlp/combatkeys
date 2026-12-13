@@ -74,6 +74,7 @@ export function RaceRoom({ code, maxPlayers }: RaceRoomProps) {
 function JoinedRoom({ code, maxPlayers }: RaceRoomProps) {
   const { view, me, connection, serverToLocal, start, sendKeystroke, finish } = useRaceRoom(code);
   const { phase, race, error } = view;
+  const [withGhosts, setWithGhosts] = useState(false);
 
   if (connection === "closed") {
     return (
@@ -95,7 +96,14 @@ function JoinedRoom({ code, maxPlayers }: RaceRoomProps) {
     >
       {warning && <Alert>{warning}</Alert>}
       {!underWay && (
-        <RaceLobby view={view} me={me} maxPlayers={maxPlayers} onStart={start} />
+        <RaceLobby
+          view={view}
+          me={me}
+          maxPlayers={maxPlayers}
+          withGhosts={withGhosts}
+          onGhostsChange={setWithGhosts}
+          onStart={() => start(withGhosts)}
+        />
       )}
       {underWay && race && (
         <RaceTrack

@@ -80,7 +80,9 @@ export function RaceTrack({ race, me, startsAt, onKey, onFinish }: RaceTrackProp
         />
       </div>
       <PassageView state={state} textId={race.textId} ready={secondsLeft === 0} />
-      {state.finished && <p className="text-sm text-muted">Waiting for the other racers...</p>}
+      {state.finished && (
+        <p className="animate-appear-late text-sm text-muted">Waiting for the other racers...</p>
+      )}
     </div>
   );
 }

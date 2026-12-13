@@ -12,6 +12,7 @@ export interface RaceMember {
 }
 
 export interface Racer extends RaceMember {
+  ghostWpm: number | null;
   correctLength: number;
   finish: { durationMs: number; wpm: number; accuracy: number } | null;
 }
@@ -83,7 +84,9 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
 }
 
 function startRace(countdown: Countdown, members: readonly RaceMember[]): Race {
-  const nicknames = new Map(members.map((m) => [m.playerId, m.nickname]));
+  const { ghosts } = countdown;
+  const nicknames = new Map([...members, ...ghosts].map((m) => [m.playerId, m.nickname]));
+  const ghostWpms = new Map(ghosts.map((ghost) => [ghost.playerId, ghost.ghostWpm]));
   return {
     id: countdown.raceId,
     textId: countdown.textId,
@@ -92,6 +95,7 @@ function startRace(countdown: Countdown, members: readonly RaceMember[]): Race {
     racers: countdown.participantIds.map((playerId) => ({
       playerId,
       nickname: nicknames.get(playerId) ?? "",
+      ghostWpm: ghostWpms.get(playerId) ?? null,
       correctLength: 0,
       finish: null,
     })),

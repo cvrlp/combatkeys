@@ -63,10 +63,14 @@ export function Standings({ members, hostId, me, maxPlayers, placings }: Standin
             <td className="text-center">
               <Place placing={placing} />
             </td>
-            <RacerName
-              nickname={currentNames.get(placing.playerId) ?? placing.nickname}
-              isMe={placing.playerId === me}
-            />
+            {placing.ghost ? (
+              <GhostName />
+            ) : (
+              <RacerName
+                nickname={currentNames.get(placing.playerId) ?? placing.nickname}
+                isMe={placing.playerId === me}
+              />
+            )}
             <Numbers placing={placing} />
           </tr>
         ))}
@@ -92,6 +96,17 @@ function RacerName({ nickname, isMe }: { nickname: string; isMe: boolean }) {
         ) : (
           <span className="min-w-0 wrap-anywhere">{nickname}</span>
         )}
+      </div>
+    </td>
+  );
+}
+
+function GhostName() {
+  return (
+    <td>
+      <div className="flex gap-2 text-muted">
+        <Icon name="ghost" className="mt-1 size-4" />
+        ghost
       </div>
     </td>
   );

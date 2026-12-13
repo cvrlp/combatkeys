@@ -2,6 +2,7 @@ import { Button } from "@/components/Button";
 import { Readout } from "@/components/Readout";
 import { CopyLink } from "./CopyLink";
 import type { Placing } from "./gen/combatkeys/race/v1/race_pb";
+import { GhostSwitch } from "./GhostSwitch";
 import type { RaceView } from "./raceState";
 import { Standings } from "./Standings";
 
@@ -11,10 +12,19 @@ interface RaceLobbyProps {
   view: RaceView;
   me: string | null;
   maxPlayers: number;
+  withGhosts: boolean;
+  onGhostsChange: (withGhosts: boolean) => void;
   onStart: () => void;
 }
 
-export function RaceLobby({ view, me, maxPlayers, onStart }: RaceLobbyProps) {
+export function RaceLobby({
+  view,
+  me,
+  maxPlayers,
+  withGhosts,
+  onGhostsChange,
+  onStart,
+}: RaceLobbyProps) {
   const { code, members, hostId, results } = view;
   const host = members.find((member) => member.playerId === hostId);
   const myPlacing = results?.find((placing) => placing.playerId === me);
@@ -30,6 +40,11 @@ export function RaceLobby({ view, me, maxPlayers, onStart }: RaceLobbyProps) {
           )}
         </dl>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {hostId === me && (
+            <div className="mr-3 max-[28rem]:basis-full">
+              <GhostSwitch on={withGhosts} onChange={onGhostsChange} />
+            </div>
+          )}
           <CopyLink link={`${window.location.origin}/r/${code}`} />
           {hostId === me ? (
             <Button
