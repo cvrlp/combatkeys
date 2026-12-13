@@ -40,6 +40,9 @@ func (s *server) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if body.Nickname != nil {
+		s.games.Rename(updated.ID, updated.Nickname)
+	}
 	writeJSON(w, http.StatusOK, toAPIPlayer(updated))
 }
 

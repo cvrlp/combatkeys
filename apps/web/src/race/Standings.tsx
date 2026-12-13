@@ -1,4 +1,5 @@
 import { Icon } from "@/components/Icon";
+import { EditableName } from "@/player/EditableName";
 import type { Placing } from "./gen/combatkeys/race/v1/race_pb";
 import type { RaceMember } from "./raceState";
 
@@ -42,6 +43,7 @@ export function Standings({ members, hostId, me, maxPlayers, placings }: Standin
 
   const raced = new Set(placings.map((placing) => placing.playerId));
   const watched = members.filter((member) => !raced.has(member.playerId));
+  const currentNames = new Map(members.map((member) => [member.playerId, member.nickname]));
   return (
     <table data-testid="race-results" className="w-full border-separate border-spacing-0 tabular-nums">
       <thead className="text-xs text-muted">
@@ -61,7 +63,10 @@ export function Standings({ members, hostId, me, maxPlayers, placings }: Standin
             <td className="text-center">
               <Place placing={placing} />
             </td>
-            <RacerName nickname={placing.nickname} isMe={placing.playerId === me} />
+            <RacerName
+              nickname={currentNames.get(placing.playerId) ?? placing.nickname}
+              isMe={placing.playerId === me}
+            />
             <Numbers placing={placing} />
           </tr>
         ))}
@@ -80,13 +85,14 @@ export function Standings({ members, hostId, me, maxPlayers, placings }: Standin
 function RacerName({ nickname, isMe }: { nickname: string; isMe: boolean }) {
   return (
     <td>
-      <span className="flex items-center gap-2">
-        <Icon name="person" className="size-4 opacity-60" />
-        <span className="min-w-0 wrap-anywhere">
-          {nickname}
-          {isMe && <span className="text-muted"> (you)</span>}
-        </span>
-      </span>
+      <div className="flex gap-2">
+        <Icon name="person" className="mt-1 size-4 opacity-60" />
+        {isMe ? (
+          <EditableName nickname={nickname} />
+        ) : (
+          <span className="min-w-0 wrap-anywhere">{nickname}</span>
+        )}
+      </div>
     </td>
   );
 }

@@ -77,6 +77,26 @@ func TestSamePlayerAgainReplacesTheOldClient(t *testing.T) {
 	})
 }
 
+func TestRenamingTellsTheWholeRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room := startRoom(t, game.DefaultConfig(), &fakeStore{})
+		annClient := join(t, room, ann)
+		bobClient := join(t, room, bob)
+		annClient.take()
+		bobClient.take()
+
+		room.Rename(bobClient, "Bobby")
+		annClient.expect(t, "waiting host=Ann members=Ann,Bobby")
+		bobClient.expect(t, "waiting host=Ann members=Ann,Bobby")
+
+		room.Leave(bobClient)
+		annClient.take()
+		room.Rename(bobClient, "Rob")
+		annClient.expect(t)
+		bobClient.expect(t)
+	})
+}
+
 func TestTheHostIsTheCreatorOrTheEarliestMember(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		room := startRoom(t, game.DefaultConfig(), &fakeStore{})

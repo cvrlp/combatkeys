@@ -2,6 +2,8 @@ import type { Client } from "openapi-fetch";
 import { api, type Player } from "@/api/client";
 import type { paths } from "@/api/schema";
 
+export type NicknameOutcome = "saved" | "not-allowed" | "failed";
+
 export function createSession(client: Client<paths>) {
   let player: Promise<Player> | null = null;
 
@@ -26,7 +28,18 @@ export function createSession(client: Client<paths>) {
     return data;
   }
 
-  return { getPlayer, setGhostConsent };
+  async function setNickname(nickname: string): Promise<NicknameOutcome> {
+    try {
+      const { data, error } = await client.PATCH("/v1/me", { body: { nickname } });
+      if (!data) return error.code === "invalid_nickname" ? "not-allowed" : "failed";
+      player = Promise.resolve(data);
+      return "saved";
+    } catch {
+      return "failed";
+    }
+  }
+
+  return { getPlayer, setGhostConsent, setNickname };
 }
 
-export const { getPlayer, setGhostConsent } = createSession(api);
+export const { getPlayer, setGhostConsent, setNickname } = createSession(api);

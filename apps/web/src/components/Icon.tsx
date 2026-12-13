@@ -12,6 +12,7 @@ const SHAPES = {
   link: (
     <path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   ),
+  pencil: <path d="M4.5 19.5v-4L15.5 4.5l4 4-11 11zM13 7l4 4" />,
   person: (
     <>
       <circle cx="12" cy="8" r="3.5" />

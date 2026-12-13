@@ -315,6 +315,33 @@ func TestJoiningAndLeavingOverASocket(t *testing.T) {
 	})
 }
 
+func TestRenamingReachesEveryOpenTab(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newService(game.DefaultConfig())
+		first, second := createRoom(t, svc), createRoom(t, svc)
+		inFirst, inSecond, joining, bobTab := openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, bob)
+		inFirst.enter(t, first)
+		inSecond.enter(t, second)
+		bobTab.enter(t, first)
+		inFirst.take()
+
+		svc.Rename(ann.PlayerID, "Annie")
+		inFirst.expect(t, "waiting host=Annie members=Annie,Bob")
+		bobTab.expect(t, "waiting host=Annie members=Annie,Bob")
+		inSecond.expect(t, "waiting host=Annie members=Annie")
+		joining.send(t, hello(), joinRoom(second))
+		joining.expect(t, "welcome Annie", "waiting host=Annie members=Annie")
+
+		inFirst.send(t, leave())
+		bobTab.expect(t, "waiting host=Bob members=Bob")
+		svc.Rename(ann.PlayerID, "Anna")
+		inFirst.expect(t)
+		bobTab.expect(t)
+		inFirst.send(t, joinRoom(first))
+		inFirst.expect(t, "waiting host=Anna members=Bob,Anna")
+	})
+}
+
 func TestTwoPlayersRaceOverSockets(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
@@ -414,6 +441,9 @@ func TestAClosedTabLeavesItsRoom(t *testing.T) {
 					t.Fatal(err)
 				}
 				bobTab.expect(t, "waiting host=Bob members=Bob")
+				if open := svc.OpenSockets(); open != 1 {
+					t.Errorf("the service still holds %d sockets, want only Bob's", open)
+				}
 			})
 		})
 	}

@@ -18,6 +18,7 @@ type Service struct {
 
 	mu          sync.Mutex
 	connections map[uuid.UUID]int
+	sockets     map[*socket]struct{}
 }
 
 func NewService(st Store, cfg Config, log *slog.Logger) *Service {
@@ -27,6 +28,7 @@ func NewService(st Store, cfg Config, log *slog.Logger) *Service {
 		cfg:         cfg,
 		log:         log,
 		connections: make(map[uuid.UUID]int),
+		sockets:     make(map[*socket]struct{}),
 	}
 }
 
@@ -76,6 +78,36 @@ func (s *Service) AcquireConnection(playerID uuid.UUID) (release func(), ok bool
 			delete(s.connections, playerID)
 		}
 	}), true
+}
+
+func (s *Service) Rename(playerID uuid.UUID, nickname string) {
+	for _, c := range s.socketsOf(playerID) {
+		c.rename(nickname)
+	}
+}
+
+func (s *Service) socketsOf(playerID uuid.UUID) []*socket {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var open []*socket
+	for c := range s.sockets {
+		if c.member.PlayerID == playerID {
+			open = append(open, c)
+		}
+	}
+	return open
+}
+
+func (s *Service) addSocket(c *socket) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sockets[c] = struct{}{}
+}
+
+func (s *Service) removeSocket(c *socket) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.sockets, c)
 }
 
 func (s *Service) join(code string, m Member, c Client) (*Room, error) {

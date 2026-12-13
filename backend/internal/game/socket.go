@@ -21,12 +21,14 @@ type socket struct {
 	service *Service
 	cfg     Config
 	conn    *websocket.Conn
-	member  Member
 	limiter *rate.Limiter
 	out     chan *racepb.ServerMessage
 	stop    context.CancelCauseFunc
 	rtt     atomic.Int64
-	room    *Room
+
+	mu     sync.Mutex
+	member Member
+	room   *Room
 }
 
 func (s *Service) Serve(ctx context.Context, conn *websocket.Conn, m Member) {
@@ -41,6 +43,8 @@ func (s *Service) Serve(ctx context.Context, conn *websocket.Conn, m Member) {
 		out:     make(chan *racepb.ServerMessage, s.cfg.SendBuffer),
 		stop:    stop,
 	}
+	s.addSocket(c)
+	defer s.removeSocket(c)
 
 	var tasks sync.WaitGroup
 	tasks.Go(func() { c.write(ctx) })
@@ -80,7 +84,7 @@ func (c *socket) greet() error {
 	}
 	c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_Welcome{Welcome: &racepb.Welcome{
 		PlayerId:   c.member.PlayerID.String(),
-		Nickname:   c.member.Nickname,
+		Nickname:   c.nickname(),
 		ServerTime: time.Now().UnixMilli(),
 	}}})
 	return nil
@@ -141,15 +145,29 @@ func (c *socket) handle(m *racepb.ClientMessage, arrived time.Time) error {
 		}
 		c.inRoom(func(r *Room) { r.Keystrokes(c, toKeystrokes(keys), arrived, time.Duration(c.rtt.Load())) })
 	case *racepb.ClientMessage_Leave:
-		c.inRoom(func(r *Room) {
-			r.Leave(c)
-			c.room = nil
-		})
+		c.inRoom(c.leave)
 	}
 	return nil
 }
 
+func (c *socket) nickname() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.member.Nickname
+}
+
+func (c *socket) rename(nickname string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.member.Nickname = nickname
+	if c.room != nil {
+		c.room.Rename(c, nickname)
+	}
+}
+
 func (c *socket) join(code string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.room != nil {
 		c.badRequest("already in a room")
 		return
@@ -163,6 +181,13 @@ func (c *socket) join(code string) {
 	default:
 		c.room = room
 	}
+}
+
+func (c *socket) leave(r *Room) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r.Leave(c)
+	c.room = nil
 }
 
 func (c *socket) inRoom(act func(r *Room)) {

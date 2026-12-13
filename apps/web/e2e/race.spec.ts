@@ -35,6 +35,15 @@ async function nickname(page: Page): Promise<string> {
   return (await (await page.request.get(`${API}/v1/me`)).json()).nickname;
 }
 
+function nameBox(page: Page) {
+  return page.getByRole("textbox", { name: "Your name" });
+}
+
+async function openNameBox(page: Page) {
+  await page.getByRole("button", { name: "(you)" }).click();
+  await expect(nameBox(page)).toBeFocused();
+}
+
 async function waitForStart(...pages: Page[]) {
   for (const page of pages) {
     await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "racing", {
@@ -172,6 +181,100 @@ test("a racer whose connection stalled still gets the new passage in a rematch",
   await expect(passage(guest).locator("span").first()).toHaveAttribute("data-status", "current");
 });
 
+test("a new name shows for everyone, between races too, and is kept for the next room", async ({
+  page: host,
+  browser,
+}) => {
+  const guest = await (await browser.newContext()).newPage();
+  const link = await createRoom(host);
+  const randomName = await nickname(host);
+  await openNameBox(host);
+  await expect(nameBox(host)).toHaveValue(randomName);
+  await host.keyboard.type("Typist_1");
+
+  await openRoom(guest, link);
+  await expect(members(host)).toHaveCount(2);
+  await expect(nameBox(host)).toHaveValue("Typist_1");
+  await host.keyboard.press("Enter");
+  await expect(members(guest).first().getByRole("cell").nth(1)).toHaveText("Typist_1");
+  await expect(guest.getByText("Waiting for Typist_1 to start.")).toBeVisible();
+  const renamed = host.getByRole("button", { name: "Typist_1 (you)" });
+  await expect(renamed).toBeFocused();
+
+  await host.getByTestId("start-race").click();
+  await waitForStart(host, guest);
+  await expect(guest.getByRole("progressbar", { name: "Typist_1" })).toBeVisible();
+  const text = await attribute(host, "data-text");
+  await Promise.all([
+    host.keyboard.type(text, { delay: 50 }),
+    guest.keyboard.type(text, { delay: 60 }),
+  ]);
+  const results = host.getByTestId("race-results");
+  await expect(results).toContainText("Typist_1");
+  await openNameBox(guest);
+  await guest.keyboard.type("Rival-2");
+  await guest.keyboard.press("Enter");
+  await expect(results).toContainText("Rival-2");
+  await expect(guest.getByTestId("race-results")).toContainText("Rival-2 (you)");
+
+  await guest.close();
+  await expect(results).not.toContainText("Rival-2");
+
+  await host.goto("/");
+  await host.getByRole("button", { name: "Race a friend" }).click();
+  await expect(members(host).getByRole("cell").nth(1)).toHaveText("Typist_1 (you)");
+});
+
+test("a name that isn't allowed stays in the box, and Esc brings the old one back", async ({
+  page,
+}) => {
+  await createRoom(page);
+  const oldName = await nickname(page);
+  await openNameBox(page);
+  await expect(nameBox(page)).toHaveAccessibleDescription("3–20 letters, numbers, _ or -");
+  await expect(nameBox(page)).toHaveAttribute("aria-invalid", "false");
+
+  await page.keyboard.type("no spaces");
+  await page.keyboard.press("Enter");
+  await expect(nameBox(page)).toHaveAttribute("aria-invalid", "true");
+  await expect(nameBox(page)).toHaveAccessibleDescription(
+    "Not allowed. Use 3–20 letters, numbers, _ or -",
+  );
+  await expect(nameBox(page)).toHaveValue("no spaces");
+  await page.keyboard.press("Backspace");
+  await expect(nameBox(page)).toHaveAttribute("aria-invalid", "false");
+
+  await page.keyboard.press("Escape");
+  await expect(nameBox(page)).toHaveCount(0);
+  await expect(members(page).getByRole("cell").nth(1)).toHaveText(`${oldName} (you)`);
+  expect(await nickname(page)).toBe(oldName);
+
+  await openNameBox(page);
+  await expect(nameBox(page)).toHaveValue(oldName);
+});
+
+test("a name that can't be saved can be tried again", async ({ page }) => {
+  await createRoom(page);
+  let requests = 0;
+  await page.route(`${API}/v1/me`, (route) => {
+    requests++;
+    return route.abort();
+  });
+  await openNameBox(page);
+  await page.keyboard.press("Enter");
+  await expect(nameBox(page)).toHaveCount(0);
+  expect(requests).toBe(0);
+
+  await openNameBox(page);
+  await page.keyboard.type("Typist_1 ");
+  await page.keyboard.press("Enter");
+  await expect(nameBox(page)).toHaveAccessibleDescription("Couldn't save your name. Try again.");
+  await expect(nameBox(page)).toHaveAttribute("aria-invalid", "true");
+  await page.unroute(`${API}/v1/me`);
+  await page.keyboard.press("Enter");
+  await expect(members(page).getByRole("cell").nth(1)).toHaveText("Typist_1 (you)");
+});
+
 test("the invite link can be copied", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const link = await createRoom(page);
@@ -267,6 +370,11 @@ test("the race fits a narrow window without sideways scrolling", async ({ page: 
   await host.setViewportSize(narrow);
   await openRoom(guest, await createRoom(host));
   await expect(members(host)).toHaveCount(2);
+  await openNameBox(host);
+  await host.keyboard.type("W".repeat(25));
+  await expectNoSidewaysScroll(host, guest);
+  await host.keyboard.press("Enter");
+  await expect(members(guest).first()).toContainText("W".repeat(20));
   await expectNoSidewaysScroll(host, guest);
   await host.getByTestId("start-race").click();
   await waitForStart(host, guest);

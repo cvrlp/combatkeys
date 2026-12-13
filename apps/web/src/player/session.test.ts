@@ -79,4 +79,45 @@ describe("createSession", () => {
 
     await expect(getPlayer()).resolves.toMatchObject({ ghostConsent: null });
   });
+
+  it("saves the nickname and remembers the updated player", async () => {
+    const fetch = stubFetch(async (request) =>
+      request.method === "PATCH"
+        ? Response.json({ ...guest, nickname: "Typist_1" })
+        : Response.json(guest, { status: 201 }),
+    );
+    const { getPlayer, setNickname } = createSession(createApi("http://api.test"));
+    await getPlayer();
+
+    await expect(setNickname("Typist_1")).resolves.toBe("saved");
+
+    expect(await fetch.mock.calls[1][0].json()).toEqual({ nickname: "Typist_1" });
+    await expect(getPlayer()).resolves.toMatchObject({ nickname: "Typist_1" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["not-allowed", 400, "invalid_nickname"],
+    ["failed", 500, "internal"],
+    ["failed", 401, "no_session"],
+  ])("answers %s when the nickname is refused with %i %s", async (outcome, status, code) => {
+    stubFetch(async (request) =>
+      request.method === "PATCH"
+        ? Response.json({ code, message: "refused" }, { status })
+        : Response.json(guest, { status: 201 }),
+    );
+    const { getPlayer, setNickname } = createSession(createApi("http://api.test"));
+    await getPlayer();
+
+    await expect(setNickname("ab")).resolves.toBe(outcome);
+
+    await expect(getPlayer()).resolves.toMatchObject({ nickname: "Quick Otter" });
+  });
+
+  it("answers failed when the server can't be reached", async () => {
+    stubFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+    const { setNickname } = createSession(createApi("http://api.test"));
+
+    await expect(setNickname("Typist_1")).resolves.toBe("failed");
+  });
 });

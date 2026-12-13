@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,6 +151,30 @@ func (p *racer) waitFor(t *testing.T, wanted func(*racepb.ServerMessage) bool) *
 		if wanted(m) {
 			return m
 		}
+	}
+}
+
+func TestRenamingShowsInTheRoom(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	host, friend := newGuest(t, srv), newGuest(t, srv)
+	code := createRoom(t, srv, host).Code
+	watcher := enterRoom(t, srv, host, code)
+	enterRoom(t, srv, friend, code)
+	watcher.waitFor(t, func(m *racepb.ServerMessage) bool { return len(m.GetRoomState().GetMembers()) == 2 })
+
+	rename := func(nickname string) *http.Response {
+		body := strings.NewReader(`{"nickname":"` + nickname + `"}`)
+		return doWith(t, friend, http.MethodPatch, srv.URL+"/v1/me", http.Header{"Content-Type": {"application/json"}}, body)
+	}
+	wantError(t, rename("no spaces"), http.StatusBadRequest, apigen.ErrorCodeInvalidNickname)
+	if res := rename("Typist_1"); res.StatusCode != http.StatusOK {
+		t.Fatalf("rename: status %d, want 200", res.StatusCode)
+	}
+
+	state := watcher.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetRoomState() != nil }).GetRoomState()
+	if got := state.GetMembers()[1].GetNickname(); got != "Typist_1" {
+		t.Errorf("the host sees %q, want Typist_1", got)
 	}
 }
 

@@ -290,6 +290,24 @@ func TestLeavingMidRace(t *testing.T) {
 	})
 }
 
+func TestARaceKeepsTheNamesItStartedWith(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
+
+		room.Rename(bobClient, "Bobby")
+		annClient.expect(t, "racing host=Ann members=Ann,Bobby")
+		room.Keystrokes(bobClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Leave(annClient)
+		bobClient.expect(t,
+			"racing host=Ann members=Ann,Bobby",
+			"Bob finished in 9000ms",
+			"racing host=Bobby members=Bobby",
+			"results Bob=1 Ann=dnf",
+			"finished host=Bobby members=Bobby",
+		)
+	})
+}
+
 func TestANewTabMidRaceDidNotFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		room, oldTab, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})

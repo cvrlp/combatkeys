@@ -5,8 +5,11 @@ import (
 	"log/slog"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
 )
 
 type crowdedDirectory struct {
@@ -54,6 +57,48 @@ func TestARoomThatJustClosedIsNotFound(t *testing.T) {
 			t.Errorf("join: err = %v, want ErrRoomNotFound", err)
 		}
 	})
+}
+
+type slowDirectory struct {
+	*MemoryDirectory
+	duringLookup func()
+}
+
+func (d *slowDirectory) Lookup(code string) (*Room, error) {
+	d.duringLookup()
+	return d.MemoryDirectory.Lookup(code)
+}
+
+func TestRenamingWhileJoiningIsNotLost(t *testing.T) {
+	svc := NewService(nil, DefaultConfig(), slog.New(slog.DiscardHandler))
+	ann := Member{PlayerID: uuid.New(), Nickname: "Ann"}
+	renamed := make(chan struct{})
+	svc.rooms = &slowDirectory{MemoryDirectory: NewMemoryDirectory(1), duringLookup: func() {
+		go func() {
+			svc.Rename(ann.PlayerID, "Annie")
+			close(renamed)
+		}()
+		time.Sleep(20 * time.Millisecond)
+	}}
+	code, err := svc.CreatePrivateRoom(ann.PlayerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &socket{service: svc, member: ann, out: make(chan *racepb.ServerMessage, 8)}
+	svc.addSocket(c)
+
+	c.join(code)
+	<-renamed
+	if _, err := c.room.Info(); err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	for len(c.out) > 0 {
+		shown = (<-c.out).GetRoomState().GetMembers()[0].GetNickname()
+	}
+	if shown != "Annie" {
+		t.Errorf("the room shows %q, want Annie", shown)
+	}
 }
 
 func TestClosedConnectionsAreForgotten(t *testing.T) {

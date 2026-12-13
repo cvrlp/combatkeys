@@ -120,6 +120,10 @@ func (r *Room) Leave(c Client) {
 	r.do(func() { r.leave(c) })
 }
 
+func (r *Room) Rename(c Client, nickname string) {
+	r.do(func() { r.rename(c, nickname) })
+}
+
 func (r *Room) Ready(c Client) {
 	r.do(func() { r.ready(c) })
 }
@@ -178,6 +182,15 @@ func (r *Room) leave(c Client) {
 	r.race.drop(c)
 	r.sendState()
 	r.finishIfOver()
+}
+
+func (r *Room) rename(c Client, nickname string) {
+	i := r.seatOf(c)
+	if i < 0 {
+		return
+	}
+	r.seats[i].Nickname = nickname
+	r.sendState()
 }
 
 func (r *Room) ready(c Client) {
