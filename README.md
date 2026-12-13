@@ -9,6 +9,7 @@ A multiplayer typing-race site: solo typing tests plus real-time races against o
 - **Web:** Next.js (React) and Tailwind, in `apps/web`.
 - **Typing engine:** a TypeScript package in `packages/engine` and a Go port in `backend/internal/engine`, kept in step by the shared test cases in `spec/conformance`.
 - **API:** Go, with the contract written first in `backend/api/openapi.yaml`.
+- **Real-time races:** Go WebSockets, with Protobuf messages defined in `proto/`.
 - **Database:** PostgreSQL, with goose migrations and sqlc queries.
 
 ## Local development
@@ -40,5 +41,5 @@ Open http://localhost:3000. Use `localhost`, not `127.0.0.1`, so the browser sen
 | `task dev` | Runs the API on port 8080 and the web app on port 3000 |
 | `task test` | Runs the TypeScript and Go tests. The Go tests start their own Postgres with testcontainers. |
 | `task e2e` | Brings the database up to date, then runs the Playwright tests against the API, the web app and Postgres. It reuses `task dev` if that's running. |
-| `task generate` | Regenerates the code built from the SQL queries and the OpenAPI contract |
+| `task generate` | Regenerates the code built from the SQL queries, the OpenAPI contract and the race protocol |
 | `task db:down` | Stops Postgres. The data stays in a Docker volume. |
