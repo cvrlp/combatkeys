@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createApi } from "@/api/client";
 import { Page } from "@/components/Page";
+import { PlayerGate } from "@/player/PlayerGate";
 import { RaceRoom } from "@/race/RaceRoom";
 import { KeyboardRequired } from "@/typing/KeyboardRequired";
 
@@ -12,7 +13,9 @@ export default async function RacePage({ params }: PageProps<"/r/[code]">) {
   return (
     <Page title="Private race">
       <KeyboardRequired>
-        <RaceRoom code={room.code} maxPlayers={room.maxPlayers} />
+        <PlayerGate>
+          <RaceRoom code={room.code} maxPlayers={room.maxPlayers} />
+        </PlayerGate>
       </KeyboardRequired>
     </Page>
   );

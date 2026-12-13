@@ -5,6 +5,7 @@ export type Text = components["schemas"]["Text"];
 export type Player = components["schemas"]["Player"];
 export type Result = components["schemas"]["Result"];
 export type Keystroke = components["schemas"]["Keystroke"];
+export type Room = components["schemas"]["Room"];
 
 export function createApi(baseUrl: string): Client<paths> {
   return createClient<paths>({ baseUrl, credentials: "include" });

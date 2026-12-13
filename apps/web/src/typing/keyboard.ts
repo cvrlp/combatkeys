@@ -21,3 +21,10 @@ export function toEngineKey(e: KeyLike): string | null {
 
   return isPrintableAscii(e.key) ? e.key : null;
 }
+
+export function isTextEntry(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches("input, textarea, select"))
+  );
+}

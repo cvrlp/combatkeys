@@ -43,7 +43,7 @@ export function CreateRoomButton({ className }: { className?: string }) {
           create();
         }}
       >
-        <Icon name="flag" className="size-5" />
+        <Icon name="people" className="size-5" />
       </button>
       {failed && (
         <p role="alert" className="absolute top-full right-0 mt-1 text-sm whitespace-nowrap text-error">

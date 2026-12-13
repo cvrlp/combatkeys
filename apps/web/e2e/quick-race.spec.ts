@@ -1,0 +1,294 @@
+import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
+import { test as base, expect, type Page } from "@playwright/test";
+import {
+  ErrorCode,
+  RacePhase,
+  ServerMessageSchema,
+} from "../src/race/gen/combatkeys/race/v1/race_pb";
+import {
+  agreeToGhosts,
+  API,
+  attribute,
+  expectNoSidewaysScroll,
+  finishRace,
+  ghostMarks,
+  members,
+  seedRecordings,
+  waitForStart,
+} from "./helpers";
+
+const FIND = "**/v1/quick-race";
+const SOCKET = /\/v1\/ws$/;
+
+type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
+
+const test = base.extend<{ rival: Page }>({
+  rival: async ({ browser }, provide) => {
+    const context = await browser.newContext();
+    await provide(await context.newPage());
+    await context.close();
+  },
+});
+
+test.setTimeout(120_000);
+test.beforeAll(() => seedRecordings([45, 50, 55]));
+
+function flag(page: Page) {
+  return page.getByRole("banner").getByRole("link", { name: "Quick race" });
+}
+
+function notice(page: Page) {
+  return page.getByRole("main").getByRole("alert");
+}
+
+async function enterQuickRace(page: Page) {
+  await page.goto("/race");
+  await agreeToGhosts(page);
+}
+
+async function expectWaiting(page: Page, people: number) {
+  await expect(page.getByTestId("racers")).toHaveText(`${people} / 4`);
+  await expect(page.getByTestId("ghosts-join-in")).toHaveText(/^[1-5]s$/);
+  await expect(members(page)).toHaveCount(4);
+  await expect(page.getByRole("cell", { name: "open", exact: true })).toHaveCount(4 - people);
+}
+
+async function pretendServer(page: Page) {
+  let send: (data: Buffer) => void = () => {};
+  await page.routeWebSocket(SOCKET, (socket) => {
+    socket.connectToServer();
+    send = (data) => socket.send(data);
+  });
+  return (body: ServerBody) => {
+    const message = create(ServerMessageSchema, { body });
+    send(Buffer.from(toBinary(ServerMessageSchema, message)));
+  };
+}
+
+test("a lone visitor races three ghosts, and Esc starts another race", async ({ page }) => {
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/v1/quick-race")) asked++;
+  });
+  await page.goto("/");
+  await flag(page).click();
+  await expect(page).toHaveURL(/\/race$/);
+  await agreeToGhosts(page);
+  await expectWaiting(page, 1);
+  await expect(members(page).first()).toContainText("(you)");
+  await expect(page.getByRole("main").getByRole("switch")).toHaveCount(0);
+  for (const name of ["Copy link", "Start race"]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
+  const askedOnce = asked;
+  await flag(page).click();
+  await page.keyboard.press("Escape");
+
+  await waitForStart(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("race-place")).toHaveText("- / 4");
+  await expect(ghostMarks(page)).toHaveCount(3);
+  await finishRace(page);
+  expect(asked).toBe(askedOnce);
+  const rows = page.getByTestId("race-results").locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("(you)");
+  await expect(page.getByRole("main").locator("dl")).toHaveText(/1st.*wpm.*accuracy.*time/);
+  await expect(rows.getByRole("cell", { name: "ghost", exact: true })).toHaveCount(3);
+  const { results } = await (await page.request.get(`${API}/v1/me/results`)).json();
+  expect(results).toMatchObject([{ mode: "race", vsGhosts: true }]);
+
+  await page.getByRole("button", { name: "(you)" }).click();
+  await expect(page.getByRole("textbox", { name: "Your name" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Your name" })).toHaveCount(0);
+  await expect(rows).toHaveCount(4);
+
+  await page.keyboard.press("Escape");
+  await expectWaiting(page, 1);
+  await waitForStart(page);
+  await expect(page.getByTestId("race-place")).toHaveText("- / 4");
+});
+
+test("two visitors race each other and meet again, even if one clock is 30 s fast", async ({
+  page,
+  rival,
+}) => {
+  await rival.addInitScript(() => {
+    const fast = performance.timeOrigin + 30_000;
+    Object.defineProperty(performance, "timeOrigin", { value: fast });
+  });
+  for (const visitor of [page, rival]) {
+    await visitor.goto("/race");
+    await expect(visitor.getByTestId("ghost-consent")).toBeVisible();
+  }
+  await agreeToGhosts(page);
+  await agreeToGhosts(rival);
+  await expectWaiting(page, 2);
+  await expectWaiting(rival, 2);
+
+  await waitForStart(page, rival);
+  await expect(page.getByTestId("race-place")).toHaveText("- / 4");
+  await expect(ghostMarks(page)).toHaveCount(2);
+  const text = await attribute(page, "data-text");
+  await Promise.all([
+    page.keyboard.type(text, { delay: 50 }),
+    rival.keyboard.type(text, { delay: 60 }),
+  ]);
+  for (const visitor of [page, rival]) {
+    await expect(visitor.getByTestId("race-results").locator("tbody tr")).toHaveCount(4);
+  }
+
+  await page.getByRole("button", { name: "Race again" }).click();
+  await expectWaiting(page, 1);
+  await expect(rival.getByTestId("race-results")).toBeVisible();
+  await flag(rival).click();
+  await expectWaiting(page, 2);
+  await expectWaiting(rival, 2);
+});
+
+test("a visitor whose race started without them gets another one", async ({ page, rival }) => {
+  const found = rival.waitForResponse(FIND);
+  await enterQuickRace(rival);
+  const started = await (await found).json();
+  await expect(rival.getByTestId("race-room")).toHaveAttribute("data-phase", "countdown", {
+    timeout: 10_000,
+  });
+
+  await page.route(
+    FIND,
+    async (route) => route.fulfill({ response: await route.fetch(), json: started }),
+    { times: 1 },
+  );
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+});
+
+test("a race that closed twice is no problem, but then the visitor has to ask again", async ({
+  page,
+}) => {
+  const closed = { code: "222222", players: 0, maxPlayers: 4 };
+  let times = 2;
+  await page.route(FIND, async (route) => {
+    if (times-- <= 0) return route.continue();
+    return route.fulfill({ response: await route.fetch(), json: closed });
+  });
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+
+  times = Infinity;
+  await page.reload();
+  await expect(notice(page)).toHaveText("Couldn't find a race.");
+  times = 0;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expectWaiting(page, 1);
+});
+
+test("when the server can't be reached, coming back later starts a race", async ({ page }) => {
+  await page.route(FIND, (route) => route.abort());
+  await enterQuickRace(page);
+  await expect(notice(page)).toHaveText("Couldn't find a race.");
+  await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+  await page.unroute(FIND);
+
+  await flag(page).click();
+  await expectWaiting(page, 1);
+});
+
+test("an answer from before the visitor left doesn't disturb their next race", async ({ page }) => {
+  let answer = () => {};
+  await page.route(
+    FIND,
+    async (route) => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  const asked = page.waitForRequest(FIND);
+  await enterQuickRace(page);
+  await asked;
+  await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+  await flag(page).click();
+  await expectWaiting(page, 1);
+
+  answer();
+  await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "countdown", {
+    timeout: 10_000,
+  });
+});
+
+test("a lost connection offers another race", async ({ page }) => {
+  let drop = () => {};
+  await page.routeWebSocket(SOCKET, (socket) => {
+    socket.connectToServer();
+    drop = () => void socket.close();
+  });
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  drop();
+  await expect(notice(page)).toHaveText("Connection lost.");
+  await page.getByRole("button", { name: "Race again" }).click();
+  await expectWaiting(page, 1);
+});
+
+test("a quick race in a second tab closes the first", async ({ page }) => {
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  const second = await page.context().newPage();
+  await second.goto("/race");
+  await expectWaiting(second, 1);
+  await expect(notice(page)).toHaveText("You opened this race in another tab.");
+  await second.close();
+  await flag(page).click();
+  await expectWaiting(page, 1);
+});
+
+test("a race that couldn't start says so and counts down again", async ({ page }) => {
+  const waitingUntil = (startsAt: number): ServerBody => ({
+    case: "roomState",
+    value: { phase: RacePhase.WAITING, startsAt: BigInt(startsAt) },
+  });
+  const send = await pretendServer(page);
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  send(waitingUntil(1));
+  await expect(page.getByTestId("ghosts-join-in")).toHaveText("0s");
+  send({ case: "error", value: { code: ErrorCode.INTERNAL } });
+  send(waitingUntil(Date.now() + 600_000));
+
+  await expect(notice(page)).toHaveText("Couldn't start the race. Trying again...");
+  await expect(page.getByTestId("ghosts-join-in")).toHaveText(/^[56]\d\ds$/);
+});
+
+test("a full race doesn't say that ghosts will join", async ({ page }) => {
+  const names = ["Ana", "Ben", "Cat", "Dan"];
+  const send = await pretendServer(page);
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  send({
+    case: "roomState",
+    value: {
+      phase: RacePhase.WAITING,
+      members: names.map((nickname) => ({ playerId: nickname, nickname })),
+      startsAt: BigInt(Date.now()),
+    },
+  });
+
+  await expect(page.getByTestId("racers")).toHaveText("4 / 4");
+  await expect(members(page)).toHaveText([/Ana/, /Ben/, /Cat/, /Dan/]);
+  await expect(page.getByTestId("ghosts-join-in")).toHaveCount(0);
+});
+
+test("a quick race fits a narrow window without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  await expectNoSidewaysScroll(page);
+  await finishRace(page);
+  await expectNoSidewaysScroll(page);
+});

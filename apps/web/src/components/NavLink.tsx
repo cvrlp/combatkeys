@@ -4,21 +4,22 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { requestRestart } from "@/typing/restartRequest";
 
-interface HomeLinkProps {
+interface NavLinkProps {
+  href: "/" | "/race";
   label?: string;
   className?: string;
   children: ReactNode;
 }
 
-export function HomeLink({ label, className, children }: HomeLinkProps) {
+export function NavLink({ href, label, className, children }: NavLinkProps) {
   return (
     <Link
-      href="/"
+      href={href}
       aria-label={label}
       title={label}
       className={className}
       onClick={(e) => {
-        if (window.location.pathname !== "/") return;
+        if (window.location.pathname !== href) return;
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         e.currentTarget.blur();

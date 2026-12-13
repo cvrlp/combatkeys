@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { api, type Room } from "@/api/client";
+import { Button } from "@/components/Button";
+import { Alert, Connecting } from "@/components/Notice";
+import { isTextEntry } from "@/typing/keyboard";
+import { onRestartRequest } from "@/typing/restartRequest";
+import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
+import { QuickRaceLobby } from "./QuickRaceLobby";
+import { RaceScreen } from "./RaceScreen";
+import { useRaceRoom } from "./useRaceRoom";
+
+const MAX_TRIES = 3;
+
+async function findRace(): Promise<Room | null> {
+  try {
+    const { data } = await api.POST("/v1/quick-race");
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function QuickRace() {
+  const [{ race, tries }, setSearch] = useState({ race: 1, tries: 1 });
+
+  function raceAgain() {
+    setSearch({ race: race + 1, tries: 1 });
+  }
+
+  useEffect(() => () => setSearch((last) => ({ race: last.race + 1, tries: 1 })), []);
+
+  if (tries > MAX_TRIES) {
+    return (
+      <NoRace action="Try again" onRaceAgain={raceAgain}>
+        Couldn&apos;t find a race.
+      </NoRace>
+    );
+  }
+  return (
+    <Search
+      key={`${race}-${tries}`}
+      onFailed={() => setSearch({ race, tries: MAX_TRIES + 1 })}
+      onMissed={() => setSearch({ race, tries: tries + 1 })}
+      onRaceAgain={raceAgain}
+    />
+  );
+}
+
+interface SearchProps {
+  onFailed: () => void;
+  onMissed: () => void;
+  onRaceAgain: () => void;
+}
+
+function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
+  const [found, setFound] = useState<Room | null>(null);
+
+  const show = useEffectEvent((room: Room | null) => {
+    if (room) setFound(room);
+    else onFailed();
+  });
+  useEffect(() => {
+    let wanted = true;
+    void findRace().then((room) => {
+      if (wanted) show(room);
+    });
+    return () => {
+      wanted = false;
+    };
+  }, []);
+
+  if (!found) return <Connecting />;
+  return (
+    <QuickRaceRoom
+      code={found.code}
+      places={found.maxPlayers}
+      onMissed={onMissed}
+      onRaceAgain={onRaceAgain}
+    />
+  );
+}
+
+interface QuickRaceRoomProps {
+  code: string;
+  places: number;
+  onMissed: () => void;
+  onRaceAgain: () => void;
+}
+
+function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomProps) {
+  const room = useRaceRoom(code);
+  const { phase, results, error } = room.view;
+  const closed = room.connection === "closed";
+  const missed =
+    closed && (error?.code === ErrorCode.ROOM_FULL || error?.code === ErrorCode.ROOM_NOT_FOUND);
+
+  const reportMissed = useEffectEvent(() => onMissed());
+  useEffect(() => {
+    if (missed) reportMissed();
+  }, [missed]);
+
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === "Escape" && results && !isTextEntry(e.target)) onRaceAgain();
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyDown(e);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  useRestartRequest(() => {
+    if (phase !== RacePhase.UNSPECIFIED && phase !== RacePhase.WAITING) onRaceAgain();
+  });
+
+  if (missed) return <Connecting />;
+  if (closed) {
+    return (
+      <NoRace action="Race again" onRaceAgain={onRaceAgain}>
+        {error?.code === ErrorCode.REPLACED
+          ? "You opened this race in another tab."
+          : "Connection lost."}
+      </NoRace>
+    );
+  }
+  return (
+    <RaceScreen room={room} cannotStart="Couldn't start the race. Trying again...">
+      <QuickRaceLobby room={room} places={places} onRaceAgain={onRaceAgain} />
+    </RaceScreen>
+  );
+}
+
+interface NoRaceProps {
+  action: string;
+  onRaceAgain: () => void;
+  children: ReactNode;
+}
+
+function NoRace({ action, onRaceAgain, children }: NoRaceProps) {
+  useRestartRequest(onRaceAgain);
+  return (
+    <div className="flex animate-fade-in flex-col items-center gap-4">
+      <Alert>{children}</Alert>
+      <Button look="primary" icon="refresh" onClick={onRaceAgain}>
+        {action}
+      </Button>
+    </div>
+  );
+}
+
+function useRestartRequest(onRequest: () => void) {
+  const listener = useEffectEvent(() => onRequest());
+  useEffect(() => onRestartRequest(() => listener()), []);
+}

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectNoSidewaysScroll } from "./helpers";
 
 test("every page has a home link in the header and key hints in the footer", async ({ page }) => {
   await page.goto("/");
@@ -61,8 +62,8 @@ test("solo has no progress bar", async ({ page }) => {
 test("the navbar icons are equally tall, level and spaced like Monkeytype's", async ({ page }) => {
   await page.goto("/");
   const banner = page.getByRole("banner");
-  const [keyboard, flag] = await banner.locator("nav svg").evaluateAll((icons) =>
-    icons.map((icon) => {
+  const icons = await banner.locator("nav svg").evaluateAll((svgs) =>
+    svgs.map((icon) => {
       const shapes = [...icon.children].map((shape) => shape.getBoundingClientRect());
       const top = Math.min(...shapes.map((shape) => shape.top));
       const bottom = Math.max(...shapes.map((shape) => shape.bottom));
@@ -72,8 +73,17 @@ test("the navbar icons are equally tall, level and spaced like Monkeytype's", as
   );
   const home = await banner.getByRole("link", { name: "combatkeys" }).boundingBox();
   if (!home) throw new Error("no layout");
-  expect(flag.height).toBeCloseTo(keyboard.height, 1);
-  expect(flag.middle).toBeCloseTo(keyboard.middle, 1);
-  expect(keyboard.left - (home.x + home.width)).toBeCloseTo(16, 1);
-  expect(flag.left - keyboard.left).toBeCloseTo(44, 1);
+  expect(icons).toHaveLength(3);
+  icons.forEach((icon, i) => {
+    expect(icon.height).toBeCloseTo(icons[0].height, 1);
+    expect(icon.middle).toBeCloseTo(icons[0].middle, 1);
+    expect(icon.left - (home.x + home.width)).toBeCloseTo(16 + 44 * i, 1);
+  });
+});
+
+test("the navbar fits the narrowest window", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+  await expectNoSidewaysScroll(page);
 });

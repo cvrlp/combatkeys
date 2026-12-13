@@ -24,8 +24,12 @@ export async function openRoom(page: Page, link: string) {
   await enterRoom(page);
 }
 
-async function enterRoom(page: Page) {
+export async function agreeToGhosts(page: Page) {
   await page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" }).click();
+}
+
+async function enterRoom(page: Page) {
+  await agreeToGhosts(page);
   await expect(page.getByTestId("members")).toBeVisible();
 }
 
@@ -40,10 +44,20 @@ export function passage(page: Page) {
 export async function waitForStart(...pages: Page[]) {
   for (const page of pages) {
     await expect(page.getByTestId("race-room")).toHaveAttribute("data-phase", "racing", {
-      timeout: 10_000,
+      timeout: 15_000,
     });
     await expect(passage(page)).toHaveAttribute("data-ready", "true");
   }
+}
+
+export async function finishRace(page: Page) {
+  await waitForStart(page);
+  await page.keyboard.type(await attribute(page, "data-text"), { delay: 50 });
+  await expect(page.getByTestId("race-results")).toBeVisible();
+}
+
+export function ghostMarks(page: Page) {
+  return page.getByRole("progressbar", { name: /^\d+ WPM ghost's progress$/ });
 }
 
 export async function expectNoSidewaysScroll(...pages: Page[]) {

@@ -83,14 +83,13 @@ test("changing pages doesn't animate with reduced motion", async ({ page }) => {
   expect((await seenFrames(page)).fades).toEqual([]);
 });
 
-test("the navbar is the logo and two quiet icons", async ({ page }) => {
+test("the navbar is the logo and three quiet icons", async ({ page }) => {
   const { area, text } = await openTypingTest(page);
   const banner = page.getByRole("banner");
   await expect(banner).toHaveText("combatkeys");
-  await expect(banner.getByRole("button", { name: "Race a friend" })).toHaveAttribute(
-    "title",
-    "Race a friend",
-  );
+  for (const name of ["Typing test", "Quick race", "Race a friend"]) {
+    await expect(banner.getByTitle(name)).toHaveAccessibleName(name);
+  }
   await banner.getByRole("link", { name: "Typing test" }).click();
   await expect(area).not.toHaveAttribute("data-text", text);
 });

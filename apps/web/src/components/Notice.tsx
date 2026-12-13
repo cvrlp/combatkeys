@@ -1,0 +1,13 @@
+import type { ReactNode } from "react";
+
+export function Connecting() {
+  return <p className="animate-appear-late text-muted">Connecting...</p>;
+}
+
+export function Alert({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="text-center text-lg text-error">
+      {children}
+    </p>
+  );
+}

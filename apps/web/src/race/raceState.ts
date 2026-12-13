@@ -30,6 +30,7 @@ export interface RaceView {
   phase: RacePhase;
   hostId: string;
   members: RaceMember[];
+  startsAt: number | null;
   race: Race | null;
   results: Placing[] | null;
   error: { code: ErrorCode; message: string } | null;
@@ -40,6 +41,7 @@ export const initialRaceView: RaceView = {
   phase: RacePhase.UNSPECIFIED,
   hostId: "",
   members: [],
+  startsAt: null,
   race: null,
   results: null,
   error: null,
@@ -48,13 +50,14 @@ export const initialRaceView: RaceView = {
 export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
   switch (body.case) {
     case "roomState": {
-      const { code, phase, hostPlayerId, members } = body.value;
+      const { code, phase, hostPlayerId, members, startsAt } = body.value;
       return {
         ...view,
         code,
         phase,
         hostId: hostPlayerId,
         members: members.map(({ playerId, nickname }) => ({ playerId, nickname })),
+        startsAt: Number(startsAt) || null,
       };
     }
     case "countdown":

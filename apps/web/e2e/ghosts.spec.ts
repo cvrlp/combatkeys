@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   API,
-  attribute,
   createRoom,
   expectNoSidewaysScroll,
+  finishRace,
+  ghostMarks,
   members,
   openRoom,
   seedRecordings,
@@ -15,16 +16,6 @@ test.setTimeout(120_000);
 
 function ghostSwitch(page: Page) {
   return page.getByRole("switch", { name: "ghosts" });
-}
-
-function ghostMarks(page: Page) {
-  return page.getByRole("progressbar", { name: /^\d+ WPM ghost's progress$/ });
-}
-
-async function finishRace(page: Page) {
-  await waitForStart(page);
-  await page.keyboard.type(await attribute(page, "data-text"), { delay: 50 });
-  await expect(page.getByTestId("race-results")).toBeVisible();
 }
 
 test("ghosts race a lone host until they are switched off again", async ({ page }) => {

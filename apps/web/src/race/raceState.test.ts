@@ -62,10 +62,25 @@ describe("reduceRace", () => {
       phase: RacePhase.WAITING,
       hostId: "ana-id",
       members: [ana, ben],
+      startsAt: null,
       race: null,
       results: null,
       error: null,
     });
+  });
+
+  it("knows when a quick race starts, until the wait is over", () => {
+    const waiting = after(initialRaceView, {
+      case: "roomState",
+      value: { phase: RacePhase.WAITING, members: [ana], startsAt: BigInt(7000) },
+    });
+    expect(waiting.startsAt).toBe(7000);
+
+    const started = after(waiting, {
+      case: "roomState",
+      value: { phase: RacePhase.COUNTDOWN, members: [ana] },
+    });
+    expect(started.startsAt).toBeNull();
   });
 
   it("starts a race with everyone at zero, in the server's order", () => {

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Readout } from "@/components/Readout";
 import { api, type Text } from "@/api/client";
 import { getPlayer } from "@/player/session";
-import { toEngineKey } from "./keyboard";
+import { isTextEntry, toEngineKey } from "./keyboard";
 import { PassageView } from "./PassageView";
 import { onRestartRequest } from "./restartRequest";
 import { SaveStatus } from "./SaveStatus";
@@ -29,13 +29,6 @@ async function fetchAnotherText(currentId: string): Promise<Text | null> {
 
 function pause(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.matches("input, textarea, select"))
-  );
 }
 
 export function TypingTest({ initialText }: { initialText: Text }) {
