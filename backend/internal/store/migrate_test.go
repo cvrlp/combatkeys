@@ -27,6 +27,11 @@ func TestMigrationsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	s := store.New(pool)
+	syncTexts(t, s, textA)
+	p := newPlayer(t, s)
+	saveRace(t, s, newRace(ghost(record(t, s, p, textA, 60), 1, 30_000), finisher(p.ID, 2, 41_500)))
+
 	if _, err := migrator.DownTo(ctx, 0); err != nil {
 		t.Fatalf("down: %v", err)
 	}
@@ -37,7 +42,7 @@ func TestMigrationsRoundTrip(t *testing.T) {
 	if _, err := migrator.Up(ctx); err != nil {
 		t.Fatalf("up: %v", err)
 	}
-	want := []string{"anticheat_jobs", "keystrokes", "players", "race_participants", "races", "results", "sessions", "texts"}
+	want := []string{"anticheat_jobs", "ghost_pool", "keystrokes", "players", "race_participants", "races", "results", "sessions", "texts"}
 	if got := tableNames(t, pool); !slices.Equal(got, want) {
 		t.Errorf("tables after migrating up:\n got %v\nwant %v", got, want)
 	}

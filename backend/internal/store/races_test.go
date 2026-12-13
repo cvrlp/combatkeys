@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
@@ -157,6 +158,74 @@ func TestSaveRaceIsAllOrNothing(t *testing.T) {
 	}
 }
 
+func ghost(source store.Result, position int, durationMs int64) store.NewRaceParticipant {
+	p := finisher(uuid.Nil, position, durationMs)
+	p.Ghost, p.GhostResultID = true, source.ID
+	return p
+}
+
+func ghostSource(t *testing.T, pool *pgxpool.Pool, race store.NewRace) (source *uuid.UUID) {
+	t.Helper()
+	var position int32
+	var finishedAt time.Time
+	err := pool.QueryRow(t.Context(), `
+		SELECT ghost_result_id, position, finished_at FROM race_participants
+		WHERE race_id = $1 AND is_ghost AND player_id IS NULL AND NOT did_not_finish`, race.ID).
+		Scan(&source, &position, &finishedAt)
+	if err != nil {
+		t.Fatalf("the ghost's row: %v", err)
+	}
+	if position != 1 || !finishedAt.Equal(raceStart.Add(30*time.Second)) {
+		t.Errorf("the ghost is in place %d at %v, want 1 after 30s", position, finishedAt)
+	}
+	return source
+}
+
+func TestSaveRaceWithAGhost(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	recorder, racer := newPlayer(t, s), newPlayer(t, s)
+	recording := record(t, s, recorder, textA, 60)
+	race := newRace(ghost(recording, 1, 30_000), finisher(racer.ID, 2, 41_500))
+	saveRace(t, s, race)
+
+	if source := ghostSource(t, pool, race); source == nil || *source != recording.ID {
+		t.Errorf("the ghost's source is %v, want %v", source, recording.ID)
+	}
+	results, err := s.ResultsByPlayer(t.Context(), racer.ID, 10)
+	if err != nil || len(results) != 1 || !results[0].VsGhosts {
+		t.Errorf("the racer's results %+v, %v; want one, marked as raced against ghosts", results, err)
+	}
+	if n := countRows(t, pool, "results"); n != 2 {
+		t.Errorf("%d results, want 2: the recording and the racer's", n)
+	}
+
+	if err := s.DeletePlayer(t.Context(), recorder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if source := ghostSource(t, pool, race); source != nil {
+		t.Errorf("the ghost's source is %v after its player deleted their data, want none", source)
+	}
+}
+
+func TestAGhostWhosePlayerLeftDuringTheRace(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	recorder, racer := newPlayer(t, s), newPlayer(t, s)
+	recording := record(t, s, recorder, textA, 60)
+	if err := s.DeletePlayer(t.Context(), recorder.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	race := newRace(ghost(recording, 1, 30_000), finisher(racer.ID, 2, 41_500))
+	saveRace(t, s, race)
+	if source := ghostSource(t, pool, race); source != nil {
+		t.Errorf("the ghost's source is %v, want none", source)
+	}
+}
+
 func TestDeletePlayerLeavesTheRace(t *testing.T) {
 	t.Parallel()
 	s, pool := newStore(t)
@@ -184,8 +253,10 @@ func TestRaceConstraints(t *testing.T) {
 
 	const result = "INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms) VALUES ($1, $2, $3, $4, 1, 60, 64, 0.95, 30000)"
 	const participant = "INSERT INTO race_participants (race_id, player_id, position, finished_at, did_not_finish) VALUES ($1, $2, $3, $4, $5)"
+	const ghostRow = "INSERT INTO race_participants (race_id, player_id, is_ghost, ghost_result_id, position, finished_at, did_not_finish) VALUES ($1, $2, $3, $4, 2, now(), false)"
 	const newRaceRow = "INSERT INTO races (id, room_code, kind, text_id, started_at, finished_at) VALUES (gen_random_uuid(), 'K7M2QX', $1, $2, $3, $4)"
 	finishedAt := raceStart.Add(40 * time.Second)
+	recording := record(t, s, other, textA, 60)
 
 	cases := map[string]struct {
 		sql  string
@@ -197,6 +268,9 @@ func TestRaceConstraints(t *testing.T) {
 		"a finisher with no finish time":   {participant, []any{race.ID, other.ID, 2, nil, false}},
 		"did not finish with a position":   {participant, []any{race.ID, other.ID, 2, nil, true}},
 		"did not finish with a time":       {participant, []any{race.ID, other.ID, nil, finishedAt, true}},
+		"a ghost that is also a player":    {ghostRow, []any{race.ID, other.ID, true, nil}},
+		"a racer who is nobody":            {ghostRow, []any{race.ID, nil, false, nil}},
+		"a player with a recording":        {ghostRow, []any{race.ID, other.ID, false, recording.ID}},
 		"position 0":                       {participant, []any{race.ID, other.ID, 0, finishedAt, false}},
 		"two players in one position":      {participant, []any{race.ID, other.ID, 1, finishedAt, false}},
 		"the same player twice":            {participant, []any{race.ID, a.ID, 2, finishedAt, false}},

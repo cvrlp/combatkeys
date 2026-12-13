@@ -18,6 +18,15 @@ type AnticheatJob struct {
 	ProcessedAt *time.Time
 }
 
+type GhostPool struct {
+	ID           uuid.UUID
+	PlayerID     uuid.UUID
+	TextID       string
+	Mode         string
+	RulesVersion int32
+	Wpm          float64
+}
+
 type Keystroke struct {
 	ResultID   uuid.UUID
 	Events     []byte
@@ -44,12 +53,14 @@ type Race struct {
 }
 
 type RaceParticipant struct {
-	ID           int64
-	RaceID       uuid.UUID
-	PlayerID     uuid.UUID
-	Position     *int32
-	FinishedAt   *time.Time
-	DidNotFinish bool
+	ID            int64
+	RaceID        uuid.UUID
+	PlayerID      *uuid.UUID
+	Position      *int32
+	FinishedAt    *time.Time
+	DidNotFinish  bool
+	IsGhost       bool
+	GhostResultID *uuid.UUID
 }
 
 type Result struct {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,16 +23,22 @@ type NewRace struct {
 }
 
 type NewRaceParticipant struct {
-	PlayerID uuid.UUID
-	Position int
-	Stats    engine.Stats
-	Events   []engine.Keystroke
+	PlayerID      uuid.UUID
+	Ghost         bool
+	GhostResultID uuid.UUID
+	Position      int
+	Stats         engine.Stats
+	Events        []engine.Keystroke
+}
+
+func (r NewRace) hasGhosts() bool {
+	return slices.ContainsFunc(r.Participants, func(p NewRaceParticipant) bool { return p.Ghost })
 }
 
 func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
 	events := make([][]byte, len(r.Participants))
 	for i, p := range r.Participants {
-		if p.Position == 0 {
+		if p.Ghost || p.Position == 0 {
 			continue
 		}
 		data, err := encodeEvents(p.Events)
@@ -63,19 +70,27 @@ func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
 }
 
 func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRaceParticipant, events []byte) error {
+	position := int32(p.Position)
+	finishedAt := r.StartedAt.Add(time.Duration(p.Stats.DurationMs) * time.Millisecond)
+	if p.Ghost {
+		return q.CreateGhostParticipant(ctx, dbgen.CreateGhostParticipantParams{
+			RaceID:     r.ID,
+			ResultID:   p.GhostResultID,
+			Position:   &position,
+			FinishedAt: &finishedAt,
+		})
+	}
 	if p.Position == 0 {
 		return q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
 			RaceID:       r.ID,
-			PlayerID:     p.PlayerID,
+			PlayerID:     &p.PlayerID,
 			DidNotFinish: true,
 		})
 	}
 
-	position := int32(p.Position)
-	finishedAt := r.StartedAt.Add(time.Duration(p.Stats.DurationMs) * time.Millisecond)
 	err := q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
 		RaceID:     r.ID,
-		PlayerID:   p.PlayerID,
+		PlayerID:   &p.PlayerID,
 		Position:   &position,
 		FinishedAt: &finishedAt,
 	})
@@ -92,6 +107,7 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		RawWpm:       p.Stats.RawWPM,
 		Accuracy:     p.Stats.Accuracy,
 		DurationMs:   int32(p.Stats.DurationMs),
+		VsGhosts:     r.hasGhosts(),
 	})
 	if err != nil {
 		return err

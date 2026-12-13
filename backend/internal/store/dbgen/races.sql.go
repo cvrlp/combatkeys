@@ -12,6 +12,28 @@ import (
 	"github.com/google/uuid"
 )
 
+const createGhostParticipant = `-- name: CreateGhostParticipant :exec
+INSERT INTO race_participants (race_id, is_ghost, ghost_result_id, position, finished_at, did_not_finish)
+VALUES ($1, true, (SELECT results.id FROM results WHERE results.id = $2), $3, $4, false)
+`
+
+type CreateGhostParticipantParams struct {
+	RaceID     uuid.UUID
+	ResultID   uuid.UUID
+	Position   *int32
+	FinishedAt *time.Time
+}
+
+func (q *Queries) CreateGhostParticipant(ctx context.Context, arg CreateGhostParticipantParams) error {
+	_, err := q.db.Exec(ctx, createGhostParticipant,
+		arg.RaceID,
+		arg.ResultID,
+		arg.Position,
+		arg.FinishedAt,
+	)
+	return err
+}
+
 const createRace = `-- name: CreateRace :exec
 INSERT INTO races (id, room_code, kind, text_id, started_at, finished_at)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -45,7 +67,7 @@ VALUES ($1, $2, $3, $4, $5)
 
 type CreateRaceParticipantParams struct {
 	RaceID       uuid.UUID
-	PlayerID     uuid.UUID
+	PlayerID     *uuid.UUID
 	Position     *int32
 	FinishedAt   *time.Time
 	DidNotFinish bool
@@ -63,8 +85,8 @@ func (q *Queries) CreateRaceParticipant(ctx context.Context, arg CreateRaceParti
 }
 
 const createRaceResult = `-- name: CreateRaceResult :one
-INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms)
-VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8)
+INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts)
+VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9)
 RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
 `
 
@@ -77,6 +99,7 @@ type CreateRaceResultParams struct {
 	RawWpm       float64
 	Accuracy     float64
 	DurationMs   int32
+	VsGhosts     bool
 }
 
 func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultParams) (Result, error) {
@@ -89,6 +112,7 @@ func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultPara
 		arg.RawWpm,
 		arg.Accuracy,
 		arg.DurationMs,
+		arg.VsGhosts,
 	)
 	var i Result
 	err := row.Scan(

@@ -6,7 +6,11 @@ VALUES ($1, $2, $3, $4, $5, $6);
 INSERT INTO race_participants (race_id, player_id, position, finished_at, did_not_finish)
 VALUES ($1, $2, $3, $4, $5);
 
+-- name: CreateGhostParticipant :exec
+INSERT INTO race_participants (race_id, is_ghost, ghost_result_id, position, finished_at, did_not_finish)
+VALUES (sqlc.arg(race_id), true, (SELECT results.id FROM results WHERE results.id = sqlc.arg(result_id)), sqlc.arg(position), sqlc.arg(finished_at), false);
+
 -- name: CreateRaceResult :one
-INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms)
-VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8)
+INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts)
+VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9)
 RETURNING *;

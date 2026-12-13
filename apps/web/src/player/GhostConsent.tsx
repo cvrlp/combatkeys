@@ -4,7 +4,9 @@ const BUTTON =
 export function GhostConsent({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
   return (
     <div data-testid="ghost-consent" className="flex flex-wrap items-center gap-4">
-      <p className="text-sm">Let your races appear as anonymous ghosts for other players?</p>
+      <p className="text-sm">
+        Let your typing tests and races appear as anonymous ghosts for other players?
+      </p>
       <div className="flex gap-2">
         <button type="button" onClick={() => onAnswer(true)} className={BUTTON}>
           Yes
