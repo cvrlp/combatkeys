@@ -93,8 +93,11 @@ function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomPro
   const room = useRaceRoom(code);
   const { phase, results, error } = room.view;
   const closed = room.connection === "closed";
+  const waiting = phase === RacePhase.UNSPECIFIED || phase === RacePhase.WAITING;
   const missed =
-    closed && (error?.code === ErrorCode.ROOM_FULL || error?.code === ErrorCode.ROOM_NOT_FOUND);
+    closed &&
+    waiting &&
+    (error?.code === ErrorCode.ROOM_FULL || error?.code === ErrorCode.ROOM_NOT_FOUND);
 
   const reportMissed = useEffectEvent(() => onMissed());
   useEffect(() => {
@@ -111,10 +114,13 @@ function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomPro
   }, []);
 
   useRestartRequest(() => {
-    if (phase !== RacePhase.UNSPECIFIED && phase !== RacePhase.WAITING) onRaceAgain();
+    if (!waiting) onRaceAgain();
   });
 
   if (missed) return <Connecting />;
+  if (closed && error?.code === ErrorCode.UNSUPPORTED_PROTOCOL) {
+    return <Alert>The site has been updated. Reload the page to race.</Alert>;
+  }
   if (closed) {
     return (
       <NoRace action="Race again" onRaceAgain={onRaceAgain}>

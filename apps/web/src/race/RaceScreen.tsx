@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Alert, Connecting } from "@/components/Notice";
+import { Alert, Connecting, Reconnecting } from "@/components/Notice";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { RaceTrack } from "./RaceTrack";
 import type { RaceRoomState } from "./useRaceRoom";
@@ -17,6 +17,8 @@ const WARNING: Partial<Record<ErrorCode, string>> = {
     "Your keystrokes were rejected, so this race doesn't count for you.",
   [ErrorCode.STOPPED_TYPING]:
     "You didn't type for 30 seconds, so this race doesn't count for you.",
+  [ErrorCode.AWAY_TOO_LONG]:
+    "You were away for more than 15 seconds, so this race doesn't count for you.",
 };
 
 interface RaceScreenProps {
@@ -26,11 +28,13 @@ interface RaceScreenProps {
 }
 
 export function RaceScreen({ room, cannotStart, children }: RaceScreenProps) {
-  const { view, me, serverToLocal, sendKeystroke, finish } = room;
+  const { view, typed, me, connection, serverToLocal, pressKey } = room;
   const { phase, race, error } = view;
   if (phase === RacePhase.UNSPECIFIED) return <Connecting />;
 
   const underWay = phase === RacePhase.COUNTDOWN || phase === RacePhase.RACING;
+  const racing = underWay && race !== null && typed !== null;
+  const reconnecting = connection === "reconnecting";
   const warning =
     error && (error.code === ErrorCode.INTERNAL ? cannotStart : WARNING[error.code]);
 
@@ -42,21 +46,23 @@ export function RaceScreen({ room, cannotStart, children }: RaceScreenProps) {
     >
       {warning && <Alert>{warning}</Alert>}
       {!underWay && children}
-      {underWay && race && (
+      {racing && (
         <RaceTrack
           key={race.id}
           race={race}
           me={me}
           startsAt={serverToLocal(race.startAt)}
-          onKey={sendKeystroke}
-          onFinish={finish}
+          state={typed}
+          reconnecting={reconnecting}
+          onKey={pressKey}
         />
       )}
-      {underWay && !race && (
+      {underWay && !racing && (
         <p className="text-center text-lg">
           A race is in progress. You&apos;ll join the next one.
         </p>
       )}
+      {reconnecting && !racing && <Reconnecting />}
     </section>
   );
 }

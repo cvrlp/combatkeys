@@ -1,4 +1,4 @@
-import { expect, request, type Page } from "@playwright/test";
+import { expect, request, type Page, type WebSocketRoute } from "@playwright/test";
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
 
@@ -10,6 +10,41 @@ export async function openTypingTest(page: Page, mode = "passage") {
   const text = await area.getAttribute("data-text");
   if (!text) throw new Error("typing area has no data-text");
   return { area, text };
+}
+
+export async function breakableConnection(page: Page) {
+  let online = true;
+  let open: { sides: WebSocketRoute[]; frozen: boolean }[] = [];
+
+  await page.routeWebSocket(/\/v1\/ws$/, (socket) => {
+    if (!online) {
+      void socket.close();
+      return;
+    }
+    const server = socket.connectToServer();
+    const connection = { sides: [socket, server], frozen: false };
+    socket.onMessage((message) => {
+      if (!connection.frozen) server.send(message);
+    });
+    server.onMessage((message) => {
+      if (!connection.frozen) socket.send(message);
+    });
+    open.push(connection);
+  });
+
+  return {
+    cut: () => {
+      online = false;
+      for (const { sides } of open) for (const side of sides) void side.close();
+      open = [];
+    },
+    restore: () => {
+      online = true;
+    },
+    freeze: () => {
+      for (const connection of open) connection.frozen = true;
+    },
+  };
 }
 
 export async function createRoom(page: Page) {

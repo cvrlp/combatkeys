@@ -9,6 +9,7 @@ import {
   agreeToGhosts,
   API,
   attribute,
+  breakableConnection,
   expectNoSidewaysScroll,
   finishRace,
   ghostMarks,
@@ -222,15 +223,25 @@ test("an answer from before the visitor left doesn't disturb their next race", a
   });
 });
 
-test("a lost connection offers another race", async ({ page }) => {
-  let drop = () => {};
-  await page.routeWebSocket(SOCKET, (socket) => {
-    socket.connectToServer();
-    drop = () => void socket.close();
-  });
+test("a connection that stays lost offers another race", async ({ page }) => {
+  const line = await breakableConnection(page);
+  await page.clock.install();
   await enterQuickRace(page);
   await expectWaiting(page, 1);
-  drop();
+  line.cut();
+  await expect(page.getByText("Connection lost. Reconnecting...")).toBeVisible();
+  await page.clock.fastForward(30_000);
+  line.restore();
+  await expect(notice(page)).toHaveText("Connection lost.");
+  await page.getByRole("button", { name: "Race again" }).click();
+  await expectWaiting(page, 1);
+});
+
+test("a race that closes under way says so instead of starting another", async ({ page }) => {
+  const send = await pretendServer(page);
+  await enterQuickRace(page);
+  await waitForStart(page);
+  send({ case: "error", value: { code: ErrorCode.ROOM_NOT_FOUND } });
   await expect(notice(page)).toHaveText("Connection lost.");
   await page.getByRole("button", { name: "Race again" }).click();
   await expectWaiting(page, 1);

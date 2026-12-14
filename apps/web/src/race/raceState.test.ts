@@ -24,7 +24,17 @@ const ben = { playerId: "ben-id", nickname: "Ben" };
 
 const lobby: ServerBody = {
   case: "roomState",
-  value: { code: "K7M2QX", phase: RacePhase.WAITING, hostPlayerId: "ana-id", members: [ana, ben] },
+  value: {
+    code: "K7M2QX",
+    phase: RacePhase.WAITING,
+    hostPlayerId: "ana-id",
+    members: [ana, ben],
+    raceId: "race-0",
+  },
+};
+const racing: ServerBody = {
+  case: "roomState",
+  value: { phase: RacePhase.RACING, members: [ana, ben], raceId: "race-1" },
 };
 const countdown: ServerBody = {
   case: "countdown",
@@ -63,6 +73,7 @@ describe("reduceRace", () => {
       hostId: "ana-id",
       members: [ana, ben],
       startsAt: null,
+      raceId: "race-0",
       race: null,
       results: null,
       error: null,
@@ -148,14 +159,14 @@ describe("reduceRace", () => {
   });
 
   it("shows someone who joined mid-race the room and the results", () => {
-    const view = after(initialRaceView, lobby, benFinished, results);
+    const view = after(initialRaceView, racing, benFinished, results, racing);
 
     expect(view.race).toBeNull();
     expect(view.results?.map((p) => p.nickname)).toEqual(["Ben", "Ana"]);
   });
 
   it("keeps the results and the error until the next race", () => {
-    const finished = after(initialRaceView, lobby, countdown, rejected, results, lobby);
+    const finished = after(initialRaceView, lobby, countdown, rejected, results, racing);
 
     expect(finished.results?.map((p) => [p.nickname, p.position, p.didNotFinish])).toEqual([
       ["Ben", 1, false],
@@ -169,6 +180,53 @@ describe("reduceRace", () => {
     const rematch = after(finished, countdown);
     expect(rematch.results).toBeNull();
     expect(rematch.error).toBeNull();
+  });
+
+  it("clears the old race when another one ran meanwhile", () => {
+    const before = after(initialRaceView, lobby, countdown, racing, rejected, results);
+    const back = after(before, {
+      case: "roomState",
+      value: { phase: RacePhase.RACING, members: [ana, ben], raceId: "race-2" },
+    });
+
+    expect(back).toMatchObject({ raceId: "race-2", race: null, results: null, error: null });
+  });
+
+  const resumed: ServerBody = {
+    case: "raceResumed",
+    value: {
+      race: {
+        raceId: "race-1",
+        startAt: BigInt(5000),
+        textId: "text-a",
+        text: "go fast",
+        participantIds: ["ben-id", "ana-id", "ghost-id"],
+        ghosts: [{ playerId: "ghost-id", nickname: "Ghost", ghostWpm: 55 }],
+      },
+      racers: [ben, ana, { playerId: "ghost-id", nickname: "Ghost", ghostWpm: 55 }],
+    },
+  };
+
+  it("keeps the race on screen when you return to it", () => {
+    const before = after(initialRaceView, lobby, countdown, progress("race-1", ["ben-id", 4]), rejected);
+
+    expect(after(before, racing, resumed).race).toBe(before.race);
+    expect(after(before, racing, resumed).error).toBe(before.error);
+  });
+
+  it("builds the race after a reload, with the names of people who left", () => {
+    const view = after(
+      initialRaceView,
+      { case: "roomState", value: { phase: RacePhase.RACING, members: [ana], raceId: "race-1" } },
+      resumed,
+    );
+
+    expect(view.race).toMatchObject({ id: "race-1", textId: "text-a", text: "go fast", startAt: 5000 });
+    expect(view.race?.racers.map((r) => [r.nickname, r.ghostWpm])).toEqual([
+      ["Ben", null],
+      ["Ana", null],
+      ["Ghost", 55],
+    ]);
   });
 
   it.each<ServerBody>([

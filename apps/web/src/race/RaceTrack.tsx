@@ -1,11 +1,10 @@
-import { computeStats, type KeystrokeEvent } from "@combatkeys/engine";
-import { useEffect, useEffectEvent, useState } from "react";
+import { computeStats, type EngineState } from "@combatkeys/engine";
+import { useEffect, useEffectEvent } from "react";
+import { Reconnecting } from "@/components/Notice";
 import { Readout } from "@/components/Readout";
 import { toEngineKey } from "@/typing/keyboard";
 import { PassageView } from "@/typing/PassageView";
 import { useFocusMode } from "@/typing/useFocusMode";
-import { recordKey, startRun } from "@/typing/useTypingTest";
-import { localNow } from "./clock";
 import { livePlace } from "./position";
 import { RaceLine } from "./RaceLine";
 import type { Race } from "./raceState";
@@ -15,12 +14,12 @@ interface RaceTrackProps {
   race: Race;
   me: string | null;
   startsAt: number;
-  onKey: (keystroke: KeystrokeEvent) => void;
-  onFinish: () => void;
+  state: EngineState;
+  reconnecting: boolean;
+  onKey: (key: string) => void;
 }
 
-export function RaceTrack({ race, me, startsAt, onKey, onFinish }: RaceTrackProps) {
-  const [{ state }, setRun] = useState(() => startRun(race.text));
+export function RaceTrack({ race, me, startsAt, state, reconnecting, onKey }: RaceTrackProps) {
   const secondsLeft = useSecondsUntil(startsAt);
   const hidePage = useFocusMode(!state.finished);
   const stats = computeStats(state);
@@ -36,23 +35,14 @@ export function RaceTrack({ race, me, startsAt, onKey, onFinish }: RaceTrackProp
     if (key === null) return;
     e.preventDefault();
     hidePage();
-    const t = Math.round(localNow() - startsAt);
-    if (t < 0 || state.finished) return;
-    setRun((run) => recordKey(run, { key, t }));
-    onKey({ key, t });
+    onKey(key);
   });
-
-  const onFinished = useEffectEvent(() => onFinish());
 
   useEffect(() => {
     const listener = (e: KeyboardEvent) => onKeyDown(e);
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
-
-  useEffect(() => {
-    if (state.finished) onFinished();
-  }, [state.finished]);
 
   return (
     <div className="grid flex-1 animate-fade-in grid-cols-1 grid-rows-[4fr_auto_5fr] gap-6">
@@ -80,7 +70,8 @@ export function RaceTrack({ race, me, startsAt, onKey, onFinish }: RaceTrackProp
         />
       </div>
       <PassageView state={state} textId={race.textId} ready={secondsLeft === 0} />
-      {state.finished && (
+      {reconnecting && <Reconnecting />}
+      {state.finished && !reconnecting && (
         <p className="animate-appear-late text-sm text-muted">Waiting for the other racers...</p>
       )}
     </div>

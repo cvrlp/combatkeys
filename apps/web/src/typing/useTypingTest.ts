@@ -1,19 +1,8 @@
-import {
-  applyKey,
-  createState,
-  type EngineState,
-  type KeystrokeEvent,
-  type Stats,
-} from "@combatkeys/engine";
+import type { Stats } from "@combatkeys/engine";
 import { useEffect, useState } from "react";
 import type { Test } from "./fetchTest";
 import { limitOf, liveStats, pressKey, runOutOfTime, startTestRun, type TestRun } from "./run";
 import { useSeconds } from "./useSeconds";
-
-export interface Run {
-  state: EngineState;
-  events: readonly KeystrokeEvent[];
-}
 
 export interface TypingTest {
   run: TestRun;
@@ -21,15 +10,6 @@ export interface TypingTest {
   seconds: number;
   onKey: (key: string) => void;
   reset: (nextTest: Test) => void;
-}
-
-export function startRun(text: string): Run {
-  return { state: createState(text), events: [] };
-}
-
-export function recordKey(run: Run, event: KeystrokeEvent): Run {
-  if (run.state.finished) return run;
-  return { state: applyKey(run.state, event), events: [...run.events, event] };
 }
 
 export function useTypingTest(test: Test, changing: boolean): TypingTest {

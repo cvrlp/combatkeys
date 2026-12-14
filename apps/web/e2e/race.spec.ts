@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   API,
   attribute,
+  breakableConnection,
   createRoom,
   expectNoSidewaysScroll,
   members,
@@ -127,9 +128,12 @@ test("a racer whose connection stalled still gets the new passage in a rematch",
   await waitForStart(host, guest);
   const text = await attribute(host, "data-text");
 
-  await host.keyboard.type(text, { delay: 50 });
+  await Promise.all([
+    host.keyboard.type(text, { delay: 50 }),
+    guest.keyboard.type(text.slice(0, -1), { delay: 50 }),
+  ]);
   stalled = true;
-  await guest.keyboard.type(text, { delay: 50 });
+  await guest.keyboard.type(text.slice(-1));
   await host.getByTestId("rematch").click();
   await expect(host.getByTestId("countdown")).toBeVisible();
   stalled = false;
@@ -371,14 +375,13 @@ test("opening the room in a second tab closes the first", async ({ page }) => {
   await expect(page.getByTestId("members")).toHaveCount(0);
 });
 
-test("a lost connection says how to rejoin", async ({ page }) => {
-  let drop = () => {};
-  await page.routeWebSocket(/\/v1\/ws$/, (socket) => {
-    socket.connectToServer();
-    drop = () => void socket.close();
-  });
+test("a connection that stays lost says how to rejoin", async ({ page }) => {
+  const line = await breakableConnection(page);
+  await page.clock.install();
   await createRoom(page);
-  drop();
+  line.cut();
+  await expect(page.getByText("Connection lost. Reconnecting...")).toBeVisible();
+  await page.clock.fastForward(30_000);
   await expect(page.getByText("Connection lost. Reload the page to rejoin.")).toBeVisible();
 });
 

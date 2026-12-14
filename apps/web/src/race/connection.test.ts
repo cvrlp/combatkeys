@@ -8,6 +8,7 @@ type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
 
 class FakeSocket extends EventTarget {
   static last: FakeSocket;
+  static opened = 0;
   binaryType = "blob";
   closed = false;
   private sent: Uint8Array[] = [];
@@ -15,6 +16,7 @@ class FakeSocket extends EventTarget {
   constructor(readonly url: string) {
     super();
     FakeSocket.last = this;
+    FakeSocket.opened++;
   }
 
   send(data: Uint8Array) {
@@ -41,7 +43,13 @@ class FakeSocket extends EventTarget {
 }
 
 function connect() {
-  const events = { onJoin: vi.fn(), onMessage: vi.fn(), onClose: vi.fn() };
+  const events = {
+    onJoin: vi.fn(),
+    onMessage: vi.fn(),
+    onResume: vi.fn(),
+    onLost: vi.fn(),
+    onClose: vi.fn(),
+  };
   const connection = connectToRoom("http://api.test", "K7M2QX", events);
   return { connection, events, socket: FakeSocket.last };
 }
@@ -67,9 +75,17 @@ function join() {
   return joined;
 }
 
+function welcomeBack() {
+  const socket = FakeSocket.last;
+  socket.dispatchEvent(new Event("open"));
+  socket.receive({ case: "welcome", value: { playerId: "me" } });
+  return socket;
+}
+
 describe("connectToRoom", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    FakeSocket.opened = 0;
     vi.stubGlobal("WebSocket", FakeSocket);
   });
 
@@ -156,17 +172,22 @@ describe("connectToRoom", () => {
     ]);
   });
 
-  it.each([ErrorCode.ROOM_NOT_FOUND, ErrorCode.ROOM_FULL, ErrorCode.REPLACED])(
-    "hangs up when it can't be in the room: %s",
-    (code) => {
-      const { events, socket } = join();
-      socket.receive({ case: "error", value: { code } });
+  it.each([
+    ErrorCode.ROOM_NOT_FOUND,
+    ErrorCode.ROOM_FULL,
+    ErrorCode.REPLACED,
+    ErrorCode.UNSUPPORTED_PROTOCOL,
+  ])("hangs up for good when it can't be in the room: %s", (code) => {
+    const { events, socket } = join();
+    socket.receive({ case: "error", value: { code } });
 
-      expect(events.onMessage.mock.calls[0][0].body.value.code).toBe(code);
-      expect(socket.closed).toBe(true);
-      expect(events.onClose).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect(events.onMessage.mock.calls[0][0].body.value.code).toBe(code);
+    expect(socket.closed).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(events.onClose).toHaveBeenCalledTimes(1);
+    expect(events.onLost).not.toHaveBeenCalled();
+    expect(FakeSocket.opened).toBe(1);
+  });
 
   it("stays connected after any other error", () => {
     const { events, socket } = join();
@@ -176,11 +197,150 @@ describe("connectToRoom", () => {
     expect(socket.closed).toBe(false);
   });
 
-  it("reports a lost connection", () => {
+  it("comes back at once, without measuring the clock again", () => {
     const { events, socket } = join();
+    vi.advanceTimersByTime(2000);
     socket.drop();
+    expect(events.onLost).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(0);
+    expect(FakeSocket.opened).toBe(2);
 
+    const next = welcomeBack();
+    expect(next.takeSent()).toMatchObject([
+      { case: "hello" },
+      { case: "joinRoom", value: { code: "K7M2QX" } },
+    ]);
+    expect(events.onJoin).toHaveBeenCalledTimes(2);
+    expect(events.onJoin.mock.calls[1]).toEqual(events.onJoin.mock.calls[0]);
+    expect(events.onClose).not.toHaveBeenCalled();
+  });
+
+  it("tries once a second for 30 seconds, then gives up", () => {
+    const { events, socket } = join();
+    vi.advanceTimersByTime(2000);
+    socket.drop();
+    vi.advanceTimersByTime(0);
+    for (let tries = 1; tries <= 30; tries++) {
+      expect(FakeSocket.opened).toBe(1 + tries);
+      FakeSocket.last.drop();
+      vi.advanceTimersByTime(999);
+      expect(FakeSocket.opened).toBe(1 + tries);
+      vi.advanceTimersByTime(1);
+    }
+    expect(events.onClose).not.toHaveBeenCalled();
+    FakeSocket.last.drop();
+    vi.advanceTimersByTime(60_000);
+
+    expect(FakeSocket.opened).toBe(32);
+    expect(events.onLost).toHaveBeenCalledTimes(1);
     expect(events.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gets 30 new seconds after each return", () => {
+    const { events, socket } = join();
+    vi.advanceTimersByTime(2000);
+    socket.drop();
+    vi.advanceTimersByTime(0);
+    for (let blips = 0; blips < 40; blips++) {
+      welcomeBack().drop();
+      vi.advanceTimersByTime(1000);
+    }
+
+    expect(FakeSocket.opened).toBe(42);
+    expect(events.onClose).not.toHaveBeenCalled();
+  });
+
+  it("also tries again when the first connection fails", () => {
+    const { events, socket } = connect();
+    socket.drop();
+    vi.advanceTimersByTime(1000);
+    const next = welcomeBack();
+    next.takeSent();
+    vi.advanceTimersByTime(20);
+    next.receive({ case: "pong", value: { clientTime: localNow() - 20 } });
+    for (let i = 0; i < 4; i++) answerPing(next, 5000);
+
+    expect(next.takeSent().map((body) => body.case)).toEqual(["joinRoom"]);
+    expect(events.onJoin).toHaveBeenCalledTimes(1);
+  });
+
+  it("notices a connection that went quiet, 5 seconds after a ping", () => {
+    const { events, socket } = join();
+    vi.advanceTimersByTime(5000);
+    expect(socket.takeSent().map((body) => body.case)).toEqual(["ping"]);
+    socket.receive({ case: "progress", value: {} });
+    vi.advanceTimersByTime(4999);
+    expect(events.onLost).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(events.onLost).toHaveBeenCalledTimes(1);
+    expect(socket.closed).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.opened).toBe(2);
+  });
+
+  it("gives up an attempt nobody answers", () => {
+    const { events } = connect();
+    vi.advanceTimersByTime(5000);
+
+    expect(events.onLost).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.opened).toBe(2);
+  });
+
+  it("stays connected while the pings are answered, however late its own timers run", () => {
+    const setOnTime = setTimeout;
+    vi.stubGlobal("setTimeout", (act: () => void, ms: number) => setOnTime(act, ms * 12));
+    const { events, socket } = join();
+    for (let minute = 0; minute < 60; minute++) {
+      vi.advanceTimersByTime(60_000);
+      answerPing(socket, 5000);
+    }
+
+    expect(events.onLost).not.toHaveBeenCalled();
+    expect(FakeSocket.opened).toBe(1);
+    expect(events.onJoin).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes the race with the keys the server missed", () => {
+    const { connection, events, socket } = join();
+    const { clockOffset } = events.onJoin.mock.calls[0][0];
+    const startAt = Math.round(localNow() + clockOffset) + 1000;
+    const race = { raceId: "race-1", text: "abc", startAt: BigInt(startAt) };
+    socket.receive({ case: "countdown", value: race });
+    vi.advanceTimersByTime(1500);
+    connection.sendKeystroke({ key: "a", t: 500 });
+    connection.finish();
+    socket.takeSent();
+    socket.drop();
+    connection.sendKeystroke({ key: "b", t: 600 });
+    connection.sendKeystroke({ key: "c", t: 700 });
+    connection.finish();
+    vi.advanceTimersByTime(2500);
+    expect(socket.takeSent()).toEqual([]);
+
+    const next = welcomeBack();
+    next.takeSent();
+    const received = [{ key: "a", t: 500 }];
+    next.receive({ case: "raceResumed", value: { race, keystrokes: received } });
+    const missed = [{ key: "b", t: 600 }, { key: "c", t: 3000 }];
+    expect(next.takeSent()).toMatchObject([
+      { case: "keystrokeBatch", value: { raceId: "race-1", keystrokes: missed } },
+    ]);
+    expect(events.onResume.mock.calls).toEqual([["abc", [...received, ...missed]]]);
+    expect(events.onMessage.mock.lastCall?.[0].body.case).toBe("raceResumed");
+  });
+
+  it("can't start a race while it's away", () => {
+    const { connection, socket } = join();
+    socket.drop();
+    vi.advanceTimersByTime(1000);
+    connection.start(true);
+    expect(FakeSocket.last.takeSent()).toEqual([]);
+
+    welcomeBack().takeSent();
+    connection.start(true);
+    expect(FakeSocket.last.takeSent().map((body) => body.case)).toEqual(["ready"]);
   });
 
   it("leaves the room when you close it, and goes quiet", () => {
@@ -192,8 +352,21 @@ describe("connectToRoom", () => {
 
     expect(socket.closed).toBe(true);
     expect(socket.takeSent().map((body) => body.case)).toEqual(["leave"]);
+    vi.advanceTimersByTime(60_000);
     expect(events.onClose).not.toHaveBeenCalled();
+    expect(events.onLost).not.toHaveBeenCalled();
     expect(events.onMessage).not.toHaveBeenCalled();
+    expect(FakeSocket.opened).toBe(1);
+  });
+
+  it("stops trying once you close it", () => {
+    const { connection, events, socket } = join();
+    socket.drop();
+    connection.close();
+    vi.advanceTimersByTime(60_000);
+
+    expect(FakeSocket.opened).toBe(1);
+    expect(events.onClose).not.toHaveBeenCalled();
   });
 
   it("has no room to leave before it joined one", () => {

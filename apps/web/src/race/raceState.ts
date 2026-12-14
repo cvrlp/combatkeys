@@ -31,6 +31,7 @@ export interface RaceView {
   hostId: string;
   members: RaceMember[];
   startsAt: number | null;
+  raceId: string;
   race: Race | null;
   results: Placing[] | null;
   error: { code: ErrorCode; message: string } | null;
@@ -42,6 +43,7 @@ export const initialRaceView: RaceView = {
   hostId: "",
   members: [],
   startsAt: null,
+  raceId: "",
   race: null,
   results: null,
   error: null,
@@ -50,9 +52,11 @@ export const initialRaceView: RaceView = {
 export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
   switch (body.case) {
     case "roomState": {
-      const { code, phase, hostPlayerId, members, startsAt } = body.value;
+      const { code, phase, hostPlayerId, members, startsAt, raceId } = body.value;
+      const sameRace = raceId === view.raceId;
       return {
         ...view,
+        ...(!sameRace && { raceId, race: null, results: null, error: null }),
         code,
         phase,
         hostId: hostPlayerId,
@@ -61,7 +65,19 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
       };
     }
     case "countdown":
-      return { ...view, race: startRace(body.value, view.members), results: null, error: null };
+      return {
+        ...view,
+        raceId: body.value.raceId,
+        race: startRace(body.value, view.members),
+        results: null,
+        error: null,
+      };
+    case "raceResumed": {
+      const { race, racers } = body.value;
+      return !race || race.raceId === view.race?.id
+        ? view
+        : { ...view, race: startRace(race, racers) };
+    }
     case "progress": {
       const lengths = new Map(body.value.players.map((p) => [p.playerId, p.correctLength]));
       return updateRacers(view, body.value.raceId, (racer) => ({

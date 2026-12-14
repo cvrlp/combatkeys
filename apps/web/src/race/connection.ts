@@ -1,7 +1,7 @@
 import type { KeystrokeEvent } from "@combatkeys/engine";
-import { createKeystrokeBatcher } from "./batcher";
 import { estimateClockOffset, localNow, type ClockSample } from "./clock";
-import { ErrorCode, type ServerMessage } from "./gen/combatkeys/race/v1/race_pb";
+import { ErrorCode, type RaceResumed, type ServerMessage } from "./gen/combatkeys/race/v1/race_pb";
+import { createKeystrokeLog } from "./keystrokeLog";
 import { decodeServerMessage, encodeClientMessage, raceSocketUrl, type ClientBody } from "./protocol";
 
 export interface RaceConnection {
@@ -14,35 +14,116 @@ export interface RaceConnection {
 export interface RaceConnectionEvents {
   onJoin: (session: { playerId: string; clockOffset: number }) => void;
   onMessage: (message: ServerMessage) => void;
+  onResume: (text: string, keystrokes: KeystrokeEvent[]) => void;
+  onLost: () => void;
   onClose: () => void;
 }
 
 const CLOCK_SAMPLES = 5;
-const NOT_IN_ROOM = [ErrorCode.ROOM_NOT_FOUND, ErrorCode.ROOM_FULL, ErrorCode.REPLACED];
+const PING_MS = 5000;
+const ANSWER_MS = 5000;
+const RETRY_MS = 1000;
+const GIVE_UP_MS = 30_000;
+const NO_WAY_BACK = [
+  ErrorCode.ROOM_NOT_FOUND,
+  ErrorCode.ROOM_FULL,
+  ErrorCode.REPLACED,
+  ErrorCode.UNSUPPORTED_PROTOCOL,
+];
 
 export function connectToRoom(
   apiUrl: string,
   code: string,
-  { onJoin, onMessage, onClose }: RaceConnectionEvents,
+  { onJoin, onMessage, onResume, onLost, onClose }: RaceConnectionEvents,
 ): RaceConnection {
-  const socket = new WebSocket(raceSocketUrl(apiUrl));
-  socket.binaryType = "arraybuffer";
-  const listening = new AbortController();
-  const samples: ClockSample[] = [];
+  let socket: WebSocket;
+  let listening: AbortController;
+  let timer: ReturnType<typeof setTimeout>;
+  let samples: ClockSample[] = [];
+  let clockOffset: number | null = null;
   let playerId = "";
-  let raceId = "";
   let joined = false;
+  let openedAt = 0;
+  let lostAt: number | null = null;
 
-  const batcher = createKeystrokeBatcher((keystrokes) =>
+  const log = createKeystrokeLog((raceId, keystrokes) =>
     send({ case: "keystrokeBatch", value: { raceId, keystrokes } }),
   );
+
+  function schedule(act: () => void, ms: number) {
+    clearTimeout(timer);
+    timer = setTimeout(act, ms);
+  }
 
   function send(body: ClientBody) {
     socket.send(encodeClientMessage(body));
   }
 
+  function ask(question: ClientBody) {
+    send(question);
+    schedule(lose, ANSWER_MS);
+  }
+
   function ping() {
-    send({ case: "ping", value: { clientTime: localNow() } });
+    ask({ case: "ping", value: { clientTime: localNow() } });
+  }
+
+  function open() {
+    openedAt = performance.now();
+    samples = [];
+    listening = new AbortController();
+    const { signal } = listening;
+    socket = new WebSocket(raceSocketUrl(apiUrl));
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("open", () => ask({ case: "hello", value: {} }), { signal });
+    socket.addEventListener("close", lose, { signal });
+    socket.addEventListener(
+      "message",
+      (event) => receive(decodeServerMessage(event.data), localNow()),
+      { signal },
+    );
+    schedule(lose, ANSWER_MS);
+  }
+
+  function hangUp() {
+    listening.abort();
+    clearTimeout(timer);
+    log.pause();
+    joined = false;
+    socket.close();
+  }
+
+  function lose() {
+    hangUp();
+    const now = performance.now();
+    if (lostAt === null) {
+      lostAt = now;
+      onLost();
+    }
+    if (now - lostAt >= GIVE_UP_MS) onClose();
+    else schedule(open, Math.max(0, openedAt + RETRY_MS - now));
+  }
+
+  function join(offset: number) {
+    clockOffset = offset;
+    joined = true;
+    lostAt = null;
+    onJoin({ playerId, clockOffset });
+    send({ case: "joinRoom", value: { code } });
+    schedule(ping, PING_MS);
+  }
+
+  function measureClock(sample: ClockSample) {
+    samples.push(sample);
+    if (samples.length < CLOCK_SAMPLES) ping();
+    else join(estimateClockOffset(samples));
+  }
+
+  function resume({ race, keystrokes }: RaceResumed) {
+    if (!race || clockOffset === null) return;
+    const now = Math.round(localNow() + clockOffset - Number(race.startAt));
+    const received = keystrokes.map(({ key, t }) => ({ key, t }));
+    onResume(race.text, log.resume({ id: race.raceId, text: race.text }, received, now));
   }
 
   function receive(message: ServerMessage, receivedAt: number) {
@@ -50,58 +131,42 @@ export function connectToRoom(
     switch (body.case) {
       case "welcome":
         playerId = body.value.playerId;
-        ping();
+        if (clockOffset === null) ping();
+        else join(clockOffset);
         return;
-      case "pong":
-        samples.push({
-          sentAt: body.value.clientTime,
-          serverTime: Number(body.value.serverTime),
-          receivedAt,
-        });
-        if (samples.length < CLOCK_SAMPLES) {
-          ping();
-          return;
-        }
-        onJoin({ playerId, clockOffset: estimateClockOffset(samples) });
-        send({ case: "joinRoom", value: { code } });
-        joined = true;
+      case "pong": {
+        const { clientTime, serverTime } = body.value;
+        if (joined) schedule(ping, PING_MS);
+        else measureClock({ sentAt: clientTime, serverTime: Number(serverTime), receivedAt });
         return;
+      }
       case "countdown":
-        batcher.discard();
-        raceId = body.value.raceId;
+        log.start(body.value.raceId);
+        break;
+      case "raceResumed":
+        resume(body.value);
         break;
       case "error":
-        if (NOT_IN_ROOM.includes(body.value.code)) socket.close();
-        break;
+        if (!NO_WAY_BACK.includes(body.value.code)) break;
+        hangUp();
+        onMessage(message);
+        onClose();
+        return;
     }
     onMessage(message);
   }
 
-  const { signal } = listening;
-  socket.addEventListener("open", () => send({ case: "hello", value: {} }), { signal });
-  socket.addEventListener(
-    "close",
-    () => {
-      joined = false;
-      onClose();
-    },
-    { signal },
-  );
-  socket.addEventListener(
-    "message",
-    (event) => receive(decodeServerMessage(event.data), localNow()),
-    { signal },
-  );
+  open();
 
   return {
-    start: (withGhosts) => send({ case: "ready", value: { withGhosts } }),
-    sendKeystroke: batcher.push,
-    finish: batcher.flush,
+    start: (withGhosts) => {
+      if (joined) send({ case: "ready", value: { withGhosts } });
+    },
+    sendKeystroke: log.push,
+    finish: log.flush,
     close: () => {
-      listening.abort();
-      batcher.discard();
       if (joined) send({ case: "leave", value: {} });
-      socket.close();
+      hangUp();
     },
   };
 }
