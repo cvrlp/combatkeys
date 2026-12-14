@@ -2,7 +2,10 @@ import { expect, request, type Page } from "@playwright/test";
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
 
-export async function openTypingTest(page: Page) {
+export async function openTypingTest(page: Page, mode?: string) {
+  if (mode) {
+    await page.context().addCookies([{ name: "mode", value: mode, domain: "localhost", path: "/" }]);
+  }
   await page.goto("/");
   const area = page.getByTestId("typing-area");
   await expect(area).toHaveAttribute("data-ready", "true");

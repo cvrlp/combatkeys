@@ -1,13 +1,13 @@
 import {
   applyKey,
-  BACKSPACE,
-  computeStats,
   createState,
   type EngineState,
   type KeystrokeEvent,
   type Stats,
 } from "@combatkeys/engine";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Test } from "./fetchTest";
+import { limitOf, liveStats, pressKey, runOutOfTime, startTestRun, type TestRun } from "./run";
 import { useSeconds } from "./useSeconds";
 
 export interface Run {
@@ -15,17 +15,12 @@ export interface Run {
   events: readonly KeystrokeEvent[];
 }
 
-export interface SoloRun extends Run {
-  startedAt: number | null;
-}
-
 export interface TypingTest {
-  state: EngineState;
+  run: TestRun;
   stats: Stats;
   seconds: number;
-  events: readonly KeystrokeEvent[];
   onKey: (key: string) => void;
-  reset: (nextText: string) => void;
+  reset: (nextTest: Test) => void;
 }
 
 export function startRun(text: string): Run {
@@ -37,33 +32,28 @@ export function recordKey(run: Run, event: KeystrokeEvent): Run {
   return { state: applyKey(run.state, event), events: [...run.events, event] };
 }
 
-export function startSoloRun(text: string): SoloRun {
-  return { ...startRun(text), startedAt: null };
-}
+export function useTypingTest(test: Test, changing: boolean): TypingTest {
+  const [run, setRun] = useState(() => startTestRun(test));
+  const runningSince = run.state.finished ? null : run.startedAt;
+  const limitMs = limitOf(run);
+  const ticking = useSeconds(runningSince);
 
-export function pressKey(run: SoloRun, key: string, now: number): SoloRun {
-  if (run.state.finished) return run;
-  if (run.startedAt === null && key === BACKSPACE) return run;
-  const startedAt = run.startedAt ?? now;
-  return { ...recordKey(run, { key, t: Math.round(now - startedAt) }), startedAt };
-}
-
-export function useTypingTest(text: string): TypingTest {
-  const [run, setRun] = useState(() => startSoloRun(text));
-  const { state, events, startedAt } = run;
-  const ticking = useSeconds(state.finished ? null : startedAt);
+  useEffect(() => {
+    if (changing || runningSince === null || limitMs === 0) return;
+    const left = runningSince + limitMs - performance.now();
+    const timer = setTimeout(() => setRun(runOutOfTime), left);
+    return () => clearTimeout(timer);
+  }, [changing, runningSince, limitMs]);
 
   function onKey(key: string) {
     const now = performance.now();
     setRun((current) => pressKey(current, key, now));
   }
 
-  function reset(nextText: string) {
-    setRun(startSoloRun(nextText));
+  function reset(nextTest: Test) {
+    setRun(startTestRun(nextTest));
   }
 
-  const durationMs = Math.max(state.durationMs, ticking * 1000);
-  const stats = computeStats({ ...state, durationMs });
-  const seconds = Math.floor(durationMs / 1000);
-  return { state, stats, seconds, events, onKey, reset };
+  const stats = liveStats(run, ticking);
+  return { run, stats, seconds: Math.floor(stats.durationMs / 1000), onKey, reset };
 }

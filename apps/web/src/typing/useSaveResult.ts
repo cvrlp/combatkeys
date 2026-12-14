@@ -1,9 +1,9 @@
-import type { KeystrokeEvent } from "@combatkeys/engine";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { api } from "@/api/client";
+import { api, type NewResult } from "@/api/client";
 import { getPlayer, setGhostConsent } from "@/player/session";
+import type { TestRun } from "./run";
 
-export type SaveStatus = "idle" | "asking-consent" | "saving" | "saved" | "error";
+export type SaveStatus = "idle" | "asking-consent" | "saving" | "saved" | "abandoned" | "error";
 
 export interface SaveResult {
   status: SaveStatus;
@@ -12,16 +12,11 @@ export interface SaveResult {
 }
 
 interface Attempt {
-  textId: string;
-  events: readonly KeystrokeEvent[];
+  run: TestRun;
   key: string;
 }
 
-export function useSaveResult(run: {
-  textId: string;
-  events: readonly KeystrokeEvent[];
-  finished: boolean;
-}): SaveResult {
+export function useSaveResult(run: TestRun): SaveResult {
   const [shown, setShown] = useState<{ attempt: Attempt; status: SaveStatus } | null>(null);
   const latest = useRef<Attempt | null>(null);
 
@@ -34,7 +29,7 @@ export function useSaveResult(run: {
     try {
       const { data } = await api.POST("/v1/results", {
         params: { header: { "Idempotency-Key": attempt.key } },
-        body: { textId: attempt.textId, events: [...attempt.events] },
+        body: newResult(attempt.run),
       });
       show(attempt, data ? "saved" : "error");
     } catch {
@@ -45,7 +40,8 @@ export function useSaveResult(run: {
   async function save(attempt: Attempt) {
     try {
       const player = await getPlayer();
-      if (player.ghostConsent === null) show(attempt, "asking-consent");
+      const asks = attempt.run.kind === "passage" && player.ghostConsent === null;
+      if (asks) show(attempt, "asking-consent");
       else await submit(attempt);
     } catch {
       show(attempt, "error");
@@ -53,15 +49,14 @@ export function useSaveResult(run: {
   }
 
   const onFinish = useEffectEvent((attempt: Attempt) => {
-    if (latest.current?.events === attempt.events) return;
+    if (latest.current?.run === attempt.run) return;
     latest.current = attempt;
     save(attempt);
   });
 
   useEffect(() => {
-    if (!run.finished) return;
-    onFinish({ textId: run.textId, events: run.events, key: crypto.randomUUID() });
-  }, [run.finished, run.textId, run.events]);
+    if (run.state.finished && !isAbandoned(run)) onFinish({ run, key: crypto.randomUUID() });
+  }, [run]);
 
   async function answerConsent(yes: boolean) {
     if (!shown) return;
@@ -79,6 +74,17 @@ export function useSaveResult(run: {
     if (shown) save(shown.attempt);
   }
 
-  const status = run.finished && shown?.attempt.events === run.events ? shown.status : "idle";
-  return { status, answerConsent, retry };
+  const saveStatus = shown?.attempt.run === run ? shown.status : "idle";
+  return { status: isAbandoned(run) ? "abandoned" : saveStatus, answerConsent, retry };
+}
+
+function isAbandoned(run: TestRun): boolean {
+  return run.kind === "words" && run.state.abandoned;
+}
+
+function newResult(run: TestRun): NewResult {
+  const events = [...run.events];
+  if (run.kind === "passage") return { textId: run.test.text.id, events };
+  const { mode, seed } = run.test;
+  return { wordTest: { mode: mode.kind, length: mode.length, seed }, events };
 }

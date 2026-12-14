@@ -1,6 +1,6 @@
 import { applyKey, BACKSPACE, createState } from "@combatkeys/engine";
 import { describe, expect, it } from "vitest";
-import { pressKey, recordKey, startRun, startSoloRun } from "./useTypingTest";
+import { recordKey, startRun } from "./useTypingTest";
 
 describe("recordKey", () => {
   it("records every key, so replaying them gives the same state", () => {
@@ -25,21 +25,5 @@ describe("recordKey", () => {
     expect(finished.state.finished).toBe(true);
 
     expect(recordKey(finished, { key: "c", t: 200 })).toBe(finished);
-  });
-});
-
-describe("pressKey", () => {
-  it("starts the clock at the first letter", () => {
-    const run = pressKey(pressKey(startSoloRun("abc"), "a", 5000), "b", 5090.4);
-    expect(run.startedAt).toBe(5000);
-    expect(run.events).toEqual([
-      { key: "a", t: 0 },
-      { key: "b", t: 90 },
-    ]);
-  });
-
-  it("ignores Backspace before the first letter", () => {
-    const untouched = startSoloRun("ab");
-    expect(pressKey(untouched, BACKSPACE, 5000)).toBe(untouched);
   });
 });

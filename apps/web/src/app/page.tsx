@@ -1,24 +1,21 @@
+import { cookies } from "next/headers";
 import { createApi } from "@/api/client";
 import { Page } from "@/components/Page";
+import { fetchTest } from "@/typing/fetchTest";
 import { KeyboardRequired } from "@/typing/KeyboardRequired";
+import { MODE_COOKIE, parseMode } from "@/typing/mode";
 import { TypingTest } from "@/typing/TypingTest";
 
 export const instant = false;
 
 export default async function Home() {
-  const text = await fetchRandomText();
+  const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value);
+  const test = await fetchTest(createApi(process.env.API_URL ?? "http://localhost:8080"), mode);
   return (
     <Page title="Typing test">
       <KeyboardRequired>
-        <TypingTest initialText={text} />
+        <TypingTest initialTest={test} />
       </KeyboardRequired>
     </Page>
   );
-}
-
-async function fetchRandomText() {
-  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
-  const { data, response } = await api.GET("/v1/texts/random");
-  if (!data) throw new Error(`GET /v1/texts/random failed with ${response.status}`);
-  return data;
 }

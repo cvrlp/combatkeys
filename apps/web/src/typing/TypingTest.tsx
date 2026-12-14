@@ -2,44 +2,41 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { Readout } from "@/components/Readout";
-import { api, type Text } from "@/api/client";
+import { api } from "@/api/client";
 import { getPlayer } from "@/player/session";
+import { fetchTest, type Test } from "./fetchTest";
 import { isTextEntry, toEngineKey } from "./keyboard";
 import { PassageView } from "./PassageView";
 import { onRestartRequest } from "./restartRequest";
+import type { TestRun } from "./run";
 import { SaveStatus } from "./SaveStatus";
 import { useFocusMode } from "./useFocusMode";
 import { useHydrated } from "./useHydrated";
 import { useSaveResult } from "./useSaveResult";
 import { useTypingTest } from "./useTypingTest";
+import { WordsView } from "./WordsView";
 
 const FADE = "transition-[opacity,visibility] duration-200";
 const SWAP_MS = 150;
 
-async function fetchAnotherText(currentId: string): Promise<Text | null> {
-  try {
-    const { data } = await api.GET("/v1/texts/random", {
-      params: { query: { exclude: currentId } },
-    });
-    return data ?? null;
-  } catch {
-    return null;
-  }
+function fetchAnotherTest({ kind, test }: TestRun): Promise<Test | null> {
+  const textId = kind === "passage" ? test.text.id : undefined;
+  return fetchTest(api, test.mode, textId).catch(() => null);
 }
 
 function pause(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function TypingTest({ initialText }: { initialText: Text }) {
-  const [text, setText] = useState(initialText);
-  const { state, stats, seconds, events, onKey, reset } = useTypingTest(initialText.body);
-  const save = useSaveResult({ textId: text.id, events, finished: state.finished });
-  const hydrated = useHydrated();
-  const started = state.totalKeystrokes > 0;
-  const hidePage = useFocusMode(started && !state.finished);
+export function TypingTest({ initialTest }: { initialTest: Test }) {
   const [changing, setChanging] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const { run, stats, seconds, onKey, reset } = useTypingTest(initialTest, changing);
+  const save = useSaveResult(run);
+  const hydrated = useHydrated();
+  const started = run.startedAt !== null;
+  const { finished } = run.state;
+  const hidePage = useFocusMode(started && !finished);
 
   async function restart() {
     if (changing) return;
@@ -47,12 +44,11 @@ export function TypingTest({ initialText }: { initialText: Text }) {
     setLoadFailed(false);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const [next] = await Promise.all([
-      fetchAnotherText(text.id),
+      fetchAnotherTest(run),
       pause(reduceMotion ? 0 : SWAP_MS),
     ]);
-    if (next) setText(next);
-    else setLoadFailed(true);
-    reset((next ?? text).body);
+    if (!next) setLoadFailed(true);
+    reset(next ?? run.test);
     setChanging(false);
   }
 
@@ -89,33 +85,46 @@ export function TypingTest({ initialText }: { initialText: Text }) {
     <section className="grid w-full flex-1 grid-cols-1 grid-rows-[4fr_auto_5fr] gap-6">
       <dl
         data-testid="instruments"
-        data-finished={state.finished}
+        data-finished={finished}
         className={`${FADE} flex gap-4 self-end sm:gap-16 ${started ? "" : "invisible opacity-0"}`}
       >
-        <Readout label="time" value={seconds} testId="result-time" />
+        <Readout label="time" value={shownSeconds(run, seconds)} testId="result-time" />
         <Readout label="wpm" value={Math.round(stats.wpm)} testId="result-wpm" />
         <Readout
           label="accuracy"
           value={`${Math.floor(stats.accuracy * 100)}%`}
           testId="result-accuracy"
         />
-        {state.finished ? (
+        {finished ? (
           <Readout label="raw" value={Math.round(stats.rawWpm)} />
         ) : (
-          <Readout label="progress" value={`${Math.floor(stats.progress * 100)}%`} />
+          <ProgressReadout run={run} progress={stats.progress} />
         )}
       </dl>
 
-      <PassageView state={state} textId={text.id} ready={hydrated} hidden={changing} />
+      {run.kind === "passage" ? (
+        <PassageView
+          state={run.state}
+          textId={run.test.text.id}
+          ready={hydrated}
+          hidden={changing}
+        />
+      ) : (
+        <WordsView state={run.state} ready={hydrated} hidden={changing} />
+      )}
 
       <div className="flex flex-col gap-6 self-start">
         <div
           className={`${FADE} flex items-center justify-between gap-4 typing:invisible typing:opacity-0 ${changing ? "opacity-0" : ""}`}
         >
-          <p className="min-w-0 text-sm wrap-break-word text-muted">{text.source}</p>
+          <p className="min-w-0 text-sm wrap-break-word text-muted">
+            {run.kind === "passage" && run.test.text.source}
+          </p>
           {loadFailed && (
             <p role="alert" className="ml-auto shrink-0 text-sm text-error">
-              Couldn&apos;t load a new passage.
+              {run.kind === "passage"
+                ? "Couldn't load a new passage."
+                : "Couldn't load new words."}
             </p>
           )}
           <button
@@ -134,4 +143,19 @@ export function TypingTest({ initialText }: { initialText: Text }) {
       </div>
     </section>
   );
+}
+
+function ProgressReadout({ run, progress }: { run: TestRun; progress: number }) {
+  if (run.kind === "passage") {
+    return <Readout label="progress" value={`${Math.floor(progress * 100)}%`} />;
+  }
+  if (run.test.mode.kind === "time") return null;
+  const { typed, words } = run.state;
+  return <Readout label="words" value={`${typed.length - 1} / ${words.length}`} />;
+}
+
+function shownSeconds(run: TestRun, seconds: number): number {
+  const { mode } = run.test;
+  if (mode.kind !== "time" || run.state.finished) return seconds;
+  return Math.max(0, mode.length - seconds);
 }

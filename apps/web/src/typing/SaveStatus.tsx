@@ -4,6 +4,7 @@ import type { SaveResult } from "./useSaveResult";
 const MESSAGE = {
   saving: "Saving...",
   saved: "Saved",
+  abandoned: "Not saved: you stopped before the time ran out.",
   error: "Couldn't save your result.",
 };
 

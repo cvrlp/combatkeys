@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@custom-variant typing (&:where([data-typing] *));
+@custom-variant typing (:where([data-typing]) &);
 
 :root {
   color-scheme: dark;
