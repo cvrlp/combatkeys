@@ -32,6 +32,7 @@ type Keystroke struct {
 	Events     []byte
 	EventCount int32
 	CreatedAt  time.Time
+	Words      *string
 }
 
 type Player struct {
@@ -66,7 +67,7 @@ type RaceParticipant struct {
 type Result struct {
 	ID             uuid.UUID
 	PlayerID       uuid.UUID
-	TextID         string
+	TextID         *string
 	Mode           string
 	RulesVersion   int32
 	Wpm            float64
@@ -77,6 +78,7 @@ type Result struct {
 	IdempotencyKey *string
 	CreatedAt      time.Time
 	RaceID         *uuid.UUID
+	TestLength     *int32
 }
 
 type Session struct {

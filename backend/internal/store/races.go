@@ -100,7 +100,7 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 
 	res, err := q.CreateRaceResult(ctx, dbgen.CreateRaceResultParams{
 		PlayerID:     p.PlayerID,
-		TextID:       r.TextID,
+		TextID:       &r.TextID,
 		RaceID:       &r.ID,
 		RulesVersion: int32(r.RulesVersion),
 		Wpm:          p.Stats.WPM,

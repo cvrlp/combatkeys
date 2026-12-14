@@ -87,12 +87,12 @@ func (q *Queries) CreateRaceParticipant(ctx context.Context, arg CreateRaceParti
 const createRaceResult = `-- name: CreateRaceResult :one
 INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts)
 VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
 `
 
 type CreateRaceResultParams struct {
 	PlayerID     uuid.UUID
-	TextID       string
+	TextID       *string
 	RaceID       *uuid.UUID
 	RulesVersion int32
 	Wpm          float64
@@ -129,6 +129,7 @@ func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultPara
 		&i.IdempotencyKey,
 		&i.CreatedAt,
 		&i.RaceID,
+		&i.TestLength,
 	)
 	return i, err
 }

@@ -17,6 +17,7 @@ import (
 
 // Defines values for ErrorCode.
 const (
+	ErrorCodeAbandoned             ErrorCode = "abandoned"
 	ErrorCodeBodyTooLarge          ErrorCode = "body_too_large"
 	ErrorCodeForbiddenOrigin       ErrorCode = "forbidden_origin"
 	ErrorCodeImplausibleResult     ErrorCode = "implausible_result"
@@ -39,6 +40,8 @@ const (
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case ErrorCodeAbandoned:
+		return true
 	case ErrorCodeBodyTooLarge:
 		return true
 	case ErrorCodeForbiddenOrigin:
@@ -80,8 +83,10 @@ func (e ErrorCode) Valid() bool {
 
 // Defines values for ResultMode.
 const (
-	ResultModeRace ResultMode = "race"
-	ResultModeSolo ResultMode = "solo"
+	ResultModeRace  ResultMode = "race"
+	ResultModeSolo  ResultMode = "solo"
+	ResultModeTime  ResultMode = "time"
+	ResultModeWords ResultMode = "words"
 )
 
 // Valid indicates whether the value is a known member of the ResultMode enum.
@@ -90,6 +95,10 @@ func (e ResultMode) Valid() bool {
 	case ResultModeRace:
 		return true
 	case ResultModeSolo:
+		return true
+	case ResultModeTime:
+		return true
+	case ResultModeWords:
 		return true
 	default:
 		return false
@@ -149,8 +158,9 @@ type Keystroke struct {
 
 // NewResult defines model for NewResult.
 type NewResult struct {
-	Events []Keystroke `json:"events"`
-	TextID string      `json:"textId"`
+	Events   []Keystroke  `json:"events"`
+	TextID   *string      `json:"textId,omitempty"`
+	WordTest *WordTestRef `json:"wordTest,omitempty"`
 }
 
 // Player defines model for Player.
@@ -163,16 +173,21 @@ type Player struct {
 
 // Result defines model for Result.
 type Result struct {
-	Accuracy     float64            `json:"accuracy"`
-	CreatedAt    time.Time          `json:"createdAt"`
-	DurationMs   int64              `json:"durationMs"`
-	ID           openapi_types.UUID `json:"id"`
-	Mode         ResultMode         `json:"mode"`
-	RawWpm       float64            `json:"rawWpm"`
-	RulesVersion int                `json:"rulesVersion"`
-	TextID       string             `json:"textId"`
-	VsGhosts     bool               `json:"vsGhosts"`
-	Wpm          float64            `json:"wpm"`
+	Accuracy   float64            `json:"accuracy"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	DurationMs int64              `json:"durationMs"`
+	ID         openapi_types.UUID `json:"id"`
+
+	// Length Seconds for a time test, words for a words test, null for a passage.
+	Length       *int       `json:"length"`
+	Mode         ResultMode `json:"mode"`
+	RawWpm       float64    `json:"rawWpm"`
+	RulesVersion int        `json:"rulesVersion"`
+
+	// TextID Null for time and words tests.
+	TextID   *string `json:"textId"`
+	VsGhosts bool    `json:"vsGhosts"`
+	Wpm      float64 `json:"wpm"`
 }
 
 // ResultMode defines model for Result.Mode.
@@ -221,6 +236,13 @@ type WordTest struct {
 	Mode   WordMode `json:"mode"`
 	Seed   uint32   `json:"seed"`
 	Words  []string `json:"words"`
+}
+
+// WordTestRef defines model for WordTestRef.
+type WordTestRef struct {
+	Length int      `json:"length"`
+	Mode   WordMode `json:"mode"`
+	Seed   uint32   `json:"seed"`
 }
 
 // ListMyResultsParams defines parameters for ListMyResults.

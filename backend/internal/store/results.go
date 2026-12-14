@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,8 +16,10 @@ type Result = dbgen.Result
 
 type NewResult struct {
 	PlayerID       uuid.UUID
-	TextID         string
 	Mode           string
+	TextID         *string
+	TestLength     *int
+	Words          []string
 	IdempotencyKey string
 	RulesVersion   int
 	Stats          engine.Stats
@@ -29,6 +32,15 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 		return Result{}, false, err
 	}
 
+	var testLength *int32
+	if r.TestLength != nil {
+		testLength = new(int32(*r.TestLength))
+	}
+	var words *string
+	if r.Words != nil {
+		words = new(strings.Join(r.Words, " "))
+	}
+
 	var res Result
 	created := false
 	err = s.inTx(ctx, func(q *dbgen.Queries) error {
@@ -37,6 +49,7 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 			PlayerID:       r.PlayerID,
 			TextID:         r.TextID,
 			Mode:           r.Mode,
+			TestLength:     testLength,
 			RulesVersion:   int32(r.RulesVersion),
 			Wpm:            r.Stats.WPM,
 			RawWpm:         r.Stats.RawWPM,
@@ -59,6 +72,7 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 			ResultID:   res.ID,
 			Events:     events,
 			EventCount: int32(len(r.Events)),
+			Words:      words,
 		})
 		if err != nil {
 			return err

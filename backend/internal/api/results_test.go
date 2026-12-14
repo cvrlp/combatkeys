@@ -63,6 +63,22 @@ func submit(t *testing.T, srv *httptest.Server, client *http.Client, key string,
 	return doWith(t, client, http.MethodPost, srv.URL+"/v1/results", header, bytes.NewReader(data))
 }
 
+func getWords(t *testing.T, srv *httptest.Server, mode string, length int) apigen.WordTest {
+	t.Helper()
+	res := do(t, srv, http.MethodGet, fmt.Sprintf("/v1/words?mode=%s&length=%d", mode, length), nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /v1/words: status %d, want 200", res.StatusCode)
+	}
+	return decode[apigen.WordTest](t, res)
+}
+
+func wordsBody(test apigen.WordTest, events []engine.Keystroke) map[string]any {
+	return map[string]any{
+		"wordTest": map[string]any{"mode": test.Mode, "length": test.Length, "seed": test.Seed},
+		"events":   events,
+	}
+}
+
 func submitOK(t *testing.T, srv *httptest.Server, client *http.Client, key string, events []engine.Keystroke) apigen.Result {
 	t.Helper()
 	res := submit(t, srv, client, key, resultBody(sampleTextID, events))
@@ -89,7 +105,7 @@ func TestSubmitResult(t *testing.T) {
 	want := engine.ComputeStats(state)
 
 	got := submitOK(t, srv, client, "key-1", events)
-	if got.TextID != sampleTextID || got.Mode != apigen.ResultModeSolo || got.RulesVersion != engine.RulesVersion || got.VsGhosts ||
+	if got.TextID == nil || *got.TextID != sampleTextID || got.Length != nil || got.Mode != apigen.ResultModeSolo || got.RulesVersion != engine.RulesVersion || got.VsGhosts ||
 		got.Wpm != want.WPM || got.RawWpm != want.RawWPM || got.Accuracy != want.Accuracy || got.DurationMs != want.DurationMs {
 		t.Errorf("saved %+v, want stats %+v", got, want)
 	}
@@ -105,6 +121,64 @@ func TestSubmitResult(t *testing.T) {
 	list := decode[apigen.ResultList](t, res)
 	if len(list.Results) != 2 || list.Results[0].ID != second.ID || list.Results[1].ID != got.ID {
 		t.Errorf("history %+v, want %s then %s", list.Results, second.ID, got.ID)
+	}
+}
+
+func TestSubmitWordsResult(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	client := newGuest(t, srv)
+
+	test := getWords(t, srv, "words", 10)
+	firstWord := len(test.Words[0])
+	events := slices.Insert(typePerfectly(strings.Join(test.Words, " "), 100), firstWord,
+		engine.Keystroke{Key: "x", T: int64(firstWord)*100 - 50},
+	)
+	state, err := engine.ReplayWords(test.Words, 0, events)
+	if err != nil || !state.Finished {
+		t.Fatalf("ReplayWords: finished %v, err %v", state.Finished, err)
+	}
+	want := engine.ComputeWordsStats(state)
+
+	res := submit(t, srv, client, "key-1", wordsBody(test, events))
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /v1/results: status %d, want 201", res.StatusCode)
+	}
+	got := decode[apigen.Result](t, res)
+	if got.Mode != apigen.ResultModeWords || got.Length == nil || *got.Length != 10 || got.TextID != nil || got.RulesVersion != engine.WordsRulesVersion {
+		t.Errorf("saved %+v, want a words test of length 10 with no text", got)
+	}
+	if got.Wpm != want.WPM || got.RawWpm != want.RawWPM || got.Accuracy != want.Accuracy || got.DurationMs != want.DurationMs || got.Wpm >= got.RawWpm {
+		t.Errorf("saved %+v, want stats %+v, with a WPM below the raw WPM", got, want)
+	}
+
+	res = submit(t, srv, client, "key-1", wordsBody(test, events))
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("retry: status %d, want 200", res.StatusCode)
+	}
+	if retry := decode[apigen.Result](t, res); retry.ID != got.ID {
+		t.Errorf("retry returned %s, want the first result %s", retry.ID, got.ID)
+	}
+}
+
+func TestSubmitTimeResult(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	client := newGuest(t, srv)
+
+	test := getWords(t, srv, "time", 15)
+	events := typePerfectly(strings.Join(test.Words, " "), 100)[:141]
+
+	res := submit(t, srv, client, "key-1", wordsBody(test, events))
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /v1/results: status %d, want 201", res.StatusCode)
+	}
+	got := decode[apigen.Result](t, res)
+	if got.Mode != apigen.ResultModeTime || got.Length == nil || *got.Length != 15 || got.TextID != nil || got.RulesVersion != engine.WordsRulesVersion {
+		t.Errorf("saved %+v, want a time test of length 15 with no text", got)
+	}
+	if got.DurationMs != 15_000 || got.Wpm != 141.0/5*4 || got.Accuracy != 1 {
+		t.Errorf("saved %+v, want the full 15000 ms and 141 right letters in it, although the last key came at 14000 ms", got)
 	}
 }
 
@@ -145,6 +219,19 @@ func TestSubmitResultRejects(t *testing.T) {
 	backwards[2].T = backwards[1].T - 1
 	afterFinish := append(slices.Clone(perfect), engine.Keystroke{Key: "x", T: 2000})
 
+	tenWords := getWords(t, srv, "words", 10)
+	typedWords := typePerfectly(strings.Join(tenWords.Words, " "), 100)
+	afterLastWord := append(slices.Clone(typedWords), engine.Keystroke{Key: "x", T: 600_000})
+	withWords := wordsBody(tenWords, typedWords)
+	withWords["wordTest"] = tenWords
+	withBoth := wordsBody(tenWords, typedWords)
+	withBoth["textId"] = sampleTextID
+	elevenWords := tenWords
+	elevenWords.Length = 11
+
+	timed := getWords(t, srv, "time", 15)
+	typedTimed := typePerfectly(strings.Join(timed.Words, " "), 100)
+
 	cases := []struct {
 		name   string
 		client *http.Client
@@ -158,6 +245,15 @@ func TestSubmitResultRejects(t *testing.T) {
 		{"time goes backwards", client, resultBody(sampleTextID, backwards), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
 		{"an event after the finish", client, resultBody(sampleTextID, afterFinish), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
 		{"not finished", client, resultBody(sampleTextID, perfect[:5]), http.StatusUnprocessableEntity, apigen.ErrorCodeNotFinished},
+		{"neither a text nor a word test", client, map[string]any{"events": perfect}, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest},
+		{"both a text and a word test", client, withBoth, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest},
+		{"client-sent words", client, withWords, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest},
+		{"an unknown length", client, wordsBody(elevenWords, typedWords), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest},
+		{"words not finished", client, wordsBody(tenWords, typedWords[:5]), http.StatusUnprocessableEntity, apigen.ErrorCodeNotFinished},
+		{"a key after the last word", client, wordsBody(tenWords, afterLastWord), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
+		{"words too fast", client, wordsBody(tenWords, typePerfectly(strings.Join(tenWords.Words, " "), 1)), http.StatusUnprocessableEntity, apigen.ErrorCodeImplausibleResult},
+		{"keys after the time", client, wordsBody(timed, typedTimed[:153]), http.StatusBadRequest, apigen.ErrorCodeInvalidEvents},
+		{"stopped before the time", client, wordsBody(timed, typedTimed[:100]), http.StatusUnprocessableEntity, apigen.ErrorCodeAbandoned},
 		{"too fast", client, resultBody(sampleTextID, typePerfectly(sampleText, 1)), http.StatusUnprocessableEntity, apigen.ErrorCodeImplausibleResult},
 	}
 	for i, c := range cases {

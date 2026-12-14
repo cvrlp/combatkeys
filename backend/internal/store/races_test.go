@@ -121,7 +121,7 @@ func TestSaveRace(t *testing.T) {
 		t.Fatalf("a's results: %v, %v; want exactly one", results, err)
 	}
 	res, first := results[0], race.Participants[0]
-	if res.Mode != "race" || res.RaceID == nil || *res.RaceID != race.ID || res.TextID != race.TextID ||
+	if res.Mode != "race" || res.RaceID == nil || *res.RaceID != race.ID || res.TextID == nil || *res.TextID != race.TextID ||
 		res.RulesVersion != engine.RulesVersion || res.IdempotencyKey != nil || res.VsGhosts ||
 		res.Wpm != first.Stats.WPM || res.RawWpm != first.Stats.RawWPM || res.Accuracy != first.Stats.Accuracy ||
 		int64(res.DurationMs) != first.Stats.DurationMs {

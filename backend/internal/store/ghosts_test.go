@@ -45,7 +45,7 @@ func recordWithRules(t *testing.T, s *store.Store, p store.Player, text content.
 	t.Helper()
 	return saveResult(t, s, store.NewResult{
 		PlayerID:       p.ID,
-		TextID:         text.ID,
+		TextID:         &text.ID,
 		Mode:           "solo",
 		IdempotencyKey: uuid.NewString(),
 		RulesVersion:   rules,
@@ -92,6 +92,24 @@ func TestOnlyPlayersWhoAgreedBecomeGhosts(t *testing.T) {
 	answer(t, s, agreed, false)
 	if _, got := pick(t, s, query); len(got) != 0 {
 		t.Errorf("picked %v after its player changed their answer to no", got)
+	}
+}
+
+func TestWordTestsNeverBecomeGhosts(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	p := newGhostPlayer(t, s)
+	passage := record(t, s, p, textA, 60)
+	saveResult(t, s, newWordsResult(p.ID, "time", 60))
+	saveResult(t, s, newWordsResult(p.ID, "words", 25))
+
+	var only uuid.UUID
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM ghost_pool").Scan(&only); err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, pool, "ghost_pool"); n != 1 || only != passage.ID {
+		t.Errorf("%d possible ghosts, the first one %s; want only the passage %s", n, only, passage.ID)
 	}
 }
 
@@ -316,11 +334,25 @@ func TestAverageWPM(t *testing.T) {
 	}
 	record(t, s, stranger, textA, 99)
 
-	got, err := s.AverageWPM(t.Context(), []uuid.UUID{regular.ID, newcomer.ID})
-	if err != nil {
-		t.Fatal(err)
+	average := func() float64 {
+		t.Helper()
+		got, err := s.AverageWPM(t.Context(), []uuid.UUID{regular.ID, newcomer.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 {
+			t.Errorf("averages %v, want only the one for %s", got, regular.ID)
+		}
+		return got[regular.ID]
 	}
-	if len(got) != 1 || math.Abs(got[regular.ID]-45.5) > 1e-9 {
-		t.Errorf("averages %v, want only %s at 45.5: the last 10 of 12 results", got, regular.ID)
+	if got := average(); math.Abs(got-45.5) > 1e-9 {
+		t.Errorf("average %v, want 45.5: the last 10 of 12 results", got)
+	}
+
+	timed := newWordsResult(regular.ID, "time", 60)
+	timed.Stats.WPM = 141
+	saveResult(t, s, timed)
+	if got := average(); math.Abs(got-55.5) > 1e-9 {
+		t.Errorf("average %v after a time test at 141 WPM, want 55.5: it counts and pushes out the oldest", got)
 	}
 }

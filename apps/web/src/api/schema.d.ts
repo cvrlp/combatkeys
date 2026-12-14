@@ -120,7 +120,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a finished solo test, scored by the server */
+        /**
+         * Save a finished solo test, scored by the server
+         * @description Send either the textId of a passage, or the wordTest that came with the words from /v1/words. Sending both or neither is an invalid_request.
+         */
         post: operations["submitResult"];
         delete?: never;
         options?: never;
@@ -228,7 +231,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "forbidden_origin" | "too_many_connections" | "internal";
             message: string;
         };
         Player: {
@@ -264,16 +267,26 @@ export interface components {
             /** Format: int64 */
             t: number;
         };
+        WordTestRef: {
+            mode: components["schemas"]["WordMode"];
+            length: number;
+            /** Format: uint32 */
+            seed: number;
+        };
         NewResult: {
-            textId: string;
+            textId?: string;
+            wordTest?: components["schemas"]["WordTestRef"];
             events: components["schemas"]["Keystroke"][];
         };
         Result: {
             /** Format: uuid */
             id: string;
-            textId: string;
+            /** @description Null for time and words tests. */
+            textId: string | null;
             /** @enum {string} */
-            mode: "solo" | "race";
+            mode: "solo" | "race" | "time" | "words";
+            /** @description Seconds for a time test, words for a words test, null for a passage. */
+            length: number | null;
             rulesVersion: number;
             /** Format: double */
             wpm: number;

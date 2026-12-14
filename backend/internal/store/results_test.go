@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
@@ -24,13 +25,23 @@ var sampleEvents = []engine.Keystroke{
 func newResult(playerID uuid.UUID, key string) store.NewResult {
 	return store.NewResult{
 		PlayerID:       playerID,
-		TextID:         textA.ID,
+		TextID:         &textA.ID,
 		Mode:           "solo",
 		IdempotencyKey: key,
 		RulesVersion:   engine.RulesVersion,
 		Stats:          engine.Stats{DurationMs: 260, WPM: 92.3, RawWPM: 138.5, Accuracy: 0.6667, Progress: 0.1},
 		Events:         sampleEvents,
 	}
+}
+
+func newWordsResult(playerID uuid.UUID, mode string, length int) store.NewResult {
+	r := newResult(playerID, uuid.NewString())
+	r.TextID = nil
+	r.Mode = mode
+	r.TestLength = &length
+	r.Words = []string{"that", "river", "small"}
+	r.RulesVersion = engine.WordsRulesVersion
+	return r
 }
 
 func newPlayer(t *testing.T, s *store.Store) store.Player {
@@ -89,7 +100,7 @@ func TestSaveResult(t *testing.T) {
 	want := newResult(p.ID, "key-1")
 
 	res := saveResult(t, s, want)
-	if res.PlayerID != p.ID || res.TextID != textA.ID || res.Mode != "solo" || res.RulesVersion != engine.RulesVersion ||
+	if res.PlayerID != p.ID || res.TextID == nil || *res.TextID != textA.ID || res.TestLength != nil || res.Mode != "solo" || res.RulesVersion != engine.RulesVersion ||
 		res.Wpm != want.Stats.WPM || res.RawWpm != want.Stats.RawWPM || res.Accuracy != want.Stats.Accuracy ||
 		int64(res.DurationMs) != want.Stats.DurationMs || res.VsGhosts ||
 		res.IdempotencyKey == nil || *res.IdempotencyKey != "key-1" {
@@ -101,11 +112,12 @@ func TestSaveResult(t *testing.T) {
 		t.Errorf("Keystrokes = %v, %v; want %v", events, err, want.Events)
 	}
 	var eventCount int
-	if err := pool.QueryRow(ctx, "SELECT event_count FROM keystrokes WHERE result_id = $1", res.ID).Scan(&eventCount); err != nil {
+	var words *string
+	if err := pool.QueryRow(ctx, "SELECT event_count, words FROM keystrokes WHERE result_id = $1", res.ID).Scan(&eventCount, &words); err != nil {
 		t.Fatal(err)
 	}
-	if eventCount != len(want.Events) {
-		t.Errorf("event_count = %d, want %d", eventCount, len(want.Events))
+	if eventCount != len(want.Events) || words != nil {
+		t.Errorf("event_count = %d and words = %v, want %d and none", eventCount, words, len(want.Events))
 	}
 
 	var status string
@@ -119,6 +131,64 @@ func TestSaveResult(t *testing.T) {
 
 	if _, err := s.Keystrokes(ctx, uuid.New()); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("Keystrokes of an unknown result: err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSaveWordsResult(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	p := newPlayer(t, s)
+
+	for mode, length := range map[string]int{"time": 60, "words": 25} {
+		want := newWordsResult(p.ID, mode, length)
+		res := saveResult(t, s, want)
+		if res.Mode != mode || res.TextID != nil || res.TestLength == nil || int(*res.TestLength) != length || res.RulesVersion != engine.WordsRulesVersion {
+			t.Errorf("saved %+v, want mode %s, length %d and no text", res, mode, length)
+		}
+
+		events, err := s.Keystrokes(t.Context(), res.ID)
+		if err != nil || !slices.Equal(events, want.Events) {
+			t.Errorf("%s: Keystrokes = %v, %v; want %v", mode, events, err, want.Events)
+		}
+		var words string
+		if err := pool.QueryRow(t.Context(), "SELECT words FROM keystrokes WHERE result_id = $1", res.ID).Scan(&words); err != nil {
+			t.Fatal(err)
+		}
+		if words != "that river small" {
+			t.Errorf("%s: words %q, want the words in the order they were typed against", mode, words)
+		}
+	}
+}
+
+func TestDatabaseRefusesMixedUpResults(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	syncTexts(t, s, textA)
+	p := newPlayer(t, s)
+
+	cases := []struct {
+		name       string
+		constraint string
+		change     func(r *store.NewResult)
+	}{
+		{"a time test with a text", "results_text_unless_words", func(r *store.NewResult) { r.Mode, r.TestLength = "time", new(60) }},
+		{"a passage without a text", "results_text_unless_words", func(r *store.NewResult) { r.TextID = nil }},
+		{"a words test without a length", "results_length_only_for_words", func(r *store.NewResult) { r.Mode, r.TextID = "words", nil }},
+		{"a passage with a length", "results_length_only_for_words", func(r *store.NewResult) { r.TestLength = new(60) }},
+		{"an unknown mode", "results_mode_check", func(r *store.NewResult) { r.Mode = "zen" }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := newResult(p.ID, uuid.NewString())
+			c.change(&r)
+			_, _, err := s.SaveResult(t.Context(), r)
+			if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.ConstraintName != c.constraint {
+				t.Errorf("SaveResult: %v, want it refused by %s", err, c.constraint)
+			}
+		})
+	}
+	if n := countRows(t, pool, "results"); n != 0 {
+		t.Errorf("%d results saved, want 0", n)
 	}
 }
 

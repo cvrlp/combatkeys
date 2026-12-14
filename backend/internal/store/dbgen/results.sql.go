@@ -22,32 +22,39 @@ func (q *Queries) CreateAnticheatJob(ctx context.Context, resultID uuid.UUID) er
 }
 
 const createKeystrokes = `-- name: CreateKeystrokes :exec
-INSERT INTO keystrokes (result_id, events, event_count)
-VALUES ($1, $2, $3)
+INSERT INTO keystrokes (result_id, events, event_count, words)
+VALUES ($1, $2, $3, $4)
 `
 
 type CreateKeystrokesParams struct {
 	ResultID   uuid.UUID
 	Events     []byte
 	EventCount int32
+	Words      *string
 }
 
 func (q *Queries) CreateKeystrokes(ctx context.Context, arg CreateKeystrokesParams) error {
-	_, err := q.db.Exec(ctx, createKeystrokes, arg.ResultID, arg.Events, arg.EventCount)
+	_, err := q.db.Exec(ctx, createKeystrokes,
+		arg.ResultID,
+		arg.Events,
+		arg.EventCount,
+		arg.Words,
+	)
 	return err
 }
 
 const createResult = `-- name: CreateResult :one
-INSERT INTO results (player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (player_id, idempotency_key) DO NOTHING
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
 `
 
 type CreateResultParams struct {
 	PlayerID       uuid.UUID
-	TextID         string
+	TextID         *string
 	Mode           string
+	TestLength     *int32
 	RulesVersion   int32
 	Wpm            float64
 	RawWpm         float64
@@ -61,6 +68,7 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		arg.PlayerID,
 		arg.TextID,
 		arg.Mode,
+		arg.TestLength,
 		arg.RulesVersion,
 		arg.Wpm,
 		arg.RawWpm,
@@ -83,6 +91,7 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		&i.IdempotencyKey,
 		&i.CreatedAt,
 		&i.RaceID,
+		&i.TestLength,
 	)
 	return i, err
 }
@@ -101,7 +110,7 @@ func (q *Queries) KeystrokesByResult(ctx context.Context, resultID uuid.UUID) ([
 }
 
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
 FROM results
 WHERE player_id = $1
   AND idempotency_key = $2
@@ -129,12 +138,13 @@ func (q *Queries) ResultByIdempotencyKey(ctx context.Context, arg ResultByIdempo
 		&i.IdempotencyKey,
 		&i.CreatedAt,
 		&i.RaceID,
+		&i.TestLength,
 	)
 	return i, err
 }
 
 const resultsByPlayer = `-- name: ResultsByPlayer :many
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
 FROM results
 WHERE player_id = $1
 ORDER BY created_at DESC, id DESC
@@ -169,6 +179,7 @@ func (q *Queries) ResultsByPlayer(ctx context.Context, arg ResultsByPlayerParams
 			&i.IdempotencyKey,
 			&i.CreatedAt,
 			&i.RaceID,
+			&i.TestLength,
 		); err != nil {
 			return nil, err
 		}

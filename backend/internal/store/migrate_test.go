@@ -30,6 +30,7 @@ func TestMigrationsRoundTrip(t *testing.T) {
 	s := store.New(pool)
 	syncTexts(t, s, textA)
 	p := newPlayer(t, s)
+	saveResult(t, s, newWordsResult(p.ID, "time", 60))
 	saveRace(t, s, newRace(ghost(record(t, s, p, textA, 60), 1, 30_000), finisher(p.ID, 2, 41_500)))
 
 	if _, err := migrator.DownTo(ctx, 0); err != nil {

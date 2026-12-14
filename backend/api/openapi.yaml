@@ -148,6 +148,9 @@ paths:
     post:
       operationId: submitResult
       summary: Save a finished solo test, scored by the server
+      description: >
+        Send either the textId of a passage, or the wordTest that came with the
+        words from /v1/words. Sending both or neither is an invalid_request.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -351,6 +354,7 @@ components:
             - body_too_large
             - unsupported_media_type
             - not_finished
+            - abandoned
             - implausible_result
             - not_ready
             - no_texts
@@ -438,13 +442,30 @@ components:
           format: int64
           minimum: 0
 
+    WordTestRef:
+      type: object
+      additionalProperties: false
+      required: [mode, length, seed]
+      properties:
+        mode:
+          $ref: "#/components/schemas/WordMode"
+        length:
+          type: integer
+        seed:
+          type: integer
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
+
     NewResult:
       type: object
       additionalProperties: false
-      required: [textId, events]
+      required: [events]
       properties:
         textId:
           type: string
+        wordTest:
+          $ref: "#/components/schemas/WordTestRef"
         events:
           type: array
           minItems: 1
@@ -455,16 +476,23 @@ components:
     Result:
       type: object
       additionalProperties: false
-      required: [id, textId, mode, rulesVersion, wpm, rawWpm, accuracy, durationMs, vsGhosts, createdAt]
+      required: [id, textId, mode, length, rulesVersion, wpm, rawWpm, accuracy, durationMs, vsGhosts, createdAt]
       properties:
         id:
           type: string
           format: uuid
         textId:
           type: string
+          nullable: true
+          description: Null for time and words tests.
         mode:
           type: string
-          enum: [solo, race]
+          enum: [solo, race, time, words]
+        length:
+          type: integer
+          nullable: true
+          description: >
+            Seconds for a time test, words for a words test, null for a passage.
         rulesVersion:
           type: integer
         wpm:
