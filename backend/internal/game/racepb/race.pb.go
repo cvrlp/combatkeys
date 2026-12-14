@@ -91,6 +91,7 @@ const (
 	ErrorCode_ERROR_CODE_REPLACED             ErrorCode = 9
 	ErrorCode_ERROR_CODE_INTERNAL             ErrorCode = 10
 	ErrorCode_ERROR_CODE_STOPPED_TYPING       ErrorCode = 11
+	ErrorCode_ERROR_CODE_AWAY_TOO_LONG        ErrorCode = 12
 )
 
 // Enum value maps for ErrorCode.
@@ -108,6 +109,7 @@ var (
 		9:  "ERROR_CODE_REPLACED",
 		10: "ERROR_CODE_INTERNAL",
 		11: "ERROR_CODE_STOPPED_TYPING",
+		12: "ERROR_CODE_AWAY_TOO_LONG",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":          0,
@@ -122,6 +124,7 @@ var (
 		"ERROR_CODE_REPLACED":             9,
 		"ERROR_CODE_INTERNAL":             10,
 		"ERROR_CODE_STOPPED_TYPING":       11,
+		"ERROR_CODE_AWAY_TOO_LONG":        12,
 	}
 )
 
@@ -319,6 +322,7 @@ type ServerMessage struct {
 	//	*ServerMessage_PlayerFinished
 	//	*ServerMessage_RaceResults
 	//	*ServerMessage_Error
+	//	*ServerMessage_RaceResumed
 	Body          isServerMessage_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -440,6 +444,15 @@ func (x *ServerMessage) GetError() *Error {
 	return nil
 }
 
+func (x *ServerMessage) GetRaceResumed() *RaceResumed {
+	if x != nil {
+		if x, ok := x.Body.(*ServerMessage_RaceResumed); ok {
+			return x.RaceResumed
+		}
+	}
+	return nil
+}
+
 type isServerMessage_Body interface {
 	isServerMessage_Body()
 }
@@ -476,6 +489,10 @@ type ServerMessage_Error struct {
 	Error *Error `protobuf:"bytes,9,opt,name=error,proto3,oneof"`
 }
 
+type ServerMessage_RaceResumed struct {
+	RaceResumed *RaceResumed `protobuf:"bytes,10,opt,name=race_resumed,json=raceResumed,proto3,oneof"`
+}
+
 func (*ServerMessage_Welcome) isServerMessage_Body() {}
 
 func (*ServerMessage_Pong) isServerMessage_Body() {}
@@ -491,6 +508,8 @@ func (*ServerMessage_PlayerFinished) isServerMessage_Body() {}
 func (*ServerMessage_RaceResults) isServerMessage_Body() {}
 
 func (*ServerMessage_Error) isServerMessage_Body() {}
+
+func (*ServerMessage_RaceResumed) isServerMessage_Body() {}
 
 type Hello struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -979,6 +998,7 @@ type RoomState struct {
 	HostPlayerId  string                 `protobuf:"bytes,3,opt,name=host_player_id,json=hostPlayerId,proto3" json:"host_player_id,omitempty"`
 	Members       []*Member              `protobuf:"bytes,4,rep,name=members,proto3" json:"members,omitempty"`
 	StartsAt      int64                  `protobuf:"varint,5,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	RaceId        string                 `protobuf:"bytes,6,opt,name=race_id,json=raceId,proto3" json:"race_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1046,6 +1066,13 @@ func (x *RoomState) GetStartsAt() int64 {
 		return x.StartsAt
 	}
 	return 0
+}
+
+func (x *RoomState) GetRaceId() string {
+	if x != nil {
+		return x.RaceId
+	}
+	return ""
 }
 
 type Countdown struct {
@@ -1132,6 +1159,66 @@ func (x *Countdown) GetGhosts() []*Member {
 	return nil
 }
 
+type RaceResumed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Race          *Countdown             `protobuf:"bytes,1,opt,name=race,proto3" json:"race,omitempty"`
+	Keystrokes    []*Keystroke           `protobuf:"bytes,2,rep,name=keystrokes,proto3" json:"keystrokes,omitempty"`
+	Racers        []*Member              `protobuf:"bytes,3,rep,name=racers,proto3" json:"racers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RaceResumed) Reset() {
+	*x = RaceResumed{}
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RaceResumed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RaceResumed) ProtoMessage() {}
+
+func (x *RaceResumed) ProtoReflect() protoreflect.Message {
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RaceResumed.ProtoReflect.Descriptor instead.
+func (*RaceResumed) Descriptor() ([]byte, []int) {
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RaceResumed) GetRace() *Countdown {
+	if x != nil {
+		return x.Race
+	}
+	return nil
+}
+
+func (x *RaceResumed) GetKeystrokes() []*Keystroke {
+	if x != nil {
+		return x.Keystrokes
+	}
+	return nil
+}
+
+func (x *RaceResumed) GetRacers() []*Member {
+	if x != nil {
+		return x.Racers
+	}
+	return nil
+}
+
 type PlayerProgress struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PlayerId      string                 `protobuf:"bytes,1,opt,name=player_id,json=playerId,proto3" json:"player_id,omitempty"`
@@ -1142,7 +1229,7 @@ type PlayerProgress struct {
 
 func (x *PlayerProgress) Reset() {
 	*x = PlayerProgress{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[14]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1154,7 +1241,7 @@ func (x *PlayerProgress) String() string {
 func (*PlayerProgress) ProtoMessage() {}
 
 func (x *PlayerProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[14]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1167,7 +1254,7 @@ func (x *PlayerProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayerProgress.ProtoReflect.Descriptor instead.
 func (*PlayerProgress) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{14}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PlayerProgress) GetPlayerId() string {
@@ -1194,7 +1281,7 @@ type Progress struct {
 
 func (x *Progress) Reset() {
 	*x = Progress{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[15]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1293,7 @@ func (x *Progress) String() string {
 func (*Progress) ProtoMessage() {}
 
 func (x *Progress) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[15]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1306,7 @@ func (x *Progress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Progress.ProtoReflect.Descriptor instead.
 func (*Progress) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{15}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Progress) GetRaceId() string {
@@ -1249,7 +1336,7 @@ type PlayerFinished struct {
 
 func (x *PlayerFinished) Reset() {
 	*x = PlayerFinished{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[16]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1348,7 @@ func (x *PlayerFinished) String() string {
 func (*PlayerFinished) ProtoMessage() {}
 
 func (x *PlayerFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[16]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1361,7 @@ func (x *PlayerFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayerFinished.ProtoReflect.Descriptor instead.
 func (*PlayerFinished) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{16}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PlayerFinished) GetRaceId() string {
@@ -1328,7 +1415,7 @@ type Placing struct {
 
 func (x *Placing) Reset() {
 	*x = Placing{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[17]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1340,7 +1427,7 @@ func (x *Placing) String() string {
 func (*Placing) ProtoMessage() {}
 
 func (x *Placing) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[17]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1353,7 +1440,7 @@ func (x *Placing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Placing.ProtoReflect.Descriptor instead.
 func (*Placing) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{17}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Placing) GetPlayerId() string {
@@ -1422,7 +1509,7 @@ type RaceResults struct {
 
 func (x *RaceResults) Reset() {
 	*x = RaceResults{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[18]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1434,7 +1521,7 @@ func (x *RaceResults) String() string {
 func (*RaceResults) ProtoMessage() {}
 
 func (x *RaceResults) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[18]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1447,7 +1534,7 @@ func (x *RaceResults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaceResults.ProtoReflect.Descriptor instead.
 func (*RaceResults) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{18}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RaceResults) GetRaceId() string {
@@ -1474,7 +1561,7 @@ type Error struct {
 
 func (x *Error) Reset() {
 	*x = Error{}
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[19]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1486,7 +1573,7 @@ func (x *Error) String() string {
 func (*Error) ProtoMessage() {}
 
 func (x *Error) ProtoReflect() protoreflect.Message {
-	mi := &file_combatkeys_race_v1_race_proto_msgTypes[19]
+	mi := &file_combatkeys_race_v1_race_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1499,7 +1586,7 @@ func (x *Error) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Error.ProtoReflect.Descriptor instead.
 func (*Error) Descriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{19}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Error) GetCode() ErrorCode {
@@ -1529,7 +1616,7 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x05ready\x18\x05 \x01(\v2\x19.combatkeys.race.v1.ReadyH\x00R\x05ready\x12M\n" +
 	"\x0fkeystroke_batch\x18\x06 \x01(\v2\".combatkeys.race.v1.KeystrokeBatchH\x00R\x0ekeystrokeBatch\x121\n" +
 	"\x05leave\x18\a \x01(\v2\x19.combatkeys.race.v1.LeaveH\x00R\x05leaveB\x06\n" +
-	"\x04body\"\xae\x04\n" +
+	"\x04body\"\xf4\x04\n" +
 	"\rServerMessage\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x127\n" +
 	"\awelcome\x18\x02 \x01(\v2\x1b.combatkeys.race.v1.WelcomeH\x00R\awelcome\x12.\n" +
@@ -1540,7 +1627,9 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\bprogress\x18\x06 \x01(\v2\x1c.combatkeys.race.v1.ProgressH\x00R\bprogress\x12M\n" +
 	"\x0fplayer_finished\x18\a \x01(\v2\".combatkeys.race.v1.PlayerFinishedH\x00R\x0eplayerFinished\x12D\n" +
 	"\frace_results\x18\b \x01(\v2\x1f.combatkeys.race.v1.RaceResultsH\x00R\vraceResults\x121\n" +
-	"\x05error\x18\t \x01(\v2\x19.combatkeys.race.v1.ErrorH\x00R\x05errorB\x06\n" +
+	"\x05error\x18\t \x01(\v2\x19.combatkeys.race.v1.ErrorH\x00R\x05error\x12D\n" +
+	"\frace_resumed\x18\n" +
+	" \x01(\v2\x1f.combatkeys.race.v1.RaceResumedH\x00R\vraceResumedB\x06\n" +
 	"\x04body\"\a\n" +
 	"\x05Hello\"'\n" +
 	"\x04Ping\x12\x1f\n" +
@@ -1573,20 +1662,27 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x06Member\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1b\n" +
-	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xcd\x01\n" +
+	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xe6\x01\n" +
 	"\tRoomState\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1d.combatkeys.race.v1.RacePhaseR\x05phase\x12$\n" +
 	"\x0ehost_player_id\x18\x03 \x01(\tR\fhostPlayerId\x124\n" +
 	"\amembers\x18\x04 \x03(\v2\x1a.combatkeys.race.v1.MemberR\amembers\x12\x1b\n" +
-	"\tstarts_at\x18\x05 \x01(\x03R\bstartsAt\"\xc9\x01\n" +
+	"\tstarts_at\x18\x05 \x01(\x03R\bstartsAt\x12\x17\n" +
+	"\arace_id\x18\x06 \x01(\tR\x06raceId\"\xc9\x01\n" +
 	"\tCountdown\x12\x17\n" +
 	"\arace_id\x18\x01 \x01(\tR\x06raceId\x12\x19\n" +
 	"\bstart_at\x18\x02 \x01(\x03R\astartAt\x12\x17\n" +
 	"\atext_id\x18\x03 \x01(\tR\x06textId\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12'\n" +
 	"\x0fparticipant_ids\x18\x05 \x03(\tR\x0eparticipantIds\x122\n" +
-	"\x06ghosts\x18\x06 \x03(\v2\x1a.combatkeys.race.v1.MemberR\x06ghosts\"T\n" +
+	"\x06ghosts\x18\x06 \x03(\v2\x1a.combatkeys.race.v1.MemberR\x06ghosts\"\xb3\x01\n" +
+	"\vRaceResumed\x121\n" +
+	"\x04race\x18\x01 \x01(\v2\x1d.combatkeys.race.v1.CountdownR\x04race\x12=\n" +
+	"\n" +
+	"keystrokes\x18\x02 \x03(\v2\x1d.combatkeys.race.v1.KeystrokeR\n" +
+	"keystrokes\x122\n" +
+	"\x06racers\x18\x03 \x03(\v2\x1a.combatkeys.race.v1.MemberR\x06racers\"T\n" +
 	"\x0ePlayerProgress\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12%\n" +
 	"\x0ecorrect_length\x18\x02 \x01(\rR\rcorrectLength\"a\n" +
@@ -1621,7 +1717,7 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x12RACE_PHASE_WAITING\x10\x01\x12\x18\n" +
 	"\x14RACE_PHASE_COUNTDOWN\x10\x02\x12\x15\n" +
 	"\x11RACE_PHASE_RACING\x10\x03\x12\x17\n" +
-	"\x13RACE_PHASE_FINISHED\x10\x04*\xe7\x02\n" +
+	"\x13RACE_PHASE_FINISHED\x10\x04*\x85\x03\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12#\n" +
@@ -1635,7 +1731,8 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x13ERROR_CODE_REPLACED\x10\t\x12\x17\n" +
 	"\x13ERROR_CODE_INTERNAL\x10\n" +
 	"\x12\x1d\n" +
-	"\x19ERROR_CODE_STOPPED_TYPING\x10\vB:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
+	"\x19ERROR_CODE_STOPPED_TYPING\x10\v\x12\x1c\n" +
+	"\x18ERROR_CODE_AWAY_TOO_LONG\x10\fB:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
 
 var (
 	file_combatkeys_race_v1_race_proto_rawDescOnce sync.Once
@@ -1650,7 +1747,7 @@ func file_combatkeys_race_v1_race_proto_rawDescGZIP() []byte {
 }
 
 var file_combatkeys_race_v1_race_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_combatkeys_race_v1_race_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_combatkeys_race_v1_race_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_combatkeys_race_v1_race_proto_goTypes = []any{
 	(RacePhase)(0),         // 0: combatkeys.race.v1.RacePhase
 	(ErrorCode)(0),         // 1: combatkeys.race.v1.ErrorCode
@@ -1668,12 +1765,13 @@ var file_combatkeys_race_v1_race_proto_goTypes = []any{
 	(*Member)(nil),         // 13: combatkeys.race.v1.Member
 	(*RoomState)(nil),      // 14: combatkeys.race.v1.RoomState
 	(*Countdown)(nil),      // 15: combatkeys.race.v1.Countdown
-	(*PlayerProgress)(nil), // 16: combatkeys.race.v1.PlayerProgress
-	(*Progress)(nil),       // 17: combatkeys.race.v1.Progress
-	(*PlayerFinished)(nil), // 18: combatkeys.race.v1.PlayerFinished
-	(*Placing)(nil),        // 19: combatkeys.race.v1.Placing
-	(*RaceResults)(nil),    // 20: combatkeys.race.v1.RaceResults
-	(*Error)(nil),          // 21: combatkeys.race.v1.Error
+	(*RaceResumed)(nil),    // 16: combatkeys.race.v1.RaceResumed
+	(*PlayerProgress)(nil), // 17: combatkeys.race.v1.PlayerProgress
+	(*Progress)(nil),       // 18: combatkeys.race.v1.Progress
+	(*PlayerFinished)(nil), // 19: combatkeys.race.v1.PlayerFinished
+	(*Placing)(nil),        // 20: combatkeys.race.v1.Placing
+	(*RaceResults)(nil),    // 21: combatkeys.race.v1.RaceResults
+	(*Error)(nil),          // 22: combatkeys.race.v1.Error
 }
 var file_combatkeys_race_v1_race_proto_depIdxs = []int32{
 	4,  // 0: combatkeys.race.v1.ClientMessage.hello:type_name -> combatkeys.race.v1.Hello
@@ -1686,22 +1784,26 @@ var file_combatkeys_race_v1_race_proto_depIdxs = []int32{
 	12, // 7: combatkeys.race.v1.ServerMessage.pong:type_name -> combatkeys.race.v1.Pong
 	14, // 8: combatkeys.race.v1.ServerMessage.room_state:type_name -> combatkeys.race.v1.RoomState
 	15, // 9: combatkeys.race.v1.ServerMessage.countdown:type_name -> combatkeys.race.v1.Countdown
-	17, // 10: combatkeys.race.v1.ServerMessage.progress:type_name -> combatkeys.race.v1.Progress
-	18, // 11: combatkeys.race.v1.ServerMessage.player_finished:type_name -> combatkeys.race.v1.PlayerFinished
-	20, // 12: combatkeys.race.v1.ServerMessage.race_results:type_name -> combatkeys.race.v1.RaceResults
-	21, // 13: combatkeys.race.v1.ServerMessage.error:type_name -> combatkeys.race.v1.Error
-	8,  // 14: combatkeys.race.v1.KeystrokeBatch.keystrokes:type_name -> combatkeys.race.v1.Keystroke
-	0,  // 15: combatkeys.race.v1.RoomState.phase:type_name -> combatkeys.race.v1.RacePhase
-	13, // 16: combatkeys.race.v1.RoomState.members:type_name -> combatkeys.race.v1.Member
-	13, // 17: combatkeys.race.v1.Countdown.ghosts:type_name -> combatkeys.race.v1.Member
-	16, // 18: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
-	19, // 19: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
-	1,  // 20: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	18, // 10: combatkeys.race.v1.ServerMessage.progress:type_name -> combatkeys.race.v1.Progress
+	19, // 11: combatkeys.race.v1.ServerMessage.player_finished:type_name -> combatkeys.race.v1.PlayerFinished
+	21, // 12: combatkeys.race.v1.ServerMessage.race_results:type_name -> combatkeys.race.v1.RaceResults
+	22, // 13: combatkeys.race.v1.ServerMessage.error:type_name -> combatkeys.race.v1.Error
+	16, // 14: combatkeys.race.v1.ServerMessage.race_resumed:type_name -> combatkeys.race.v1.RaceResumed
+	8,  // 15: combatkeys.race.v1.KeystrokeBatch.keystrokes:type_name -> combatkeys.race.v1.Keystroke
+	0,  // 16: combatkeys.race.v1.RoomState.phase:type_name -> combatkeys.race.v1.RacePhase
+	13, // 17: combatkeys.race.v1.RoomState.members:type_name -> combatkeys.race.v1.Member
+	13, // 18: combatkeys.race.v1.Countdown.ghosts:type_name -> combatkeys.race.v1.Member
+	15, // 19: combatkeys.race.v1.RaceResumed.race:type_name -> combatkeys.race.v1.Countdown
+	8,  // 20: combatkeys.race.v1.RaceResumed.keystrokes:type_name -> combatkeys.race.v1.Keystroke
+	13, // 21: combatkeys.race.v1.RaceResumed.racers:type_name -> combatkeys.race.v1.Member
+	17, // 22: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
+	20, // 23: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
+	1,  // 24: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_combatkeys_race_v1_race_proto_init() }
@@ -1726,6 +1828,7 @@ func file_combatkeys_race_v1_race_proto_init() {
 		(*ServerMessage_PlayerFinished)(nil),
 		(*ServerMessage_RaceResults)(nil),
 		(*ServerMessage_Error)(nil),
+		(*ServerMessage_RaceResumed)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1733,7 +1836,7 @@ func file_combatkeys_race_v1_race_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_combatkeys_race_v1_race_proto_rawDesc), len(file_combatkeys_race_v1_race_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

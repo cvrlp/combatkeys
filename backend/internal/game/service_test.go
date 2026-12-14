@@ -22,7 +22,7 @@ func createRoom(t *testing.T, svc *game.Service) string {
 	if err != nil {
 		t.Fatalf("CreatePrivateRoom: %v", err)
 	}
-	t.Cleanup(func() { synctest.Sleep(game.DefaultConfig().IdleTimeout) })
+	t.Cleanup(func() { synctest.Sleep(game.DefaultConfig().RejoinTime + game.DefaultConfig().IdleTimeout) })
 	return code
 }
 

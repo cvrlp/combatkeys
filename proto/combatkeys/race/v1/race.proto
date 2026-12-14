@@ -27,6 +27,7 @@ message ServerMessage {
     PlayerFinished player_finished = 7;
     RaceResults race_results = 8;
     Error error = 9;
+    RaceResumed race_resumed = 10;
   }
 }
 
@@ -87,6 +88,7 @@ message RoomState {
   string host_player_id = 3;
   repeated Member members = 4;
   int64 starts_at = 5;
+  string race_id = 6;
 }
 
 message Countdown {
@@ -96,6 +98,12 @@ message Countdown {
   string text = 4;
   repeated string participant_ids = 5;
   repeated Member ghosts = 6;
+}
+
+message RaceResumed {
+  Countdown race = 1;
+  repeated Keystroke keystrokes = 2;
+  repeated Member racers = 3;
 }
 
 message PlayerProgress {
@@ -145,6 +153,7 @@ enum ErrorCode {
   ERROR_CODE_REPLACED = 9;
   ERROR_CODE_INTERNAL = 10;
   ERROR_CODE_STOPPED_TYPING = 11;
+  ERROR_CODE_AWAY_TOO_LONG = 12;
 }
 
 message Error {

@@ -58,7 +58,7 @@ func (s *Service) Serve(ctx context.Context, conn *websocket.Conn, m Member) {
 	log := s.log.With("player", m.PlayerID)
 	if c.room != nil {
 		log = log.With("room", c.room.Code())
-		c.room.Leave(c)
+		c.room.Disconnect(c)
 	}
 	tasks.Wait()
 	log.Info("socket closed", "reason", context.Cause(ctx))

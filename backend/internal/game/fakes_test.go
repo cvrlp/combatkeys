@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -109,7 +110,7 @@ func (s *fakeStore) SaveRace(_ context.Context, r store.NewRace) error {
 type fakeClient struct {
 	mu       sync.Mutex
 	messages []*racepb.ServerMessage
-	raceID   string
+	current  *racepb.Countdown
 	kicked   bool
 }
 
@@ -117,8 +118,8 @@ func (c *fakeClient) Send(m *racepb.ServerMessage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.messages = append(c.messages, m)
-	if m.GetCountdown() != nil {
-		c.raceID = m.GetCountdown().GetRaceId()
+	if race := cmp.Or(m.GetCountdown(), m.GetRaceResumed().GetRace()); race != nil {
+		c.current = race
 	}
 }
 
@@ -140,7 +141,14 @@ func (c *fakeClient) race() string {
 	synctest.Wait()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.raceID
+	return c.current.GetRaceId()
+}
+
+func (c *fakeClient) raceStart() time.Time {
+	synctest.Wait()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return time.UnixMilli(c.current.GetStartAt())
 }
 
 func (c *fakeClient) take() []*racepb.ServerMessage {
@@ -189,6 +197,16 @@ func describe(m *racepb.ServerMessage) string {
 		return "error " + strings.TrimPrefix(m.GetError().GetCode().String(), "ERROR_CODE_")
 	case m.GetCountdown() != nil:
 		return "countdown"
+	case m.GetRaceResumed() != nil:
+		typed := ""
+		for _, k := range m.GetRaceResumed().GetKeystrokes() {
+			typed += k.GetKey()
+		}
+		names := make([]string, len(m.GetRaceResumed().GetRacers()))
+		for i, racer := range m.GetRaceResumed().GetRacers() {
+			names[i] = racer.GetNickname()
+		}
+		return fmt.Sprintf("resumed %q racers=%s", typed, strings.Join(names, ","))
 	case m.GetProgress() != nil:
 		line := "progress"
 		for _, p := range m.GetProgress().GetPlayers() {

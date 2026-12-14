@@ -460,6 +460,53 @@ func TestAClosedTabLeavesItsRoom(t *testing.T) {
 	}
 }
 
+func TestOnlyLeavingGivesUpARaceAtOnce(t *testing.T) {
+	tests := map[string]struct {
+		goAway func(t *testing.T, b *tab)
+		want   []string
+	}{
+		"closed properly": {func(t *testing.T, b *tab) {
+			if err := b.conn.Close(websocket.StatusGoingAway, ""); err != nil {
+				t.Fatal(err)
+			}
+		}, nil},
+		"connection lost": {func(t *testing.T, b *tab) {
+			if err := b.network.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}, nil},
+		"left": {func(t *testing.T, b *tab) { b.send(t, leave()) }, []string{"racing host=Bob members=Bob"}},
+		"left and closed": {func(t *testing.T, b *tab) {
+			b.send(t, leave())
+			if err := b.conn.Close(websocket.StatusGoingAway, ""); err != nil {
+				t.Fatal(err)
+			}
+		}, []string{"racing host=Bob members=Bob"}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cfg := game.DefaultConfig()
+				svc := newService(cfg)
+				code := createRoom(t, svc)
+				annTab, bobTab := openTab(t, svc, ann), openTab(t, svc, bob)
+				annTab.enter(t, code)
+				bobTab.enter(t, code)
+				annTab.send(t, ready())
+				synctest.Sleep(cfg.Countdown)
+				bobTab.take()
+
+				test.goAway(t, annTab)
+				bobTab.expect(t, test.want...)
+				synctest.Sleep(cfg.RejoinTime)
+				if got := bobTab.take(); test.want == nil && (len(got) != 1 || describe(got[0]) != "racing host=Bob members=Bob") {
+					t.Errorf("Bob received %v after the time to come back, want Ann gone", got)
+				}
+			})
+		})
+	}
+}
+
 func TestAReplacedTabIsDisconnected(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		svc := newService(game.DefaultConfig())

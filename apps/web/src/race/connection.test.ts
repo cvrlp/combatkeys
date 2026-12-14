@@ -183,7 +183,7 @@ describe("connectToRoom", () => {
     expect(events.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("goes quiet once you close it", () => {
+  it("leaves the room when you close it, and goes quiet", () => {
     const { connection, events, socket } = join();
     connection.sendKeystroke({ key: "a", t: 0 });
     connection.close();
@@ -191,8 +191,30 @@ describe("connectToRoom", () => {
     vi.advanceTimersByTime(1000);
 
     expect(socket.closed).toBe(true);
-    expect(socket.takeSent()).toEqual([]);
+    expect(socket.takeSent().map((body) => body.case)).toEqual(["leave"]);
     expect(events.onClose).not.toHaveBeenCalled();
     expect(events.onMessage).not.toHaveBeenCalled();
+  });
+
+  it("has no room to leave before it joined one", () => {
+    const { connection, socket } = connect();
+    socket.dispatchEvent(new Event("open"));
+    socket.takeSent();
+    connection.close();
+
+    expect(socket.closed).toBe(true);
+    expect(socket.takeSent()).toEqual([]);
+  });
+
+  it("has no room to leave after the connection is gone", () => {
+    const lost = join();
+    lost.socket.drop();
+    lost.connection.close();
+    expect(lost.socket.takeSent()).toEqual([]);
+
+    const refused = join();
+    refused.socket.receive({ case: "error", value: { code: ErrorCode.ROOM_FULL } });
+    refused.connection.close();
+    expect(refused.socket.takeSent()).toEqual([]);
   });
 });

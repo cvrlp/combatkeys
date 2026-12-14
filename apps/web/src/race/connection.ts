@@ -31,6 +31,7 @@ export function connectToRoom(
   const samples: ClockSample[] = [];
   let playerId = "";
   let raceId = "";
+  let joined = false;
 
   const batcher = createKeystrokeBatcher((keystrokes) =>
     send({ case: "keystrokeBatch", value: { raceId, keystrokes } }),
@@ -63,6 +64,7 @@ export function connectToRoom(
         }
         onJoin({ playerId, clockOffset: estimateClockOffset(samples) });
         send({ case: "joinRoom", value: { code } });
+        joined = true;
         return;
       case "countdown":
         batcher.discard();
@@ -77,7 +79,14 @@ export function connectToRoom(
 
   const { signal } = listening;
   socket.addEventListener("open", () => send({ case: "hello", value: {} }), { signal });
-  socket.addEventListener("close", () => onClose(), { signal });
+  socket.addEventListener(
+    "close",
+    () => {
+      joined = false;
+      onClose();
+    },
+    { signal },
+  );
   socket.addEventListener(
     "message",
     (event) => receive(decodeServerMessage(event.data), localNow()),
@@ -91,6 +100,7 @@ export function connectToRoom(
     close: () => {
       listening.abort();
       batcher.discard();
+      if (joined) send({ case: "leave", value: {} });
       socket.close();
     },
   };

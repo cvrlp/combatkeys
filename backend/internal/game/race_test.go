@@ -304,34 +304,6 @@ func TestARaceKeepsTheNamesItStartedWith(t *testing.T) {
 	})
 }
 
-func TestANewTabMidRaceDidNotFinish(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		room, oldTab, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
-		newTab := join(t, room, ann)
-		oldTab.expect(t, "error REPLACED")
-		newTab.expect(t, "racing host=Ann members=Ann,Bob")
-
-		arrived := time.Now().Add(9 * time.Second)
-		room.Keystrokes(oldTab, oldTab.race(), typed(foxText.Body, 9000), arrived, 0)
-		oldTab.expect(t)
-		room.Keystrokes(newTab, newTab.race(), typed(foxText.Body, 9000), arrived, 0)
-		newTab.expect(t, "error NOT_IN_RACE")
-
-		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), arrived, 0)
-		newTab.expect(t, "Bob finished in 9000ms", "results Bob=1 Ann=dnf", "finished host=Ann members=Ann,Bob")
-	})
-}
-
-func TestANewTabForTheLastRacerEndsTheRace(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
-		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
-		bobClient.take()
-		newTab := join(t, room, bob)
-		newTab.expect(t, "racing host=Ann members=Ann,Bob", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann,Bob")
-	})
-}
-
 func TestTheRaceTimeLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := &fakeStore{texts: []store.Text{foxText}}

@@ -137,7 +137,7 @@ func TestNobodyJoinsAQuickRaceUnderWay(t *testing.T) {
 		}
 
 		newTab := join(t, room, ann)
-		newTab.expect(t, "finished host=nobody members=Ann")
+		newTab.expect(t, "finished host=nobody members=Ann", "results Ann=dnf", "error STOPPED_TYPING")
 	})
 }
 
@@ -184,15 +184,9 @@ func TestAQuickRaceWithoutItsRacersWaitsAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
 		room := startPublicRoom(t, &fakeStore{texts: []store.Text{foxText, dogText}})
-		join(t, room, ann)
+		annClient := join(t, room, ann)
 		synctest.Sleep(cfg.QuickRaceWait)
-		newTab := join(t, room, ann)
-		synctest.Sleep(cfg.Countdown)
-		newTab.expectWait(t, cfg.QuickRaceWait, "Ann")
-
-		synctest.Sleep(cfg.QuickRaceWait)
-		newTab.expect(t, "countdown", "countdown host=nobody members=Ann")
-		room.Leave(newTab)
+		room.Leave(annClient)
 		synctest.Sleep(cfg.Countdown)
 		if !room.HasSpace() {
 			t.Error("no space after everyone left during the countdown")

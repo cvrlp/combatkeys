@@ -11,6 +11,7 @@ type Config struct {
 	MaxRTT           time.Duration
 	IdleTimeout      time.Duration
 	TypingTimeout    time.Duration
+	RejoinTime       time.Duration
 	QuickRaceWait    time.Duration
 	MaxPlayers       int
 	RaceSize         int
@@ -38,6 +39,7 @@ func DefaultConfig() Config {
 		MaxRTT:           time.Second,
 		IdleTimeout:      5 * time.Minute,
 		TypingTimeout:    30 * time.Second,
+		RejoinTime:       15 * time.Second,
 		QuickRaceWait:    5 * time.Second,
 		MaxPlayers:       8,
 		RaceSize:         4,

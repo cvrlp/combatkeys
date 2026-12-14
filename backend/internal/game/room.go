@@ -150,6 +150,10 @@ func (r *Room) Leave(c Client) {
 	r.do(func() { r.leave(c) })
 }
 
+func (r *Room) Disconnect(c Client) {
+	r.do(func() { r.disconnect(c) })
+}
+
 func (r *Room) Rename(c Client, nickname string) {
 	r.do(func() { r.rename(c, nickname) })
 }
@@ -200,23 +204,43 @@ func ask[T any](r *Room, question func() T) (answer T, ok bool) {
 }
 
 func (r *Room) join(m Member, c Client) error {
-	i := slices.IndexFunc(r.seats, func(s seat) bool { return s.PlayerID == m.PlayerID })
-	if i >= 0 {
-		old := r.seats[i].client
-		old.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_REPLACED, "this room was opened in another tab"))
-		r.race.drop(old)
+	var racing *racer
+	if r.phase != racepb.RacePhase_RACE_PHASE_WAITING {
+		racing = r.race.returning(m.PlayerID)
+	}
+	i := r.seatOfPlayer(m.PlayerID)
+	switch {
+	case i >= 0:
+		r.seats[i].client.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_REPLACED, "this room was opened in another tab"))
 		r.seats[i] = seat{Member: m, client: c}
-	} else {
-		if !r.hasSpace() {
-			return ErrRoomFull
-		}
+	case r.hasSpace(), racing != nil && len(r.seats) < r.cfg.MaxPlayers:
 		r.seats = append(r.seats, seat{Member: m, client: c})
+	default:
+		return ErrRoomFull
 	}
 	r.idle.Stop()
 	r.updateWait()
 	r.sendState()
-	r.finishIfOver()
+	if racing != nil {
+		r.resume(racing, c)
+	}
 	return nil
+}
+
+func (r *Room) resume(p *racer, c Client) {
+	p.client, p.awaySince = c, time.Time{}
+	if r.phase == racepb.RacePhase_RACE_PHASE_FINISHED {
+		c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResults{RaceResults: r.race.results(r.race.rank())}})
+	} else {
+		c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResumed{RaceResumed: r.race.resumed(p)}})
+		for _, f := range r.race.finishers {
+			c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_PlayerFinished{PlayerFinished: r.race.finish(f)}})
+		}
+		c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_Progress{Progress: r.race.progress()}})
+	}
+	if p.outReason != nil {
+		c.Send(p.outReason)
+	}
 }
 
 func (r *Room) leave(c Client) {
@@ -224,14 +248,44 @@ func (r *Room) leave(c Client) {
 	if i < 0 {
 		return
 	}
+	r.race.drop(c)
+	r.removeSeat(i)
+	r.updateWait()
+	r.sendState()
+	r.finishIfOver()
+}
+
+func (r *Room) disconnect(c Client) {
+	i := r.seatOf(c)
+	if i < 0 {
+		return
+	}
+	if p := r.race.racerOf(c); p != nil && !p.out && r.raceUnderWay() {
+		p.awaySince = time.Now()
+		p.client, r.seats[i].client = awayClient{}, awayClient{}
+		return
+	}
+	r.removeSeat(i)
+	r.updateWait()
+	r.sendState()
+}
+
+func (r *Room) removeSeat(i int) {
 	r.seats = slices.Delete(r.seats, i, i+1)
 	if len(r.seats) == 0 {
 		r.idle.Reset(r.cfg.IdleTimeout)
 	}
-	r.updateWait()
-	r.race.drop(c)
-	r.sendState()
-	r.finishIfOver()
+}
+
+func (r *Room) releaseSeats(away []*racer) {
+	for _, p := range away {
+		p.awaySince = time.Time{}
+		r.removeSeat(r.seatOfPlayer(p.PlayerID))
+	}
+}
+
+func (r *Room) raceUnderWay() bool {
+	return r.phase == racepb.RacePhase_RACE_PHASE_COUNTDOWN || r.phase == racepb.RacePhase_RACE_PHASE_RACING
 }
 
 func (r *Room) hasSpace() bool {
@@ -290,7 +344,7 @@ func (r *Room) ready(c Client, withGhosts bool) {
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_NOT_HOST, "only the host can start a race"))
 		return
 	}
-	if r.phase == racepb.RacePhase_RACE_PHASE_COUNTDOWN || r.phase == racepb.RacePhase_RACE_PHASE_RACING {
+	if r.raceUnderWay() {
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_WRONG_PHASE, "a race is already under way"))
 		return
 	}
@@ -322,22 +376,7 @@ func (r *Room) startCountdown(ghosts int) error {
 	r.stopWait()
 	r.start.Reset(r.cfg.Countdown)
 
-	participants := make([]string, len(r.race.racers))
-	for i, p := range r.race.racers {
-		participants[i] = p.PlayerID.String()
-	}
-	members := make([]*racepb.Member, len(rivals))
-	for i, g := range rivals {
-		members[i] = &racepb.Member{PlayerId: g.PlayerID.String(), Nickname: g.Nickname, GhostWpm: uint32(g.ghost.wpm)}
-	}
-	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Countdown{Countdown: &racepb.Countdown{
-		RaceId:         r.race.id.String(),
-		StartAt:        r.race.startAt.UnixMilli(),
-		TextId:         text.ID,
-		Text:           text.Body,
-		ParticipantIds: participants,
-		Ghosts:         members,
-	}}})
+	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Countdown{Countdown: r.race.countdown()}})
 	r.sendState()
 	return nil
 }
@@ -388,7 +427,7 @@ func (r *Room) pickRecordings(ctx context.Context, count int, previous string) (
 func (r *Room) startRace() {
 	if r.race.deserted() {
 		r.phase = racepb.RacePhase_RACE_PHASE_WAITING
-		r.updateWait()
+		r.releaseSeats(r.race.awayFor(0))
 		r.sendState()
 		return
 	}
@@ -410,25 +449,16 @@ func (r *Room) keystrokes(c Client, raceID string, batch []engine.Keystroke, arr
 		return
 	}
 	if err := r.race.apply(p, batch, arrived, rtt, r.cfg); err != nil {
-		p.out = true
-		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_REJECTED_KEYSTROKES, err.Error()))
+		p.disqualify(racepb.ErrorCode_ERROR_CODE_REJECTED_KEYSTROKES, err.Error())
 	}
 	r.announceIfFinished(p)
 	r.finishIfOver()
 }
 
 func (r *Room) announceIfFinished(p *racer) {
-	if !p.state.Finished {
-		return
+	if p.state.Finished {
+		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_PlayerFinished{PlayerFinished: r.race.finish(p)}})
 	}
-	stats := engine.ComputeStats(p.state)
-	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_PlayerFinished{PlayerFinished: &racepb.PlayerFinished{
-		RaceId:     r.race.id.String(),
-		PlayerId:   p.PlayerID.String(),
-		DurationMs: uint32(stats.DurationMs),
-		Wpm:        stats.WPM,
-		Accuracy:   stats.Accuracy,
-	}}})
 }
 
 func (r *Room) playGhost(g *racer, until time.Duration) {
@@ -443,12 +473,20 @@ func (r *Room) tick() {
 		r.playGhost(g, time.Since(r.race.startAt))
 		r.announceIfFinished(g)
 	}
-	if progress := r.race.progress(); progress != nil {
-		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Progress{Progress: progress}})
+	if r.race.moved() {
+		r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_Progress{Progress: r.race.progress()}})
 	}
 	for _, p := range r.race.stoppedTyping(r.cfg.TypingTimeout) {
-		p.out = true
-		p.client.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_STOPPED_TYPING, "you stopped typing for too long"))
+		p.disqualify(racepb.ErrorCode_ERROR_CODE_STOPPED_TYPING, "you stopped typing for too long")
+	}
+	if gone := r.race.awayFor(r.cfg.RejoinTime); len(gone) > 0 {
+		for _, p := range gone {
+			if !p.done() {
+				p.disqualify(racepb.ErrorCode_ERROR_CODE_AWAY_TOO_LONG, "you were away for too long")
+			}
+		}
+		r.releaseSeats(gone)
+		r.sendState()
 	}
 	r.finishIfOver()
 }
@@ -463,6 +501,7 @@ func (r *Room) finishRace() {
 	r.ticks.Stop()
 	r.limit.Stop()
 	r.phase = racepb.RacePhase_RACE_PHASE_FINISHED
+	r.releaseSeats(r.race.awayFor(0))
 	for _, g := range r.race.racingGhosts() {
 		r.playGhost(g, wholeRecording)
 	}
@@ -481,6 +520,10 @@ func (r *Room) finishRace() {
 
 func (r *Room) seatOf(c Client) int {
 	return slices.IndexFunc(r.seats, func(s seat) bool { return s.client == c })
+}
+
+func (r *Room) seatOfPlayer(id uuid.UUID) int {
+	return slices.IndexFunc(r.seats, func(s seat) bool { return s.PlayerID == id })
 }
 
 func (r *Room) kind() string {
@@ -508,17 +551,19 @@ func (r *Room) sendState() {
 	for i, s := range r.seats {
 		members[i] = &racepb.Member{PlayerId: s.PlayerID.String(), Nickname: s.Nickname}
 	}
-	startsAt := int64(0)
-	if !r.waitUntil.IsZero() {
-		startsAt = r.waitUntil.UnixMilli()
-	}
-	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_RoomState{RoomState: &racepb.RoomState{
+	state := &racepb.RoomState{
 		Code:         r.code,
 		Phase:        r.phase,
 		HostPlayerId: r.host(),
 		Members:      members,
-		StartsAt:     startsAt,
-	}}})
+	}
+	if !r.waitUntil.IsZero() {
+		state.StartsAt = r.waitUntil.UnixMilli()
+	}
+	if r.race != nil {
+		state.RaceId = r.race.id.String()
+	}
+	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_RoomState{RoomState: state}})
 }
 
 func (r *Room) broadcast(m *racepb.ServerMessage) {

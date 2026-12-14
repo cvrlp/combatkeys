@@ -26,11 +26,38 @@ type racer struct {
 	lastKeyAt time.Time
 	shown     int
 	out       bool
+	outReason *racepb.ServerMessage
+	left      bool
+	awaySince time.Time
 	position  int
 }
 
+type awayClient struct{}
+
+func (awayClient) Send(*racepb.ServerMessage) {}
+
+func (awayClient) Kick(*racepb.ServerMessage) {}
+
 func (p *racer) done() bool {
 	return p.out || p.state.Finished
+}
+
+func (p *racer) disqualify(code racepb.ErrorCode, reason string) {
+	p.out = true
+	p.outReason = errorMessage(code, reason)
+	p.client.Send(p.outReason)
+}
+
+func (p *racer) away() bool {
+	return !p.awaySince.IsZero()
+}
+
+func (p *racer) member() *racepb.Member {
+	m := &racepb.Member{PlayerId: p.PlayerID.String(), Nickname: p.Nickname}
+	if p.ghost != nil {
+		m.GhostWpm = uint32(p.ghost.wpm)
+	}
+	return m
 }
 
 type race struct {
@@ -62,13 +89,33 @@ func (rc *race) racerOf(c Client) *racer {
 }
 
 func (rc *race) drop(c Client) {
-	if p := rc.racerOf(c); p != nil && !p.done() {
-		p.out = true
+	if p := rc.racerOf(c); p != nil {
+		p.left = true
+		p.client = awayClient{}
+		p.out = p.out || !p.done()
 	}
 }
 
+func (rc *race) returning(player uuid.UUID) *racer {
+	i := slices.IndexFunc(rc.racers, func(p *racer) bool { return p.PlayerID == player && !p.left })
+	if i < 0 {
+		return nil
+	}
+	return rc.racers[i]
+}
+
+func (rc *race) awayFor(d time.Duration) []*racer {
+	var away []*racer
+	for _, p := range rc.racers {
+		if p.away() && time.Since(p.awaySince) >= d {
+			away = append(away, p)
+		}
+	}
+	return away
+}
+
 func (rc *race) deserted() bool {
-	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return p.ghost == nil && !p.out })
+	return !slices.ContainsFunc(rc.racers, func(p *racer) bool { return p.ghost == nil && !p.out && !p.away() })
 }
 
 func (rc *race) over() bool {
@@ -116,18 +163,59 @@ func (rc *race) apply(p *racer, batch []engine.Keystroke, arrived time.Time, rtt
 	return nil
 }
 
+func (rc *race) countdown() *racepb.Countdown {
+	m := &racepb.Countdown{
+		RaceId:  rc.id.String(),
+		StartAt: rc.startAt.UnixMilli(),
+		TextId:  rc.text.ID,
+		Text:    rc.text.Body,
+	}
+	for _, p := range rc.racers {
+		m.ParticipantIds = append(m.ParticipantIds, p.PlayerID.String())
+		if p.ghost != nil {
+			m.Ghosts = append(m.Ghosts, p.member())
+		}
+	}
+	return m
+}
+
+func (rc *race) resumed(p *racer) *racepb.RaceResumed {
+	m := &racepb.RaceResumed{Race: rc.countdown()}
+	for _, k := range p.keys {
+		m.Keystrokes = append(m.Keystrokes, &racepb.Keystroke{Key: k.Key, T: uint32(k.T)})
+	}
+	for _, racer := range rc.racers {
+		m.Racers = append(m.Racers, racer.member())
+	}
+	return m
+}
+
+func (rc *race) moved() bool {
+	moved := false
+	for _, p := range rc.racers {
+		moved = moved || p.state.CorrectLength != p.shown
+		p.shown = p.state.CorrectLength
+	}
+	return moved
+}
+
 func (rc *race) progress() *racepb.Progress {
-	changed := false
 	players := make([]*racepb.PlayerProgress, len(rc.racers))
 	for i, p := range rc.racers {
-		changed = changed || p.state.CorrectLength != p.shown
-		p.shown = p.state.CorrectLength
-		players[i] = &racepb.PlayerProgress{PlayerId: p.PlayerID.String(), CorrectLength: uint32(p.shown)}
-	}
-	if !changed {
-		return nil
+		players[i] = &racepb.PlayerProgress{PlayerId: p.PlayerID.String(), CorrectLength: uint32(p.state.CorrectLength)}
 	}
 	return &racepb.Progress{RaceId: rc.id.String(), Players: players}
+}
+
+func (rc *race) finish(p *racer) *racepb.PlayerFinished {
+	stats := engine.ComputeStats(p.state)
+	return &racepb.PlayerFinished{
+		RaceId:     rc.id.String(),
+		PlayerId:   p.PlayerID.String(),
+		DurationMs: uint32(stats.DurationMs),
+		Wpm:        stats.WPM,
+		Accuracy:   stats.Accuracy,
+	}
 }
 
 func (rc *race) rank() []*racer {
