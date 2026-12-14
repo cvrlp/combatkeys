@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSidewaysScroll } from "./helpers";
+import { expectNoSidewaysScroll, openTypingTest } from "./helpers";
 
 test("every page has a home link in the header and key hints in the footer", async ({ page }) => {
   await page.goto("/");
   const home = page.getByRole("banner").getByRole("link", { name: "combatkeys" });
   await expect(home).toHaveAttribute("href", "/");
   await expect(page.getByRole("contentinfo")).toContainText("esc");
-  await expect(page.getByRole("contentinfo")).toContainText("new passage");
+  await expect(page.getByRole("contentinfo")).toContainText("new test");
 });
 
 test("the wordmark is light and the mark is small and level with the navbar icons", async ({
@@ -43,9 +43,7 @@ test("the page column is 1536px wide on a big screen", async ({ page }) => {
 
 test("the passage sits a little above the middle of the screen", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto("/");
-  const area = page.getByTestId("typing-area");
-  await expect(area).toHaveAttribute("data-ready", "true");
+  const { area } = await openTypingTest(page);
   const box = await area.boundingBox();
   if (!box) throw new Error("no layout");
   const middle = (box.y + box.height / 2) / 1080;
