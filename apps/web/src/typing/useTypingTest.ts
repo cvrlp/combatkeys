@@ -1,21 +1,28 @@
 import {
   applyKey,
+  BACKSPACE,
   computeStats,
   createState,
   type EngineState,
   type KeystrokeEvent,
   type Stats,
 } from "@combatkeys/engine";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { useSeconds } from "./useSeconds";
 
 export interface Run {
   state: EngineState;
   events: readonly KeystrokeEvent[];
 }
 
+export interface SoloRun extends Run {
+  startedAt: number | null;
+}
+
 export interface TypingTest {
   state: EngineState;
   stats: Stats;
+  seconds: number;
   events: readonly KeystrokeEvent[];
   onKey: (key: string) => void;
   reset: (nextText: string) => void;
@@ -30,22 +37,33 @@ export function recordKey(run: Run, event: KeystrokeEvent): Run {
   return { state: applyKey(run.state, event), events: [...run.events, event] };
 }
 
+export function startSoloRun(text: string): SoloRun {
+  return { ...startRun(text), startedAt: null };
+}
+
+export function pressKey(run: SoloRun, key: string, now: number): SoloRun {
+  if (run.state.finished) return run;
+  if (run.startedAt === null && key === BACKSPACE) return run;
+  const startedAt = run.startedAt ?? now;
+  return { ...recordKey(run, { key, t: Math.round(now - startedAt) }), startedAt };
+}
+
 export function useTypingTest(text: string): TypingTest {
-  const [run, setRun] = useState(() => startRun(text));
-  const startRef = useRef<number | null>(null);
+  const [run, setRun] = useState(() => startSoloRun(text));
+  const { state, events, startedAt } = run;
+  const ticking = useSeconds(state.finished ? null : startedAt);
 
   function onKey(key: string) {
     const now = performance.now();
-    if (startRef.current === null) startRef.current = now;
-    const t = Math.round(now - startRef.current);
-    setRun((current) => recordKey(current, { key, t }));
+    setRun((current) => pressKey(current, key, now));
   }
 
   function reset(nextText: string) {
-    startRef.current = null;
-    setRun(startRun(nextText));
+    setRun(startSoloRun(nextText));
   }
 
-  const stats = computeStats(run.state);
-  return { state: run.state, stats, events: run.events, onKey, reset };
+  const durationMs = Math.max(state.durationMs, ticking * 1000);
+  const stats = computeStats({ ...state, durationMs });
+  const seconds = Math.floor(durationMs / 1000);
+  return { state, stats, seconds, events, onKey, reset };
 }

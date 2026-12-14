@@ -33,7 +33,7 @@ function pause(ms: number) {
 
 export function TypingTest({ initialText }: { initialText: Text }) {
   const [text, setText] = useState(initialText);
-  const { state, stats, events, onKey, reset } = useTypingTest(initialText.body);
+  const { state, stats, seconds, events, onKey, reset } = useTypingTest(initialText.body);
   const save = useSaveResult({ textId: text.id, events, finished: state.finished });
   const hydrated = useHydrated();
   const started = state.totalKeystrokes > 0;
@@ -90,8 +90,9 @@ export function TypingTest({ initialText }: { initialText: Text }) {
       <dl
         data-testid="instruments"
         data-finished={state.finished}
-        className={`${FADE} flex gap-8 self-end sm:gap-16 ${started ? "" : "invisible opacity-0"}`}
+        className={`${FADE} flex gap-4 self-end sm:gap-16 ${started ? "" : "invisible opacity-0"}`}
       >
+        <Readout label="time" value={seconds} testId="result-time" />
         <Readout label="wpm" value={Math.round(stats.wpm)} testId="result-wpm" />
         <Readout
           label="accuracy"
