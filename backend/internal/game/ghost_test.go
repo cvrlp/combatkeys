@@ -142,7 +142,7 @@ func TestASoloGhostReactsLate(t *testing.T) {
 		synctest.Sleep(time.Millisecond)
 		annClient.expect(t, "progress Ann=0 ghost=1")
 
-		room.Keystrokes(annClient, typed(foxText.Body, 9*second), time.Now().Add(8400*time.Millisecond), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9*second), time.Now().Add(8400*time.Millisecond), 0)
 		annClient.expect(t, "Ann finished in 9000ms", "results Ann=1 Ghost · 12 WPM=2", "finished host=Ann members=Ann")
 		if g := onlyGhost(t, countdown); g.GetNickname() != "Ghost · 12 WPM" || g.GetGhostWpm() != 12 {
 			t.Errorf("the ghost is %v, want 12 WPM: 19 characters in 18.6 seconds", g)
@@ -162,7 +162,7 @@ func TestTheRaceEndsWithTheLastPerson(t *testing.T) {
 		synctest.Sleep(3 * time.Second)
 		annClient.take()
 
-		room.Keystrokes(annClient, typed(foxText.Body, 3*second), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 3*second), time.Now(), 0)
 		got := annClient.take()
 		if len(got) != 3 || describe(got[0]) != "Ann finished in 3000ms" || describe(got[2]) != "finished host=Ann members=Ann" {
 			t.Fatalf("Ann received %v, want her finish, the results and the finished RoomState", got)
@@ -204,7 +204,7 @@ func TestAFasterGhostWins(t *testing.T) {
 		synctest.Sleep(4 * time.Second)
 		annClient.expect(t)
 
-		room.Keystrokes(annClient, typed(foxText.Body, 9*second), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9*second), time.Now(), 0)
 		annClient.expect(t, "Ann finished in 9000ms", "results Ghost · 46 WPM=1 Ann=2", "finished host=Ann members=Ann")
 	})
 }
@@ -214,7 +214,7 @@ func TestAGhostWinsByLessThanATick(t *testing.T) {
 		room, annClient, _ := startGhostRace(t, storeWithGhosts(recordedRace(typed(foxText.Body, 9040))))
 		synctest.Sleep(9050 * time.Millisecond)
 		annClient.take()
-		room.Keystrokes(annClient, typed(foxText.Body, 9050), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9050), time.Now(), 0)
 		annClient.expect(t, "Ann finished in 9050ms", "results Ghost · 25 WPM=1 Ann=2", "finished host=Ann members=Ann")
 	})
 }
@@ -240,7 +240,7 @@ func TestAGhostMayStopTyping(t *testing.T) {
 		room, annClient, _ := startGhostRace(t, storeWithGhosts(recordedRace(keys)))
 		for i := range 2 {
 			synctest.Sleep(20 * time.Second)
-			room.Keystrokes(annClient, []engine.Keystroke{{Key: "x", T: 20_000 * int64(i+1)}}, time.Now(), 0)
+			room.Keystrokes(annClient, annClient.race(), []engine.Keystroke{{Key: "x", T: 20_000 * int64(i+1)}}, time.Now(), 0)
 		}
 		synctest.Sleep(5 * time.Second)
 
@@ -299,7 +299,7 @@ func TestGhostsAreAnonymous(t *testing.T) {
 		for range 2 {
 			room.Ready(annClient, true)
 			synctest.Sleep(game.DefaultConfig().Countdown + 9*time.Second)
-			room.Keystrokes(annClient, typed(foxText.Body, 9*second), time.Now(), 0)
+			room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9*second), time.Now(), 0)
 			for _, m := range annClient.take() {
 				if strings.Contains(m.String(), recording.ResultID.String()) {
 					t.Errorf("Ann was sent the recording's ID: %v", m)
@@ -335,7 +335,7 @@ func TestGhostsMatchTheRoomsSkill(t *testing.T) {
 				room.Ready(annClient, true)
 				synctest.Sleep(game.DefaultConfig().Countdown)
 				room.Leave(bobClient)
-				room.Keystrokes(annClient, typed(foxText.Body, 9*second), time.Now().Add(9*time.Second), 0)
+				room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9*second), time.Now().Add(9*time.Second), 0)
 				join(t, room, bob)
 				room.Ready(annClient, true)
 				synctest.Wait()
@@ -372,7 +372,7 @@ func TestARaceWithoutGhostsAfterAll(t *testing.T) {
 				if len(countdown.GetGhosts()) != 0 || len(countdown.GetParticipantIds()) != 1 || countdown.GetText() != foxText.Body {
 					t.Errorf("countdown %v, want only Ann on the fox text", countdown)
 				}
-				room.Keystrokes(annClient, typed(foxText.Body, 9*second), time.Now().Add(9*time.Second), 0)
+				room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9*second), time.Now().Add(9*time.Second), 0)
 				annClient.expect(t, "Ann finished in 9000ms", "results Ann=1", "finished host=Ann members=Ann")
 			})
 		})

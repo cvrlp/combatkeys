@@ -122,6 +122,7 @@ describe("connectToRoom", () => {
 
   it("sends keystrokes in batches, and the last ones as soon as you finish", () => {
     const { connection, socket } = join();
+    socket.receive({ case: "countdown", value: { raceId: "race-1" } });
     connection.sendKeystroke({ key: "a", t: 0 });
     connection.sendKeystroke({ key: "b", t: 40 });
     expect(socket.takeSent()).toEqual([]);
@@ -130,19 +131,29 @@ describe("connectToRoom", () => {
     connection.finish();
 
     expect(socket.takeSent()).toMatchObject([
-      { case: "keystrokeBatch", value: { keystrokes: [{ key: "a", t: 0 }, { key: "b", t: 40 }] } },
-      { case: "keystrokeBatch", value: { keystrokes: [{ key: "c", t: 130 }] } },
+      {
+        case: "keystrokeBatch",
+        value: { raceId: "race-1", keystrokes: [{ key: "a", t: 0 }, { key: "b", t: 40 }] },
+      },
+      { case: "keystrokeBatch", value: { raceId: "race-1", keystrokes: [{ key: "c", t: 130 }] } },
     ]);
   });
 
   it("drops keys left over from the last race when a new one is announced", () => {
     const { connection, events, socket } = join();
+    socket.receive({ case: "countdown", value: { raceId: "race-1" } });
     connection.sendKeystroke({ key: "a", t: 9000 });
     socket.receive({ case: "countdown", value: { raceId: "race-2" } });
     vi.advanceTimersByTime(1000);
 
     expect(socket.takeSent()).toEqual([]);
-    expect(events.onMessage).toHaveBeenCalledTimes(1);
+    expect(events.onMessage).toHaveBeenCalledTimes(2);
+
+    connection.sendKeystroke({ key: "b", t: 0 });
+    connection.finish();
+    expect(socket.takeSent()).toMatchObject([
+      { case: "keystrokeBatch", value: { raceId: "race-2", keystrokes: [{ key: "b", t: 0 }] } },
+    ]);
   });
 
   it.each([ErrorCode.ROOM_NOT_FOUND, ErrorCode.ROOM_FULL, ErrorCode.REPLACED])(

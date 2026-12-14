@@ -7,15 +7,15 @@ describe("encodeClientMessage", () => {
   it("wraps the message in an envelope with the protocol version", () => {
     const data = encodeClientMessage({
       case: "keystrokeBatch",
-      value: { keystrokes: [{ key: "a", t: 120 }, { key: "Backspace", t: 250 }] },
+      value: { raceId: "race-1", keystrokes: [{ key: "a", t: 120 }, { key: "Backspace", t: 250 }] },
     });
 
     expect(fromBinary(ClientMessageSchema, data)).toEqual(
       create(ClientMessageSchema, {
-        protocolVersion: 1,
+        protocolVersion: 2,
         body: {
           case: "keystrokeBatch",
-          value: { keystrokes: [{ key: "a", t: 120 }, { key: "Backspace", t: 250 }] },
+          value: { raceId: "race-1", keystrokes: [{ key: "a", t: 120 }, { key: "Backspace", t: 250 }] },
         },
       }),
     );
@@ -25,7 +25,7 @@ describe("encodeClientMessage", () => {
 describe("decodeServerMessage", () => {
   it("reads what the server sent", () => {
     const pong = create(ServerMessageSchema, {
-      protocolVersion: 1,
+      protocolVersion: 2,
       body: { case: "pong", value: { clientTime: 12.5, serverTime: BigInt(1_800_000_000_000) } },
     });
 

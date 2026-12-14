@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
@@ -157,8 +159,8 @@ func leave() *racepb.ClientMessage {
 	return &racepb.ClientMessage{Body: &racepb.ClientMessage_Leave{Leave: &racepb.Leave{}}}
 }
 
-func keystrokes(keys ...engine.Keystroke) *racepb.ClientMessage {
-	batch := &racepb.KeystrokeBatch{}
+func keystrokes(raceID string, keys ...engine.Keystroke) *racepb.ClientMessage {
+	batch := &racepb.KeystrokeBatch{RaceId: raceID}
 	for _, k := range keys {
 		batch.Keystrokes = append(batch.Keystrokes, &racepb.Keystroke{Key: k.Key, T: uint32(k.T)})
 	}
@@ -244,7 +246,7 @@ func TestBreakingTheRulesClosesTheConnection(t *testing.T) {
 		"a text message": {true, func(t *testing.T, b *tab) { b.sendFrame(t, websocket.MessageText, frame(t, ping(1))) }, nil,
 			websocket.StatusPolicyViolation, "only binary messages are allowed"},
 		"a message over the size limit": {true, binary(make([]byte, 4097)), nil, websocket.StatusMessageTooBig, "read limited at 4097 bytes"},
-		"too many keystrokes at once":   {true, messages(keystrokes(typed(strings.Repeat("a", 201), 0)...)), nil, websocket.StatusPolicyViolation, "too many keystrokes in one message"},
+		"too many keystrokes at once":   {true, messages(keystrokes("", typed(strings.Repeat("a", 201), 0)...)), nil, websocket.StatusPolicyViolation, "too many keystrokes in one message"},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -269,7 +271,8 @@ func TestMessagesUpToTheLimitsAreAllowed(t *testing.T) {
 		if size := len(frame(t, longest)); size != 4096 {
 			t.Fatalf("the longest message is %d bytes, want 4096", size)
 		}
-		tab.send(t, hello(), longest, keystrokes(typed(strings.Repeat("a", 200), 0)...))
+		biggest := slices.Repeat([]engine.Keystroke{{Key: engine.Backspace, T: engine.MaxDurationMs}}, 200)
+		tab.send(t, hello(), longest, keystrokes(uuid.NewString(), biggest...))
 		tab.expect(t, "welcome Ann", "error ROOM_NOT_FOUND", "error BAD_REQUEST")
 	})
 }
@@ -301,7 +304,7 @@ func TestJoiningAndLeavingOverASocket(t *testing.T) {
 		code := createRoom(t, svc)
 		annTab, bobTab := openTab(t, svc, ann), openTab(t, svc, bob)
 
-		annTab.send(t, hello(), ready(), leave(), keystrokes(typed("the", 0)...))
+		annTab.send(t, hello(), ready(), leave(), keystrokes("", typed("the", 0)...))
 		annTab.expect(t, "welcome Ann", "error BAD_REQUEST", "error BAD_REQUEST", "error BAD_REQUEST")
 		annTab.send(t, joinRoom("nope"), joinRoom("AAAAAA"), joinRoom(strings.ToLower(code)), joinRoom(code))
 		annTab.expect(t, "error ROOM_NOT_FOUND", "error ROOM_NOT_FOUND", "waiting host=Ann members=Ann", "error BAD_REQUEST")
@@ -365,10 +368,10 @@ func TestTwoPlayersRaceOverSockets(t *testing.T) {
 		start := time.Now()
 		for _, k := range keys {
 			time.Sleep(time.Until(start.Add(time.Duration(k.T) * time.Millisecond)))
-			annTab.send(t, keystrokes(k))
+			annTab.send(t, keystrokes(annTab.race(), k))
 		}
 		synctest.Sleep(time.Second)
-		bobTab.send(t, keystrokes(typed(foxText.Body, 9500)...))
+		bobTab.send(t, keystrokes(bobTab.race(), typed(foxText.Body, 9500)...))
 		for _, b := range []*tab{annTab, bobTab} {
 			var got []string
 			for _, m := range b.take() {
@@ -411,7 +414,7 @@ func TestTheRoundTripTimeCountsUpToALimit(t *testing.T) {
 				synctest.Sleep(cfg.Countdown)
 				tab.take()
 				synctest.Sleep(9*time.Second + test.late)
-				tab.send(t, keystrokes(typed(foxText.Body, 9000)...))
+				tab.send(t, keystrokes(tab.race(), typed(foxText.Body, 9000)...))
 				got := tab.take()
 				if len(got) != 3 || describe(got[1]) != test.want {
 					t.Errorf("got %v, want a finish or an error, then %q, then the room", got, test.want)

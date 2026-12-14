@@ -209,7 +209,7 @@ func TestAQuickRaceIsSavedAsPublic(t *testing.T) {
 		room := startPublicRoom(t, st)
 		annClient := join(t, room, ann)
 		synctest.Sleep(cfg.QuickRaceWait + cfg.Countdown + 9*time.Second)
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now(), 0)
 		synctest.Wait()
 		if len(st.saved) != 1 || st.saved[0].Kind != "public" || st.saved[0].Participants[0].Position != 1 {
 			t.Errorf("saved %+v, want one public race that Ann won", st.saved)

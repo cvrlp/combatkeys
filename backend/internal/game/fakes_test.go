@@ -99,12 +99,23 @@ func (s *fakeStore) SaveRace(_ context.Context, r store.NewRace) error {
 type fakeClient struct {
 	mu       sync.Mutex
 	messages []*racepb.ServerMessage
+	raceID   string
 }
 
 func (c *fakeClient) Send(m *racepb.ServerMessage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.messages = append(c.messages, m)
+	if m.GetCountdown() != nil {
+		c.raceID = m.GetCountdown().GetRaceId()
+	}
+}
+
+func (c *fakeClient) race() string {
+	synctest.Wait()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.raceID
 }
 
 func (c *fakeClient) take() []*racepb.ServerMessage {

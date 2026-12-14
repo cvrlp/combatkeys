@@ -5,7 +5,7 @@ import {
   type ServerMessage,
 } from "./gen/combatkeys/race/v1/race_pb";
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type ClientBody = NonNullable<MessageInitShape<typeof ClientMessageSchema>["body"]>;
 

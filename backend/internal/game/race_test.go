@@ -85,13 +85,13 @@ func TestProgressIsSentWhenItChanges(t *testing.T) {
 
 		synctest.Sleep(1050 * time.Millisecond)
 		annClient.expect(t)
-		room.Keystrokes(annClient, typed("the", 1000), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed("the", 1000), time.Now(), 0)
 		annClient.expect(t)
 		synctest.Sleep(50 * time.Millisecond)
 		annClient.expect(t, "progress Ann=3 Bob=0")
 		bobClient.expect(t, "progress Ann=3 Bob=0")
 
-		room.Keystrokes(annClient, []engine.Keystroke{{Key: "x", T: 1100}}, time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), []engine.Keystroke{{Key: "x", T: 1100}}, time.Now(), 0)
 		synctest.Sleep(time.Second)
 		annClient.expect(t)
 	})
@@ -116,9 +116,9 @@ func TestFinishersAreRankedByFinishTime(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
 				synctest.Sleep(9550 * time.Millisecond)
-				room.Keystrokes(bobClient, typed(foxText.Body, test.bobMs), time.Now(), 0)
+				room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, test.bobMs), time.Now(), 0)
 				synctest.Sleep(100 * time.Millisecond)
-				room.Keystrokes(annClient, typed(foxText.Body, test.annMs), time.Now(), 0)
+				room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, test.annMs), time.Now(), 0)
 				annClient.expect(t, test.want...)
 				bobClient.expect(t, test.want...)
 
@@ -138,8 +138,8 @@ func TestTheRaceIsSavedAndSent(t *testing.T) {
 		stats := statsOf(keys)
 
 		synctest.Sleep(9050 * time.Millisecond)
-		room.Keystrokes(annClient, keys[:5], time.Now(), 0)
-		room.Keystrokes(annClient, keys[5:], time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), keys[:5], time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), keys[5:], time.Now(), 0)
 		room.Leave(bobClient)
 		got := annClient.take()
 
@@ -187,7 +187,7 @@ func TestAFailedSaveStillSendsTheResults(t *testing.T) {
 		room, annClient, bobClient := startRace(t, st)
 		room.Leave(bobClient)
 		annClient.take()
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		annClient.expect(t, "Ann finished in 9000ms", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann")
 	})
 }
@@ -223,7 +223,7 @@ func TestTheRefereeChecksKeystrokes(t *testing.T) {
 				start := time.Now()
 				var last *racepb.ServerMessage
 				for _, b := range test.batches {
-					room.Keystrokes(annClient, b.keys, start.Add(b.arrived), rtt)
+					room.Keystrokes(annClient, annClient.race(), b.keys, start.Add(b.arrived), rtt)
 					for _, m := range annClient.take() {
 						last = m
 					}
@@ -236,9 +236,9 @@ func TestTheRefereeChecksKeystrokes(t *testing.T) {
 				}
 
 				bobClient.expect(t)
-				room.Keystrokes(annClient, fox(9000), start.Add(9*time.Second), rtt)
+				room.Keystrokes(annClient, annClient.race(), fox(9000), start.Add(9*time.Second), rtt)
 				annClient.expect(t)
-				room.Keystrokes(bobClient, fox(9500), start.Add(9500*time.Millisecond), rtt)
+				room.Keystrokes(bobClient, bobClient.race(), fox(9500), start.Add(9500*time.Millisecond), rtt)
 				bobClient.expect(t, "Bob finished in 9500ms", "results Bob=1 Ann=dnf", "finished host=Ann members=Ann,Bob")
 			})
 		})
@@ -251,8 +251,8 @@ func TestKeysAfterTheFinishAreIgnored(t *testing.T) {
 		room, annClient, bobClient := startRace(t, st)
 		arrived := time.Now().Add(9 * time.Second)
 		extra := []engine.Keystroke{{Key: "x", T: 9000}}
-		room.Keystrokes(annClient, append(typed(foxText.Body, 9000), extra...), arrived, 0)
-		room.Keystrokes(annClient, extra, arrived, 0)
+		room.Keystrokes(annClient, annClient.race(), append(typed(foxText.Body, 9000), extra...), arrived, 0)
+		room.Keystrokes(annClient, annClient.race(), extra, arrived, 0)
 		annClient.expect(t, "Ann finished in 9000ms")
 
 		room.Leave(bobClient)
@@ -272,16 +272,16 @@ func TestLeavingMidRace(t *testing.T) {
 
 		room.Leave(annClient)
 		bobClient.expect(t, "racing host=Bob members=Bob,Cat")
-		room.Keystrokes(bobClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		bobClient.expect(t, "Bob finished in 9000ms", "results Bob=1 Ann=dnf", "finished host=Bob members=Bob,Cat")
 		catClient.take()
 
 		room.Ready(bobClient, false)
 		synctest.Sleep(game.DefaultConfig().Countdown)
-		room.Keystrokes(bobClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		room.Leave(bobClient)
 		catClient.take()
-		room.Keystrokes(catClient, typed(foxText.Body, 9500), time.Now().Add(9500*time.Millisecond), 0)
+		room.Keystrokes(catClient, catClient.race(), typed(foxText.Body, 9500), time.Now().Add(9500*time.Millisecond), 0)
 		catClient.expect(t, "Cat finished in 9500ms", "results Bob=1 Cat=2", "finished host=Cat members=Cat")
 	})
 }
@@ -292,7 +292,7 @@ func TestARaceKeepsTheNamesItStartedWith(t *testing.T) {
 
 		room.Rename(bobClient, "Bobby")
 		annClient.expect(t, "racing host=Ann members=Ann,Bobby")
-		room.Keystrokes(bobClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		room.Leave(annClient)
 		bobClient.expect(t,
 			"racing host=Ann members=Ann,Bobby",
@@ -312,12 +312,12 @@ func TestANewTabMidRaceDidNotFinish(t *testing.T) {
 		newTab.expect(t, "racing host=Ann members=Ann,Bob")
 
 		arrived := time.Now().Add(9 * time.Second)
-		room.Keystrokes(oldTab, typed(foxText.Body, 9000), arrived, 0)
+		room.Keystrokes(oldTab, oldTab.race(), typed(foxText.Body, 9000), arrived, 0)
 		oldTab.expect(t)
-		room.Keystrokes(newTab, typed(foxText.Body, 9000), arrived, 0)
+		room.Keystrokes(newTab, newTab.race(), typed(foxText.Body, 9000), arrived, 0)
 		newTab.expect(t, "error NOT_IN_RACE")
 
-		room.Keystrokes(bobClient, typed(foxText.Body, 9000), arrived, 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), arrived, 0)
 		newTab.expect(t, "Bob finished in 9000ms", "results Bob=1 Ann=dnf", "finished host=Ann members=Ann,Bob")
 	})
 }
@@ -325,7 +325,7 @@ func TestANewTabMidRaceDidNotFinish(t *testing.T) {
 func TestANewTabForTheLastRacerEndsTheRace(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		bobClient.take()
 		newTab := join(t, room, bob)
 		newTab.expect(t, "racing host=Ann members=Ann,Bob", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann,Bob")
@@ -342,8 +342,8 @@ func TestTheRaceTimeLimit(t *testing.T) {
 		for time.Until(end) > 20*time.Second {
 			synctest.Sleep(20 * time.Second)
 			wrongKey := []engine.Keystroke{{Key: "x", T: time.Since(start).Milliseconds()}}
-			room.Keystrokes(annClient, wrongKey, time.Now(), 0)
-			room.Keystrokes(bobClient, wrongKey, time.Now(), 0)
+			room.Keystrokes(annClient, annClient.race(), wrongKey, time.Now(), 0)
+			room.Keystrokes(bobClient, bobClient.race(), wrongKey, time.Now(), 0)
 		}
 		synctest.Sleep(time.Until(end) - time.Nanosecond)
 		annClient.expect(t)
@@ -353,7 +353,7 @@ func TestTheRaceTimeLimit(t *testing.T) {
 			t.Fatalf("saved %d races, want 1", len(st.saved))
 		}
 
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), start.Add(9*time.Second), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), start.Add(9*time.Second), 0)
 		synctest.Sleep(time.Second)
 		annClient.expect(t)
 	})
@@ -363,10 +363,10 @@ func TestSomeoneWhoStopsTypingDidNotFinish(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
 		synctest.Sleep(time.Second)
-		room.Keystrokes(bobClient, typed("the", 1000), time.Now(), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed("the", 1000), time.Now(), 0)
 		synctest.Sleep(19 * time.Second)
-		room.Keystrokes(annClient, []engine.Keystroke{{Key: "x", T: 20_000}}, time.Now(), 0)
-		room.Keystrokes(bobClient, nil, time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), []engine.Keystroke{{Key: "x", T: 20_000}}, time.Now(), 0)
+		room.Keystrokes(bobClient, bobClient.race(), nil, time.Now(), 0)
 		annClient.take()
 		bobClient.take()
 
@@ -381,8 +381,8 @@ func TestSomeoneWhoStopsTypingDidNotFinish(t *testing.T) {
 		for _, k := range typed(foxText.Body, 900) {
 			keys = append(keys, engine.Keystroke{Key: k.Key, T: 39_000 + k.T})
 		}
-		room.Keystrokes(bobClient, typed(foxText.Body, 900)[3:], time.Now(), 0)
-		room.Keystrokes(annClient, keys, time.Now(), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 900)[3:], time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), keys, time.Now(), 0)
 		got := annClient.take()
 		if len(got) < 2 || describe(got[len(got)-2]) != "results Ann=1 Bob=dnf" {
 			t.Errorf("Ann received %v, want results with only Ann finishing", got)
@@ -394,9 +394,9 @@ func TestAFinisherMayWaitForTheOthers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		room, annClient, bobClient := startRace(t, &fakeStore{texts: []store.Text{foxText}})
 		synctest.Sleep(9 * time.Second)
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now(), 0)
 		synctest.Sleep(16 * time.Second)
-		room.Keystrokes(bobClient, typed("the", 25_000), time.Now(), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed("the", 25_000), time.Now(), 0)
 		synctest.Sleep(time.Second)
 		annClient.take()
 
@@ -427,14 +427,14 @@ func TestKeystrokesFromSomeoneNotRacing(t *testing.T) {
 		room := startRoom(t, game.DefaultConfig(), &fakeStore{texts: []store.Text{foxText}})
 		annClient := join(t, room, ann)
 		annClient.take()
-		room.Keystrokes(annClient, typed("the", 0), time.Now(), 0)
+		room.Keystrokes(annClient, annClient.race(), typed("the", 0), time.Now(), 0)
 		annClient.expect(t, "error NOT_IN_RACE")
 
 		room.Ready(annClient, false)
 		synctest.Sleep(game.DefaultConfig().Countdown)
 		bobClient := join(t, room, bob)
 		bobClient.expect(t, "racing host=Ann members=Ann,Bob")
-		room.Keystrokes(bobClient, typed("the", 0), time.Now(), 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed("the", 0), time.Now(), 0)
 		bobClient.expect(t, "error NOT_IN_RACE")
 	})
 }
@@ -444,7 +444,7 @@ func TestAFinishWhileTheClocksDisagreeEndsTheRace(t *testing.T) {
 		room, annClient, bobClient := startCountdown(t, &fakeStore{texts: []store.Text{{ID: "go", Body: "go"}}})
 		room.Leave(bobClient)
 		annClient.take()
-		room.Keystrokes(annClient, typed("go", 100), time.Now().Add(game.DefaultConfig().Countdown-200*time.Millisecond), 0)
+		room.Keystrokes(annClient, annClient.race(), typed("go", 100), time.Now().Add(game.DefaultConfig().Countdown-200*time.Millisecond), 0)
 		annClient.expect(t, "Ann finished in 100ms")
 		synctest.Sleep(game.DefaultConfig().Countdown)
 		annClient.expect(t, "racing host=Ann members=Ann", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann")
@@ -461,8 +461,8 @@ func TestRematch(t *testing.T) {
 		room.Ready(annClient, false)
 		annClient.expect(t, "error WRONG_PHASE")
 		arrived := time.Now().Add(9 * time.Second)
-		room.Keystrokes(annClient, typed(foxText.Body, 9000), arrived, 0)
-		room.Keystrokes(bobClient, typed(foxText.Body, 9000), arrived, 0)
+		room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), arrived, 0)
+		room.Keystrokes(bobClient, bobClient.race(), typed(foxText.Body, 9000), arrived, 0)
 		annClient.take()
 		bobClient.take()
 		catClient.take()
@@ -480,12 +480,36 @@ func TestRematch(t *testing.T) {
 		catClient.expect(t, "countdown", "countdown host=Ann members=Ann,Bob,Cat", "racing host=Ann members=Ann,Bob,Cat")
 		arrived = time.Now().Add(9 * time.Second)
 		for _, c := range []*fakeClient{catClient, bobClient, annClient} {
-			room.Keystrokes(c, typed(dogText.Body, 9000), arrived, 0)
+			room.Keystrokes(c, c.race(), typed(dogText.Body, 9000), arrived, 0)
 		}
 		catClient.expect(t, "Cat finished in 9000ms", "Bob finished in 9000ms", "Ann finished in 9000ms",
 			"results Cat=1 Bob=2 Ann=3", "finished host=Ann members=Ann,Bob,Cat")
 		if len(st.saved) != 2 {
 			t.Errorf("saved %d races, want 2", len(st.saved))
 		}
+	})
+}
+
+func TestKeysFromTheLastRaceAreIgnored(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := &fakeStore{texts: []store.Text{foxText, dogText}}
+		room, annClient, bobClient := startRace(t, st)
+		lastRace := annClient.race()
+		room.Keystrokes(annClient, lastRace, typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		room.Keystrokes(bobClient, lastRace, typed(foxText.Body, 9500), time.Now().Add(9500*time.Millisecond), 0)
+		room.Ready(annClient, false)
+		annClient.take()
+
+		late := []engine.Keystroke{{Key: "x", T: 9600}}
+		room.Keystrokes(annClient, lastRace, late, time.Now(), 0)
+		annClient.expect(t)
+		synctest.Sleep(game.DefaultConfig().Countdown)
+		room.Leave(bobClient)
+		annClient.take()
+		room.Keystrokes(annClient, lastRace, late, time.Now().Add(10*time.Second), 0)
+		annClient.expect(t)
+
+		room.Keystrokes(annClient, annClient.race(), typed(dogText.Body, 9000), time.Now().Add(9*time.Second), 0)
+		annClient.expect(t, "Ann finished in 9000ms", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann")
 	})
 }

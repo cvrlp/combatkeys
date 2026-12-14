@@ -44,6 +44,7 @@ func TestDecodeClientMessageRejects(t *testing.T) {
 		"not protobuf":               {[]byte{0xff, 0xff}, errBadMessage},
 		"no body":                    {marshal(t, &racepb.ClientMessage{ProtocolVersion: ProtocolVersion}), errBadMessage},
 		"no version":                 {marshal(t, ping(0)), errUnsupportedProtocol},
+		"an older version":           {marshal(t, ping(ProtocolVersion-1)), errUnsupportedProtocol},
 		"a newer version":            {marshal(t, ping(ProtocolVersion+1)), errUnsupportedProtocol},
 		"a newer body we can't read": {marshal(t, &racepb.ClientMessage{ProtocolVersion: ProtocolVersion + 1}), errUnsupportedProtocol},
 	}

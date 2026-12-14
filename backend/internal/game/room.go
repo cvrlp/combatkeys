@@ -144,8 +144,8 @@ func (r *Room) Ready(c Client, withGhosts bool) {
 	r.do(func() { r.ready(c, withGhosts) })
 }
 
-func (r *Room) Keystrokes(c Client, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
-	r.do(func() { r.keystrokes(c, batch, arrived, rtt) })
+func (r *Room) Keystrokes(c Client, raceID string, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
+	r.do(func() { r.keystrokes(c, raceID, batch, arrived, rtt) })
 }
 
 func (r *Room) Info() (RoomInfo, error) {
@@ -373,13 +373,13 @@ func (r *Room) startRace() {
 	r.finishIfOver()
 }
 
-func (r *Room) keystrokes(c Client, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
+func (r *Room) keystrokes(c Client, raceID string, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
 	p := r.race.racerOf(c)
 	if p == nil {
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_NOT_IN_RACE, "you're not in this race"))
 		return
 	}
-	if p.done() {
+	if p.done() || raceID != r.race.id.String() {
 		return
 	}
 	if err := r.race.apply(p, batch, arrived, rtt, r.cfg); err != nil {

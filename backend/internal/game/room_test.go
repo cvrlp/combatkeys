@@ -211,7 +211,7 @@ func TestManyPlayersAtOnce(t *testing.T) {
 					t.Errorf("Join: %v", err)
 				}
 				room.Ready(c, false)
-				room.Keystrokes(c, typed("the", 0), time.Now(), 0)
+				room.Keystrokes(c, "", typed("the", 0), time.Now(), 0)
 				if info, err := room.Info(); err != nil || info.Players > cfg.MaxPlayers {
 					t.Errorf("Info = %+v, %v; want at most %d players", info, err, cfg.MaxPlayers)
 				}

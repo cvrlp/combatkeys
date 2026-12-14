@@ -30,9 +30,10 @@ export function connectToRoom(
   const listening = new AbortController();
   const samples: ClockSample[] = [];
   let playerId = "";
+  let raceId = "";
 
   const batcher = createKeystrokeBatcher((keystrokes) =>
-    send({ case: "keystrokeBatch", value: { keystrokes } }),
+    send({ case: "keystrokeBatch", value: { raceId, keystrokes } }),
   );
 
   function send(body: ClientBody) {
@@ -65,6 +66,7 @@ export function connectToRoom(
         return;
       case "countdown":
         batcher.discard();
+        raceId = body.value.raceId;
         break;
       case "error":
         if (NOT_IN_ROOM.includes(body.value.code)) socket.close();

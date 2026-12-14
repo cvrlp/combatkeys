@@ -51,6 +51,7 @@ message Keystroke {
 
 message KeystrokeBatch {
   repeated Keystroke keystrokes = 1;
+  string race_id = 2;
 }
 
 message Leave {}

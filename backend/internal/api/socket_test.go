@@ -157,7 +157,7 @@ func (p *racer) waitFor(t *testing.T, wanted func(*racepb.ServerMessage) bool) *
 func (p *racer) typeTheRace(t *testing.T, gapMs int64) {
 	t.Helper()
 	countdown := p.waitFor(t, func(m *racepb.ServerMessage) bool { return m.GetCountdown() != nil }).GetCountdown()
-	batch := &racepb.KeystrokeBatch{}
+	batch := &racepb.KeystrokeBatch{RaceId: countdown.GetRaceId()}
 	for _, k := range typePerfectly(countdown.GetText(), gapMs) {
 		batch.Keystrokes = append(batch.Keystrokes, &racepb.Keystroke{Key: k.Key, T: uint32(k.T)})
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
 )
 
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 var (
 	errBadMessage          = errors.New("bad message")

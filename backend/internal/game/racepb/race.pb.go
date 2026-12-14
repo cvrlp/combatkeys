@@ -715,6 +715,7 @@ func (x *Keystroke) GetT() uint32 {
 type KeystrokeBatch struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Keystrokes    []*Keystroke           `protobuf:"bytes,1,rep,name=keystrokes,proto3" json:"keystrokes,omitempty"`
+	RaceId        string                 `protobuf:"bytes,2,opt,name=race_id,json=raceId,proto3" json:"race_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -754,6 +755,13 @@ func (x *KeystrokeBatch) GetKeystrokes() []*Keystroke {
 		return x.Keystrokes
 	}
 	return nil
+}
+
+func (x *KeystrokeBatch) GetRaceId() string {
+	if x != nil {
+		return x.RaceId
+	}
+	return ""
 }
 
 type Leave struct {
@@ -1545,11 +1553,12 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"withGhosts\"+\n" +
 	"\tKeystroke\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\f\n" +
-	"\x01t\x18\x02 \x01(\rR\x01t\"O\n" +
+	"\x01t\x18\x02 \x01(\rR\x01t\"h\n" +
 	"\x0eKeystrokeBatch\x12=\n" +
 	"\n" +
 	"keystrokes\x18\x01 \x03(\v2\x1d.combatkeys.race.v1.KeystrokeR\n" +
-	"keystrokes\"\a\n" +
+	"keystrokes\x12\x17\n" +
+	"\arace_id\x18\x02 \x01(\tR\x06raceId\"\a\n" +
 	"\x05Leave\"c\n" +
 	"\aWelcome\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +

@@ -139,11 +139,11 @@ func (c *socket) handle(m *racepb.ClientMessage, arrived time.Time) error {
 	case *racepb.ClientMessage_Ready:
 		c.inRoom(func(r *Room) { r.Ready(c, body.Ready.GetWithGhosts()) })
 	case *racepb.ClientMessage_KeystrokeBatch:
-		keys := body.KeystrokeBatch.GetKeystrokes()
+		raceID, keys := body.KeystrokeBatch.GetRaceId(), body.KeystrokeBatch.GetKeystrokes()
 		if len(keys) > c.cfg.MaxBatchEvents {
 			return violation("too many keystrokes in one message")
 		}
-		c.inRoom(func(r *Room) { r.Keystrokes(c, toKeystrokes(keys), arrived, time.Duration(c.rtt.Load())) })
+		c.inRoom(func(r *Room) { r.Keystrokes(c, raceID, toKeystrokes(keys), arrived, time.Duration(c.rtt.Load())) })
 	case *racepb.ClientMessage_Leave:
 		c.inRoom(c.leave)
 	}
