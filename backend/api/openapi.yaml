@@ -113,6 +113,37 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/words:
+    get:
+      operationId: getWords
+      summary: Random words for a time or words test
+      security: []
+      parameters:
+        - name: mode
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/WordMode"
+        - name: length
+          in: query
+          required: true
+          description: >
+            Seconds for a time test (15, 30 or 60), or words for a words test
+            (10, 25 or 50).
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The words, and the seed that gives the same words again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordTest"
+        "400":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/results:
     post:
       operationId: submitResult
@@ -371,6 +402,29 @@ components:
         license:
           type: string
           enum: [public-domain, original]
+
+    WordMode:
+      type: string
+      enum: [time, words]
+
+    WordTest:
+      type: object
+      additionalProperties: false
+      required: [mode, length, seed, words]
+      properties:
+        mode:
+          $ref: "#/components/schemas/WordMode"
+        length:
+          type: integer
+        seed:
+          type: integer
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
+        words:
+          type: array
+          items:
+            type: string
 
     Keystroke:
       type: object

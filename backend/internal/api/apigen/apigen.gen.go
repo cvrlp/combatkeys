@@ -114,6 +114,24 @@ func (e TextLicense) Valid() bool {
 	}
 }
 
+// Defines values for WordMode.
+const (
+	WordModeTime  WordMode = "time"
+	WordModeWords WordMode = "words"
+)
+
+// Valid indicates whether the value is a known member of the WordMode enum.
+func (e WordMode) Valid() bool {
+	switch e {
+	case WordModeTime:
+		return true
+	case WordModeWords:
+		return true
+	default:
+		return false
+	}
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    ErrorCode `json:"code"`
@@ -194,6 +212,17 @@ type UpdateMe struct {
 	Nickname     *string `json:"nickname,omitempty"`
 }
 
+// WordMode defines model for WordMode.
+type WordMode string
+
+// WordTest defines model for WordTest.
+type WordTest struct {
+	Length int      `json:"length"`
+	Mode   WordMode `json:"mode"`
+	Seed   uint32   `json:"seed"`
+	Words  []string `json:"words"`
+}
+
 // ListMyResultsParams defines parameters for ListMyResults.
 type ListMyResultsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -208,6 +237,14 @@ type SubmitResultParams struct {
 type GetRandomTextParams struct {
 	// Exclude A text id to avoid, usually the one just typed.
 	Exclude *string `form:"exclude,omitempty" json:"exclude,omitempty"`
+}
+
+// GetWordsParams defines parameters for GetWords.
+type GetWordsParams struct {
+	Mode WordMode `form:"mode" json:"mode"`
+
+	// Length Seconds for a time test (15, 30 or 60), or words for a words test (10, 25 or 50).
+	Length int `form:"length" json:"length"`
 }
 
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
@@ -254,6 +291,9 @@ type ServerInterface interface {
 	// GetRandomText A random active text
 	// (GET /v1/texts/random)
 	GetRandomText(w http.ResponseWriter, r *http.Request, params GetRandomTextParams)
+	// GetWords Random words for a time or words test
+	// (GET /v1/words)
+	GetWords(w http.ResponseWriter, r *http.Request, params GetWordsParams)
 	// OpenRaceSocket Open the race WebSocket
 	// (GET /v1/ws)
 	OpenRaceSocket(w http.ResponseWriter, r *http.Request)
@@ -517,6 +557,52 @@ func (siw *ServerInterfaceWrapper) GetRandomText(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetWords operation middleware
+func (siw *ServerInterfaceWrapper) GetWords(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWordsParams
+
+	// ------------- Required query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "length" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "length", r.URL.Query(), &params.Length, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "length"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "length", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWords(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // OpenRaceSocket operation middleware
 func (siw *ServerInterfaceWrapper) OpenRaceSocket(w http.ResponseWriter, r *http.Request) {
 
@@ -658,6 +744,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me", wrapper.UpdateMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me/results", wrapper.ListMyResults)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/rooms", wrapper.CreateRoom)

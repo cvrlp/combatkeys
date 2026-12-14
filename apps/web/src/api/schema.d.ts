@@ -94,6 +94,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Random words for a time or words test */
+        get: operations["getWords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/results": {
         parameters: {
             query?: never;
@@ -232,6 +249,15 @@ export interface components {
             source: string;
             /** @enum {string} */
             license: "public-domain" | "original";
+        };
+        /** @enum {string} */
+        WordMode: "time" | "words";
+        WordTest: {
+            mode: components["schemas"]["WordMode"];
+            length: number;
+            /** Format: uint32 */
+            seed: number;
+            words: string[];
         };
         Keystroke: {
             key: string;
@@ -447,6 +473,32 @@ export interface operations {
                 };
             };
             503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWords: {
+        parameters: {
+            query: {
+                mode: components["schemas"]["WordMode"];
+                /** @description Seconds for a time test (15, 30 or 60), or words for a words test (10, 25 or 50). */
+                length: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The words, and the seed that gives the same words again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordTest"];
+                };
+            };
+            400: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };
