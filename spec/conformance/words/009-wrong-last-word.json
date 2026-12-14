@@ -1,0 +1,15 @@
+{
+  "name": "a wrong last word ends at space",
+  "rulesVersion": 2,
+  "words": ["hi", "yo"],
+  "limitMs": 0,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": "y", "t": 300 },
+    { "key": "a", "t": 400 }, { "key": " ", "t": 500 }
+  ],
+  "expected": {
+    "typed": ["hi", "ya"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 6, "correctKeystrokes": 5, "durationMs": 500,
+    "wpm": 72, "rawWpm": 144, "accuracy": 0.8333, "progress": 1
+  }
+}

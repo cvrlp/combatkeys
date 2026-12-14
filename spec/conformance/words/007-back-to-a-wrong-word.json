@@ -1,0 +1,16 @@
+{
+  "name": "backspace returns to a wrong word",
+  "rulesVersion": 2,
+  "words": ["hi", "there"],
+  "limitMs": 0,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "o", "t": 100 }, { "key": " ", "t": 200 }, { "key": "Backspace", "t": 300 },
+    { "key": "Backspace", "t": 400 }, { "key": "i", "t": 500 }, { "key": " ", "t": 600 }, { "key": "t", "t": 700 },
+    { "key": "h", "t": 800 }, { "key": "e", "t": 900 }, { "key": "r", "t": 1000 }, { "key": "e", "t": 1100 }
+  ],
+  "expected": {
+    "typed": ["hi", "there"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 10, "correctKeystrokes": 9, "durationMs": 1100,
+    "wpm": 87.27, "rawWpm": 109.09, "accuracy": 0.9, "progress": 1
+  }
+}

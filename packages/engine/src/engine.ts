@@ -65,9 +65,13 @@ export function applyKey(state: EngineState, event: KeystrokeEvent): EngineState
   };
 }
 
-function wordsPerMinute(characters: number, durationMs: number): number {
+export function wordsPerMinute(characters: number, durationMs: number): number {
   if (durationMs === 0) return 0;
   return characters / 5 / (durationMs / 60_000);
+}
+
+export function ratio(part: number, whole: number): number {
+  return whole === 0 ? 0 : part / whole;
 }
 
 export function computeStats(state: EngineState): Stats {
@@ -75,7 +79,7 @@ export function computeStats(state: EngineState): Stats {
     durationMs: state.durationMs,
     wpm: wordsPerMinute(state.correctLength, state.durationMs),
     rawWpm: wordsPerMinute(state.totalKeystrokes, state.durationMs),
-    accuracy: state.totalKeystrokes === 0 ? 0 : state.correctKeystrokes / state.totalKeystrokes,
-    progress: state.text.length === 0 ? 0 : state.correctLength / state.text.length,
+    accuracy: ratio(state.correctKeystrokes, state.totalKeystrokes),
+    progress: ratio(state.correctLength, state.text.length),
   };
 }

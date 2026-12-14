@@ -1,0 +1,16 @@
+{
+  "name": "a fixed mistake still costs accuracy",
+  "rulesVersion": 2,
+  "words": ["hi", "there"],
+  "limitMs": 0,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "o", "t": 100 }, { "key": "Backspace", "t": 200 }, { "key": "i", "t": 300 },
+    { "key": " ", "t": 400 }, { "key": "t", "t": 500 }, { "key": "h", "t": 600 }, { "key": "e", "t": 700 },
+    { "key": "r", "t": 800 }, { "key": "e", "t": 900 }
+  ],
+  "expected": {
+    "typed": ["hi", "there"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 9, "correctKeystrokes": 8, "durationMs": 900,
+    "wpm": 106.67, "rawWpm": 120, "accuracy": 0.8889, "progress": 1
+  }
+}

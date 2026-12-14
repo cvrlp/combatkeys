@@ -1,0 +1,15 @@
+{
+  "name": "space before a letter does nothing",
+  "rulesVersion": 2,
+  "words": ["hi", "a"],
+  "limitMs": 0,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": " ", "t": 300 },
+    { "key": "a", "t": 400 }
+  ],
+  "expected": {
+    "typed": ["hi", "a"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 4, "correctKeystrokes": 4, "durationMs": 400,
+    "wpm": 120, "rawWpm": 120, "accuracy": 1, "progress": 1
+  }
+}

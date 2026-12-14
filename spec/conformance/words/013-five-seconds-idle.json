@@ -1,0 +1,14 @@
+{
+  "name": "exactly five idle seconds is still fine",
+  "rulesVersion": 2,
+  "words": ["hi", "there"],
+  "limitMs": 15000,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": "t", "t": 10000 }
+  ],
+  "expected": {
+    "typed": ["hi", "t"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 4, "correctKeystrokes": 4, "durationMs": 15000,
+    "wpm": 3.2, "rawWpm": 3.2, "accuracy": 1, "progress": 1
+  }
+}

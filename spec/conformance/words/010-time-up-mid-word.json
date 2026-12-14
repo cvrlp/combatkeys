@@ -1,0 +1,15 @@
+{
+  "name": "time runs out in the middle of a word",
+  "rulesVersion": 2,
+  "words": ["hi", "there", "a"],
+  "limitMs": 15000,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": "t", "t": 300 },
+    { "key": "h", "t": 14000 }
+  ],
+  "expected": {
+    "typed": ["hi", "th"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 5, "correctKeystrokes": 5, "durationMs": 15000,
+    "wpm": 4, "rawWpm": 4, "accuracy": 1, "progress": 1
+  }
+}

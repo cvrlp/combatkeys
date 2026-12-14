@@ -1,0 +1,15 @@
+{
+  "name": "space skips the rest of the word",
+  "rulesVersion": 2,
+  "words": ["there", "hi"],
+  "limitMs": 0,
+  "events": [
+    { "key": "t", "t": 0 }, { "key": "h", "t": 100 }, { "key": " ", "t": 200 }, { "key": "h", "t": 300 },
+    { "key": "i", "t": 400 }
+  ],
+  "expected": {
+    "typed": ["th", "hi"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 5, "correctKeystrokes": 4, "durationMs": 400,
+    "wpm": 60, "rawWpm": 150, "accuracy": 0.8, "progress": 1
+  }
+}

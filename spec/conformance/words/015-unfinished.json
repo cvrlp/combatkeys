@@ -1,0 +1,15 @@
+{
+  "name": "an unfinished words test",
+  "rulesVersion": 2,
+  "words": ["hi", "there"],
+  "limitMs": 0,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 200 }, { "key": "t", "t": 300 },
+    { "key": "h", "t": 400 }
+  ],
+  "expected": {
+    "typed": ["hi", "th"], "finished": false, "abandoned": false,
+    "totalKeystrokes": 5, "correctKeystrokes": 5, "durationMs": 400,
+    "wpm": 150, "rawWpm": 150, "accuracy": 1, "progress": 0.5
+  }
+}

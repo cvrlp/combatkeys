@@ -1,0 +1,14 @@
+{
+  "name": "the last word doesn't end a timed test",
+  "rulesVersion": 2,
+  "words": ["hi"],
+  "limitMs": 15000,
+  "events": [
+    { "key": "h", "t": 0 }, { "key": "i", "t": 100 }, { "key": " ", "t": 14000 }
+  ],
+  "expected": {
+    "typed": ["hi"], "finished": true, "abandoned": false,
+    "totalKeystrokes": 2, "correctKeystrokes": 2, "durationMs": 15000,
+    "wpm": 1.6, "rawWpm": 1.6, "accuracy": 1, "progress": 1
+  }
+}
