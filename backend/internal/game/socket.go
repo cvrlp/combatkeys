@@ -72,6 +72,11 @@ func (c *socket) Send(m *racepb.ServerMessage) {
 	}
 }
 
+func (c *socket) Kick(m *racepb.ServerMessage) {
+	c.Send(m)
+	c.stop(websocket.CloseError{Code: websocket.StatusNormalClosure, Reason: m.GetError().GetMessage()})
+}
+
 func (c *socket) greet() error {
 	timeout := time.AfterFunc(c.cfg.HelloTimeout, func() { c.stop(violation("no Hello in time")) })
 	defer timeout.Stop()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime/debug"
 	"slices"
 	"time"
 
@@ -28,6 +29,7 @@ type Member struct {
 
 type Client interface {
 	Send(m *racepb.ServerMessage)
+	Kick(m *racepb.ServerMessage)
 }
 
 type Store interface {
@@ -93,6 +95,7 @@ func NewPublicRoom(code string, st Store, cfg Config, log *slog.Logger) *Room {
 
 func (r *Room) Run() {
 	defer close(r.closed)
+	defer r.containCrash()
 	r.idle = time.NewTimer(r.cfg.IdleTimeout)
 	r.wait = time.NewTimer(r.cfg.QuickRaceWait)
 	r.wait.Stop()
@@ -120,16 +123,27 @@ func (r *Room) Run() {
 	}
 }
 
+func (r *Room) containCrash() {
+	reason := recover()
+	if reason == nil {
+		return
+	}
+	r.log.Error("a room crashed", "panic", reason, "stack", string(debug.Stack()))
+	for _, s := range r.seats {
+		s.client.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_ROOM_NOT_FOUND, "this room has closed"))
+	}
+}
+
 func (r *Room) Code() string {
 	return r.code
 }
 
 func (r *Room) Join(m Member, c Client) error {
-	reply := make(chan error, 1)
-	if !r.do(func() { reply <- r.join(m, c) }) {
+	err, ok := ask(r, func() error { return r.join(m, c) })
+	if !ok {
 		return ErrRoomClosed
 	}
-	return <-reply
+	return err
 }
 
 func (r *Room) Leave(c Client) {
@@ -149,18 +163,18 @@ func (r *Room) Keystrokes(c Client, raceID string, batch []engine.Keystroke, arr
 }
 
 func (r *Room) Info() (RoomInfo, error) {
-	reply := make(chan RoomInfo, 1)
-	if !r.do(func() {
-		reply <- RoomInfo{Code: r.code, Players: len(r.seats), MaxPlayers: r.cfg.MaxPlayers}
-	}) {
+	info, ok := ask(r, func() RoomInfo {
+		return RoomInfo{Code: r.code, Players: len(r.seats), MaxPlayers: r.cfg.MaxPlayers}
+	})
+	if !ok {
 		return RoomInfo{}, ErrRoomClosed
 	}
-	return <-reply, nil
+	return info, nil
 }
 
 func (r *Room) HasSpace() bool {
-	reply := make(chan bool, 1)
-	return r.do(func() { reply <- r.hasSpace() }) && <-reply
+	free, ok := ask(r, r.hasSpace)
+	return ok && free
 }
 
 func (r *Room) do(command func()) bool {
@@ -172,11 +186,24 @@ func (r *Room) do(command func()) bool {
 	}
 }
 
+func ask[T any](r *Room, question func() T) (answer T, ok bool) {
+	reply := make(chan T, 1)
+	if !r.do(func() { reply <- question() }) {
+		return answer, false
+	}
+	select {
+	case answer = <-reply:
+		return answer, true
+	case <-r.closed:
+		return answer, false
+	}
+}
+
 func (r *Room) join(m Member, c Client) error {
 	i := slices.IndexFunc(r.seats, func(s seat) bool { return s.PlayerID == m.PlayerID })
 	if i >= 0 {
 		old := r.seats[i].client
-		old.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_REPLACED, "this room was opened in another tab"))
+		old.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_REPLACED, "this room was opened in another tab"))
 		r.race.drop(old)
 		r.seats[i] = seat{Member: m, client: c}
 	} else {

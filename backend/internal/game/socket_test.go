@@ -40,6 +40,13 @@ func openTab(t *testing.T, svc *game.Service, m game.Member) *tab {
 
 func openTabWith(ctx context.Context, t *testing.T, svc *game.Service, m game.Member, onPing func(context.Context, []byte) bool) *tab {
 	t.Helper()
+	b := openSilentTab(ctx, t, svc, m, onPing)
+	go b.listen(t)
+	return b
+}
+
+func openSilentTab(ctx context.Context, t *testing.T, svc *game.Service, m game.Member, onPing func(context.Context, []byte) bool) *tab {
+	t.Helper()
 	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
@@ -67,21 +74,22 @@ func openTabWith(ctx context.Context, t *testing.T, svc *game.Service, m game.Me
 		t.Fatalf("Dial: %v", err)
 	}
 	b.conn = conn
-	go func() {
-		for {
-			_, data, err := conn.Read(context.Background())
-			if err != nil {
-				b.closed <- err
-				return
-			}
-			m := &racepb.ServerMessage{}
-			if err := proto.Unmarshal(data, m); err != nil {
-				t.Errorf("unreadable server message: %v", err)
-			}
-			b.Send(m)
-		}
-	}()
 	return b
+}
+
+func (b *tab) listen(t *testing.T) {
+	for {
+		_, data, err := b.conn.Read(context.Background())
+		if err != nil {
+			b.closed <- err
+			return
+		}
+		m := &racepb.ServerMessage{}
+		if err := proto.Unmarshal(data, m); err != nil {
+			t.Errorf("unreadable server message: %v", err)
+		}
+		b.Send(m)
+	}
 }
 
 func (b *tab) sendFrame(t *testing.T, kind websocket.MessageType, data []byte) {
@@ -450,6 +458,40 @@ func TestAClosedTabLeavesItsRoom(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAReplacedTabIsDisconnected(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newService(game.DefaultConfig())
+		code := createRoom(t, svc)
+		oldTab, newTab := openTab(t, svc, ann), openTab(t, svc, ann)
+		oldTab.enter(t, code)
+		newTab.send(t, hello(), joinRoom(code))
+
+		oldTab.expect(t, "error REPLACED")
+		oldTab.expectClosed(t, websocket.StatusNormalClosure, "this room was opened in another tab")
+		newTab.expect(t, "welcome Ann", "waiting host=Ann members=Ann")
+		newTab.expectOpen(t)
+		if open := svc.OpenSockets(); open != 1 {
+			t.Errorf("the service still holds %d sockets, want only the new tab's", open)
+		}
+	})
+}
+
+func TestAReplacedConnectionThatWentQuietIsForgotten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newService(game.DefaultConfig())
+		code := createRoom(t, svc)
+		lostTab, newTab := openSilentTab(t.Context(), t, svc, ann, nil), openTab(t, svc, ann)
+		lostTab.send(t, hello(), joinRoom(code))
+		synctest.Wait()
+		newTab.enter(t, code)
+
+		synctest.Sleep(5 * time.Second)
+		if open := svc.OpenSockets(); open != 1 {
+			t.Errorf("the service still holds %d sockets, want only the new tab's", open)
+		}
+	})
 }
 
 func TestAConnectionThatStopsAnsweringIsClosed(t *testing.T) {

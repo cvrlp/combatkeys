@@ -48,6 +48,7 @@ type fakeStore struct {
 	averageErr error
 	pickErr    error
 	saveErr    error
+	bug        bool
 	queries    []store.RecordingQuery
 	saved      []store.NewRace
 }
@@ -58,9 +59,18 @@ func (s *fakeStore) setTexts(texts ...store.Text) {
 	s.texts = texts
 }
 
+func (s *fakeStore) setBug(bug bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.bug = bug
+}
+
 func (s *fakeStore) RandomText(_ context.Context, excludeID string) (store.Text, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.bug {
+		panic("a bug in this room")
+	}
 	if len(s.texts) == 0 {
 		return store.Text{}, store.ErrNotFound
 	}
@@ -100,6 +110,7 @@ type fakeClient struct {
 	mu       sync.Mutex
 	messages []*racepb.ServerMessage
 	raceID   string
+	kicked   bool
 }
 
 func (c *fakeClient) Send(m *racepb.ServerMessage) {
@@ -109,6 +120,20 @@ func (c *fakeClient) Send(m *racepb.ServerMessage) {
 	if m.GetCountdown() != nil {
 		c.raceID = m.GetCountdown().GetRaceId()
 	}
+}
+
+func (c *fakeClient) Kick(m *racepb.ServerMessage) {
+	c.Send(m)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.kicked = true
+}
+
+func (c *fakeClient) wasKicked() bool {
+	synctest.Wait()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.kicked
 }
 
 func (c *fakeClient) race() string {

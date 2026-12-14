@@ -1,6 +1,7 @@
 package game_test
 
 import (
+	"bytes"
 	"errors"
 	"log/slog"
 	"strings"
@@ -57,6 +58,55 @@ func TestAnIdleRoomMakesSpaceForANewOne(t *testing.T) {
 			t.Errorf("RoomInfo of a closed room: err = %v, want ErrRoomNotFound", err)
 		}
 		createRoom(t, svc)
+	})
+}
+
+func TestACrashClosesOnlyItsRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := game.DefaultConfig()
+		cfg.MaxRooms = 2
+		st := &fakeStore{texts: []store.Text{foxText}}
+		var logs bytes.Buffer
+		svc := game.NewService(st, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+		enter := func(code string, m game.Member) (*game.Room, *fakeClient) {
+			t.Helper()
+			c := &fakeClient{}
+			room, err := svc.Join(code, m, c)
+			if err != nil {
+				t.Fatalf("%s joining %s: %v", m.Nickname, code, err)
+			}
+			t.Cleanup(func() { room.Leave(c) })
+			return room, c
+		}
+		crashing, healthy := createRoom(t, svc), createRoom(t, svc)
+		room, annClient := enter(crashing, ann)
+		_, bobClient := enter(crashing, bob)
+		otherRoom, catClient := enter(healthy, cat)
+		annClient.take()
+		bobClient.take()
+		catClient.take()
+
+		st.setBug(true)
+		room.Ready(annClient, false)
+		for name, c := range map[string]*fakeClient{"Ann": annClient, "Bob": bobClient} {
+			c.expect(t, "error ROOM_NOT_FOUND")
+			if !c.wasKicked() {
+				t.Errorf("%s is still connected to the room that crashed", name)
+			}
+		}
+		for _, want := range []string{"level=ERROR", "a bug in this room", "room=" + crashing, "startCountdown"} {
+			if !strings.Contains(logs.String(), want) {
+				t.Errorf("the logs don't say %q:\n%s", want, logs.String())
+			}
+		}
+		if _, err := svc.RoomInfo(crashing); !errors.Is(err, game.ErrRoomNotFound) {
+			t.Errorf("RoomInfo of the room that crashed: err = %v, want ErrRoomNotFound", err)
+		}
+		createRoom(t, svc)
+
+		st.setBug(false)
+		otherRoom.Ready(catClient, false)
+		catClient.expect(t, "countdown", "countdown host=Cat members=Cat")
 	})
 }
 

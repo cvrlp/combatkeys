@@ -68,6 +68,9 @@ func TestSamePlayerAgainReplacesTheOldClient(t *testing.T) {
 
 		newTab := join(t, room, ann)
 		oldTab.expect(t, "error REPLACED")
+		if !oldTab.wasKicked() {
+			t.Error("the old tab is still connected")
+		}
 		newTab.expect(t, "waiting host=Ann members=Ann,Bob")
 		bobClient.expect(t, "waiting host=Ann members=Ann,Bob")
 
@@ -266,6 +269,27 @@ func TestRoomNobodyJoinsCloses(t *testing.T) {
 		synctest.Wait()
 		if _, err := room.Info(); !errors.Is(err, game.ErrRoomClosed) {
 			t.Errorf("Info: err = %v, want ErrRoomClosed", err)
+		}
+	})
+}
+
+type buggyClient struct{}
+
+func (buggyClient) Send(*racepb.ServerMessage) { panic("a bug in this room") }
+
+func (buggyClient) Kick(*racepb.ServerMessage) {}
+
+func TestJoiningARoomThatCrashes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room := startRoom(t, game.DefaultConfig(), &fakeStore{})
+		if err := room.Join(ann, buggyClient{}); !errors.Is(err, game.ErrRoomClosed) {
+			t.Errorf("Join: err = %v, want ErrRoomClosed", err)
+		}
+		if _, err := room.Info(); !errors.Is(err, game.ErrRoomClosed) {
+			t.Errorf("Info: err = %v, want ErrRoomClosed", err)
+		}
+		if room.HasSpace() {
+			t.Error("HasSpace = true for a room that crashed")
 		}
 	})
 }
