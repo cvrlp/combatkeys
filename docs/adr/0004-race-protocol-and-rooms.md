@@ -1,6 +1,6 @@
 # 4. The race protocol and rooms
 
-**Status:** Accepted
+**Status:** Accepted. [ADR 7](0007-rejoining-and-shutdown.md) changes three of its consequences: losing the connection, restarting the server, and a panic in one room.
 
 ## Context
 
