@@ -1,4 +1,4 @@
-import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, toBinary } from "@bufbuild/protobuf";
 import { test as base, expect, type Page } from "@playwright/test";
 import {
   ErrorCode,
@@ -15,14 +15,14 @@ import {
   ghostMarks,
   members,
   passage,
+  pretendServer,
   seedRecordings,
+  type ServerBody,
   waitForStart,
 } from "./helpers";
 
 const FIND = "**/v1/quick-race";
 const SOCKET = /\/v1\/ws$/;
-
-type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
 
 const test = base.extend<{ rival: Page }>({
   rival: async ({ browser }, provide) => {
@@ -53,18 +53,6 @@ async function expectWaiting(page: Page, people: number) {
   await expect(page.getByTestId("ghosts-join-in")).toHaveText(/^[1-5]s$/);
   await expect(members(page)).toHaveCount(4);
   await expect(page.getByRole("cell", { name: "open", exact: true })).toHaveCount(4 - people);
-}
-
-async function pretendServer(page: Page) {
-  let send: (data: Buffer) => void = () => {};
-  await page.routeWebSocket(SOCKET, (socket) => {
-    socket.connectToServer();
-    send = (data) => socket.send(data);
-  });
-  return (body: ServerBody) => {
-    const message = create(ServerMessageSchema, { body });
-    send(Buffer.from(toBinary(ServerMessageSchema, message)));
-  };
 }
 
 test("a lone visitor races three ghosts, and Esc starts another race", async ({ page }) => {
@@ -331,6 +319,40 @@ test("leaving a quick race and coming back starts a new one", async ({ page }) =
   await flag(page).click();
   await expectWaiting(page, 1);
 });
+
+test("an update while waiting looks for another race", async ({ page }) => {
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/v1/quick-race")) asked++;
+  });
+  const send = await pretendServer(page);
+  await enterQuickRace(page);
+  await expectWaiting(page, 1);
+  send({ case: "error", value: { code: ErrorCode.RESTARTING } });
+  await expect.poll(() => asked).toBe(2);
+  await expectWaiting(page, 1);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+for (const { when, code, text } of [
+  {
+    when: "an update",
+    code: ErrorCode.RESTARTING,
+    text: "The site is being updated. Try again in a minute.",
+  },
+  { when: "a room that's gone", code: ErrorCode.ROOM_NOT_FOUND, text: "This room has closed." },
+]) {
+  test(`${when} after a quick race keeps the standings`, async ({ page }) => {
+    const send = await pretendServer(page);
+    await enterQuickRace(page);
+    await finishRace(page);
+    send({ case: "error", value: { code } });
+    await expect(notice(page)).toHaveText(text);
+    await expect(page.getByTestId("race-results")).toBeVisible();
+    await page.getByRole("button", { name: "Race again" }).click();
+    await expectWaiting(page, 1);
+  });
+}
 
 test("a quick race in a second tab closes the first", async ({ page }) => {
   await enterQuickRace(page);

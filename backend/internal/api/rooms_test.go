@@ -96,3 +96,12 @@ func TestQuickRaceWhenTheServerIsFull(t *testing.T) {
 	createRoom(t, srv, client)
 	wantError(t, doWith(t, client, http.MethodPost, srv.URL+"/v1/quick-race", nil, nil), http.StatusServiceUnavailable, apigen.ErrorCodeServerFull)
 }
+
+func TestNoNewRacesDuringADrain(t *testing.T) {
+	t.Parallel()
+	srv := newDrainedAPI(t)
+	client := newGuest(t, srv)
+	for _, path := range []string{"/v1/rooms", "/v1/quick-race"} {
+		wantError(t, doWith(t, client, http.MethodPost, srv.URL+path, nil, nil), http.StatusServiceUnavailable, apigen.ErrorCodeServerRestarting)
+	}
+}

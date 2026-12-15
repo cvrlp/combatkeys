@@ -33,3 +33,14 @@ func TestReadyz(t *testing.T) {
 	res = do(t, srv, http.MethodGet, "/readyz", nil, nil)
 	wantError(t, res, http.StatusServiceUnavailable, apigen.ErrorCodeNotReady)
 }
+
+func TestReadyzDuringADrain(t *testing.T) {
+	t.Parallel()
+	srv := newDrainedAPI(t)
+
+	res := do(t, srv, http.MethodGet, "/readyz", nil, nil)
+	wantError(t, res, http.StatusServiceUnavailable, apigen.ErrorCodeNotReady)
+	if res := do(t, srv, http.MethodGet, "/healthz", nil, nil); res.StatusCode != http.StatusOK {
+		t.Errorf("/healthz: status %d, want 200", res.StatusCode)
+	}
+}

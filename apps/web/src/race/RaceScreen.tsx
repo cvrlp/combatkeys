@@ -12,6 +12,10 @@ const PHASE_NAME: Record<RacePhase, string> = {
   [RacePhase.FINISHED]: "finished",
 };
 
+export const UPDATING = "The site is being updated. Try again in a minute.";
+
+export const STANDINGS_STAY = [ErrorCode.RESTARTING, ErrorCode.ROOM_NOT_FOUND];
+
 const WARNING: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.REJECTED_KEYSTROKES]:
     "Your keystrokes were rejected, so this race doesn't count for you.",
@@ -19,6 +23,8 @@ const WARNING: Partial<Record<ErrorCode, string>> = {
     "You didn't type for 30 seconds, so this race doesn't count for you.",
   [ErrorCode.AWAY_TOO_LONG]:
     "You were away for more than 15 seconds, so this race doesn't count for you.",
+  [ErrorCode.RESTARTING]: UPDATING,
+  [ErrorCode.ROOM_NOT_FOUND]: "This room has closed.",
 };
 
 interface RaceScreenProps {

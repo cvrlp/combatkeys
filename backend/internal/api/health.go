@@ -13,6 +13,10 @@ func (s *server) GetHealthz(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *server) GetReadyz(w http.ResponseWriter, r *http.Request) {
+	if s.games.Draining() {
+		writeError(w, http.StatusServiceUnavailable, apigen.ErrorCodeNotReady, "the server is restarting")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if err := s.store.Ping(ctx); err != nil {

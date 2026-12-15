@@ -1,4 +1,6 @@
+import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { expect, request, type Page, type WebSocketRoute } from "@playwright/test";
+import { ServerMessageSchema } from "../src/race/gen/combatkeys/race/v1/race_pb";
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
 
@@ -44,6 +46,20 @@ export async function breakableConnection(page: Page) {
     freeze: () => {
       for (const connection of open) connection.frozen = true;
     },
+  };
+}
+
+export type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
+
+export async function pretendServer(page: Page) {
+  let send: (data: Buffer) => void = () => {};
+  await page.routeWebSocket(/\/v1\/ws$/, (socket) => {
+    socket.connectToServer();
+    send = (data) => socket.send(data);
+  });
+  return (body: ServerBody) => {
+    const message = create(ServerMessageSchema, { body });
+    send(Buffer.from(toBinary(ServerMessageSchema, message)));
   };
 }
 

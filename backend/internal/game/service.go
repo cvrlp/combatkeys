@@ -3,6 +3,8 @@ package game
 import (
 	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/google/uuid"
@@ -19,6 +21,9 @@ type Service struct {
 	mu          sync.Mutex
 	connections map[uuid.UUID]int
 	sockets     map[*socket]struct{}
+	open        map[*Room]struct{}
+	draining    bool
+	stopped     bool
 
 	quickMu sync.Mutex
 	quick   *Room
@@ -32,11 +37,12 @@ func NewService(st Store, cfg Config, log *slog.Logger) *Service {
 		log:         log,
 		connections: make(map[uuid.UUID]int),
 		sockets:     make(map[*socket]struct{}),
+		open:        make(map[*Room]struct{}),
 	}
 }
 
 func (s *Service) CreatePrivateRoom(host uuid.UUID) (string, error) {
-	room, err := s.open(func(code string) *Room { return NewRoom(code, host, s.store, s.cfg, s.log) })
+	room, err := s.openRoom(func(code string) *Room { return NewRoom(code, host, s.store, s.cfg, s.log) })
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +53,7 @@ func (s *Service) QuickRace() (RoomInfo, error) {
 	s.quickMu.Lock()
 	defer s.quickMu.Unlock()
 	if s.quick == nil || !s.quick.HasSpace() {
-		room, err := s.open(func(code string) *Room { return NewPublicRoom(code, s.store, s.cfg, s.log) })
+		room, err := s.openRoom(func(code string) *Room { return NewPublicRoom(code, s.store, s.cfg, s.log) })
 		if err != nil {
 			return RoomInfo{}, err
 		}
@@ -56,7 +62,12 @@ func (s *Service) QuickRace() (RoomInfo, error) {
 	return s.quick.Info()
 }
 
-func (s *Service) open(newRoom func(code string) *Room) (*Room, error) {
+func (s *Service) openRoom(newRoom func(code string) *Room) (*Room, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.draining {
+		return nil, ErrDraining
+	}
 	for range codeAttempts {
 		code := NewRoomCode()
 		room := newRoom(code)
@@ -68,9 +79,11 @@ func (s *Service) open(newRoom func(code string) *Room) (*Room, error) {
 			return nil, err
 		}
 		s.log.Info("room created", "room", code, "kind", room.kind())
+		s.open[room] = struct{}{}
 		go func() {
 			room.Run()
 			s.rooms.Remove(code)
+			s.closed(room)
 			s.log.Info("room closed", "room", code)
 		}()
 		return room, nil
@@ -125,10 +138,27 @@ func (s *Service) socketsOf(playerID uuid.UUID) []*socket {
 	return open
 }
 
-func (s *Service) addSocket(c *socket) {
+func (s *Service) closed(room *Room) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	delete(s.open, room)
+}
+
+func (s *Service) openRooms() []*Room {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.draining = true
+	return slices.Collect(maps.Keys(s.open))
+}
+
+func (s *Service) addSocket(c *socket) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped {
+		return false
+	}
 	s.sockets[c] = struct{}{}
+	return true
 }
 
 func (s *Service) removeSocket(c *socket) {

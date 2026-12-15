@@ -12,6 +12,7 @@ interface RaceLobbyProps {
   view: RaceView;
   me: string | null;
   maxPlayers: number;
+  closed: boolean;
   withGhosts: boolean;
   onGhostsChange: (withGhosts: boolean) => void;
   onStart: () => void;
@@ -21,6 +22,7 @@ export function RaceLobby({
   view,
   me,
   maxPlayers,
+  closed,
   withGhosts,
   onGhostsChange,
   onStart,
@@ -28,6 +30,33 @@ export function RaceLobby({
   const { code, members, hostId, results } = view;
   const host = members.find((member) => member.playerId === hostId);
   const myPlacing = results?.find((placing) => placing.playerId === me);
+
+  const actions = !closed && (
+    <>
+      {hostId === me && (
+        <div className="mr-3 max-[28rem]:basis-full">
+          <GhostSwitch on={withGhosts} onChange={onGhostsChange} />
+        </div>
+      )}
+      <CopyLink link={`${window.location.origin}/r/${code}`} />
+      {hostId === me ? (
+        <Button
+          look="primary"
+          icon={results ? "refresh" : "play"}
+          data-testid={results ? "rematch" : "start-race"}
+          onClick={onStart}
+        >
+          {results ? "Rematch" : "Start race"}
+        </Button>
+      ) : (
+        <p className="text-sm text-muted">
+          {results
+            ? "Waiting for the host to start a rematch."
+            : `Waiting for ${host?.nickname ?? "the host"} to start.`}
+        </p>
+      )}
+    </>
+  );
 
   return (
     <LobbyLayout
@@ -38,32 +67,7 @@ export function RaceLobby({
           <Readout label="room" value={code} testId="room-code" />
         )
       }
-      actions={
-        <>
-          {hostId === me && (
-            <div className="mr-3 max-[28rem]:basis-full">
-              <GhostSwitch on={withGhosts} onChange={onGhostsChange} />
-            </div>
-          )}
-          <CopyLink link={`${window.location.origin}/r/${code}`} />
-          {hostId === me ? (
-            <Button
-              look="primary"
-              icon={results ? "refresh" : "play"}
-              data-testid={results ? "rematch" : "start-race"}
-              onClick={onStart}
-            >
-              {results ? "Rematch" : "Start race"}
-            </Button>
-          ) : (
-            <p className="text-sm text-muted">
-              {results
-                ? "Waiting for the host to start a rematch."
-                : `Waiting for ${host?.nickname ?? "the host"} to start.`}
-            </p>
-          )}
-        </>
-      }
+      actions={actions}
     >
       {results ? (
         <Standings members={members} me={me} placings={results} />

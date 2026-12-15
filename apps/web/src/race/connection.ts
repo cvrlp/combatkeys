@@ -29,6 +29,7 @@ const NO_WAY_BACK = [
   ErrorCode.ROOM_FULL,
   ErrorCode.REPLACED,
   ErrorCode.UNSUPPORTED_PROTOCOL,
+  ErrorCode.RESTARTING,
 ];
 
 export function connectToRoom(

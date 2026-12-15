@@ -32,6 +32,7 @@ const (
 	ErrorCodeNotReady              ErrorCode = "not_ready"
 	ErrorCodeRoomNotFound          ErrorCode = "room_not_found"
 	ErrorCodeServerFull            ErrorCode = "server_full"
+	ErrorCodeServerRestarting      ErrorCode = "server_restarting"
 	ErrorCodeTextNotFound          ErrorCode = "text_not_found"
 	ErrorCodeTooManyConnections    ErrorCode = "too_many_connections"
 	ErrorCodeUnsupportedMediaType  ErrorCode = "unsupported_media_type"
@@ -69,6 +70,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeRoomNotFound:
 		return true
 	case ErrorCodeServerFull:
+		return true
+	case ErrorCodeServerRestarting:
 		return true
 	case ErrorCodeTextNotFound:
 		return true

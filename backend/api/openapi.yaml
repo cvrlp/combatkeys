@@ -360,6 +360,7 @@ components:
             - no_texts
             - room_not_found
             - server_full
+            - server_restarting
             - forbidden_origin
             - too_many_connections
             - internal

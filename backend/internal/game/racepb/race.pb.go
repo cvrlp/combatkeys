@@ -92,6 +92,7 @@ const (
 	ErrorCode_ERROR_CODE_INTERNAL             ErrorCode = 10
 	ErrorCode_ERROR_CODE_STOPPED_TYPING       ErrorCode = 11
 	ErrorCode_ERROR_CODE_AWAY_TOO_LONG        ErrorCode = 12
+	ErrorCode_ERROR_CODE_RESTARTING           ErrorCode = 13
 )
 
 // Enum value maps for ErrorCode.
@@ -110,6 +111,7 @@ var (
 		10: "ERROR_CODE_INTERNAL",
 		11: "ERROR_CODE_STOPPED_TYPING",
 		12: "ERROR_CODE_AWAY_TOO_LONG",
+		13: "ERROR_CODE_RESTARTING",
 	}
 	ErrorCode_value = map[string]int32{
 		"ERROR_CODE_UNSPECIFIED":          0,
@@ -125,6 +127,7 @@ var (
 		"ERROR_CODE_INTERNAL":             10,
 		"ERROR_CODE_STOPPED_TYPING":       11,
 		"ERROR_CODE_AWAY_TOO_LONG":        12,
+		"ERROR_CODE_RESTARTING":           13,
 	}
 )
 
@@ -1717,7 +1720,7 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x12RACE_PHASE_WAITING\x10\x01\x12\x18\n" +
 	"\x14RACE_PHASE_COUNTDOWN\x10\x02\x12\x15\n" +
 	"\x11RACE_PHASE_RACING\x10\x03\x12\x17\n" +
-	"\x13RACE_PHASE_FINISHED\x10\x04*\x85\x03\n" +
+	"\x13RACE_PHASE_FINISHED\x10\x04*\xa0\x03\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12#\n" +
@@ -1732,7 +1735,8 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x13ERROR_CODE_INTERNAL\x10\n" +
 	"\x12\x1d\n" +
 	"\x19ERROR_CODE_STOPPED_TYPING\x10\v\x12\x1c\n" +
-	"\x18ERROR_CODE_AWAY_TOO_LONG\x10\fB:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
+	"\x18ERROR_CODE_AWAY_TOO_LONG\x10\f\x12\x19\n" +
+	"\x15ERROR_CODE_RESTARTING\x10\rB:Z8github.com/cvrlp/combatkeys/backend/internal/game/racepbb\x06proto3"
 
 var (
 	file_combatkeys_race_v1_race_proto_rawDescOnce sync.Once

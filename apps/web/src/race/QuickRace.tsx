@@ -9,7 +9,7 @@ import { onRestartRequest } from "@/typing/restartRequest";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { forgetRace, keepRace, keptRace } from "./keptRace";
 import { QuickRaceLobby } from "./QuickRaceLobby";
-import { RaceScreen } from "./RaceScreen";
+import { RaceScreen, STANDINGS_STAY } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
 
 const MAX_TRIES = 3;
@@ -98,7 +98,10 @@ function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
   const missed =
     closed &&
     waiting &&
-    (error?.code === ErrorCode.ROOM_FULL || error?.code === ErrorCode.ROOM_NOT_FOUND);
+    (error?.code === ErrorCode.ROOM_FULL ||
+      error?.code === ErrorCode.ROOM_NOT_FOUND ||
+      error?.code === ErrorCode.RESTARTING);
+  const keepStandings = results !== null && !!error && STANDINGS_STAY.includes(error.code);
 
   useEffect(() => {
     if (phase === RacePhase.COUNTDOWN || phase === RacePhase.RACING) keepRace(found);
@@ -127,7 +130,7 @@ function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
   if (closed && error?.code === ErrorCode.UNSUPPORTED_PROTOCOL) {
     return <Alert>The site has been updated. Reload the page to race.</Alert>;
   }
-  if (closed) {
+  if (closed && !keepStandings) {
     return (
       <NoRace action="Race again" onRaceAgain={onRaceAgain}>
         {error?.code === ErrorCode.REPLACED

@@ -39,11 +39,14 @@ func (s *server) FindQuickRace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) roomError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, game.ErrServerFull) {
+	switch {
+	case errors.Is(err, game.ErrServerFull):
 		writeError(w, http.StatusServiceUnavailable, apigen.ErrorCodeServerFull, "too many rooms are open; try again in a few minutes")
-		return
+	case errors.Is(err, game.ErrDraining):
+		writeError(w, http.StatusServiceUnavailable, apigen.ErrorCodeServerRestarting, "the server is restarting; try again in a minute")
+	default:
+		s.internalError(w, r, err)
 	}
-	s.internalError(w, r, err)
 }
 
 func (s *server) GetRoom(w http.ResponseWriter, r *http.Request, code string) {

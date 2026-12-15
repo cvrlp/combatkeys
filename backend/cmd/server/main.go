@@ -20,6 +20,7 @@ import (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop)
 	err := run(ctx, os.Getenv, os.Stdout)
 	stop()
 	if err != nil {
@@ -27,6 +28,8 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+const drainTimeout = 3 * time.Minute
 
 func run(ctx context.Context, getenv func(string) string, stdout io.Writer) error {
 	cfg, err := loadConfig(getenv)
@@ -61,6 +64,11 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 
 	logger.Info("shutting down")
+	drainCtx, stopDraining := context.WithTimeout(context.WithoutCancel(ctx), drainTimeout)
+	defer stopDraining()
+	if err := games.Drain(drainCtx); err != nil {
+		logger.Warn("races were cut short", "err", err)
+	}
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

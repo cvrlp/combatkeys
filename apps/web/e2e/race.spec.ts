@@ -1,15 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ErrorCode } from "../src/race/gen/combatkeys/race/v1/race_pb";
 import {
   API,
   attribute,
   breakableConnection,
   createRoom,
   expectNoSidewaysScroll,
+  finishRace,
   members,
   openRoom,
   passage,
+  pretendServer,
   waitForStart,
 } from "./helpers";
+
+const UPDATING = "The site is being updated. Try again in a minute.";
 
 test.describe.configure({ mode: "parallel" });
 test.setTimeout(120_000);
@@ -396,3 +401,33 @@ test("the Esc hint is only shown where Esc works", async ({ page }) => {
   await createRoom(page);
   await expect(page.getByRole("contentinfo")).not.toContainText("esc");
 });
+
+test("an update closes a room that isn't racing, for good", async ({ page }) => {
+  const send = await pretendServer(page);
+  let sockets = 0;
+  page.on("websocket", () => sockets++);
+  await createRoom(page);
+  const opened = sockets;
+  send({ case: "error", value: { code: ErrorCode.RESTARTING } });
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(UPDATING);
+  await page.waitForTimeout(2000);
+  expect(sockets).toBe(opened);
+});
+
+for (const { when, code, text } of [
+  { when: "an update", code: ErrorCode.RESTARTING, text: UPDATING },
+  { when: "a room that's gone", code: ErrorCode.ROOM_NOT_FOUND, text: "This room has closed." },
+]) {
+  test(`${when} after a race keeps the standings on screen`, async ({ page }) => {
+    const send = await pretendServer(page);
+    await createRoom(page);
+    await page.getByTestId("start-race").click();
+    await finishRace(page);
+    send({ case: "error", value: { code } });
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(text);
+    await expect(page.getByTestId("race-results")).toBeVisible();
+    for (const name of ["Rematch", "Copy link"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+  });
+}

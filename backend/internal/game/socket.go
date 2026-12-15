@@ -15,7 +15,10 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
 )
 
-var errWriteTimeout = errors.New("a message took too long to send")
+var (
+	errWriteTimeout = errors.New("a message took too long to send")
+	restarting      = websocket.CloseError{Code: websocket.StatusServiceRestart, Reason: "the server is restarting"}
+)
 
 type socket struct {
 	service *Service
@@ -43,7 +46,10 @@ func (s *Service) Serve(ctx context.Context, conn *websocket.Conn, m Member) {
 		out:     make(chan *racepb.ServerMessage, s.cfg.SendBuffer),
 		stop:    stop,
 	}
-	s.addSocket(c)
+	if !s.addSocket(c) {
+		_ = conn.Close(restarting.Code, restarting.Reason)
+		return
+	}
 	defer s.removeSocket(c)
 
 	var tasks sync.WaitGroup

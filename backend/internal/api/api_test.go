@@ -37,10 +37,25 @@ func newTestServer(t *testing.T, st *store.Store, cfg api.Config) *httptest.Serv
 
 func newGameServer(t *testing.T, st *store.Store, cfg api.Config, gameCfg game.Config) *httptest.Server {
 	t.Helper()
+	return newServerWith(t, st, cfg, game.NewService(st, gameCfg, slog.New(slog.DiscardHandler)))
+}
+
+func newServerWith(t *testing.T, st *store.Store, cfg api.Config, games *game.Service) *httptest.Server {
+	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	srv := httptest.NewTLSServer(api.NewHandler(st, game.NewService(st, gameCfg, log), cfg, log))
+	srv := httptest.NewTLSServer(api.NewHandler(st, games, cfg, log))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+func newDrainedAPI(t *testing.T) *httptest.Server {
+	t.Helper()
+	st := store.New(storetest.NewDB(t))
+	games := game.NewService(st, game.DefaultConfig(), slog.New(slog.DiscardHandler))
+	if err := games.Drain(t.Context()); err != nil {
+		t.Fatalf("Drain: %v", err)
+	}
+	return newServerWith(t, st, testConfig, games)
 }
 
 func withJar(t *testing.T, srv *httptest.Server) *http.Client {

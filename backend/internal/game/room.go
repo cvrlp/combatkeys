@@ -71,6 +71,8 @@ type Room struct {
 	phase     racepb.RacePhase
 	waitUntil time.Time
 	race      *race
+	draining  bool
+	stopped   bool
 }
 
 func NewRoom(code string, creator uuid.UUID, st Store, cfg Config, log *slog.Logger) *Room {
@@ -105,7 +107,7 @@ func (r *Room) Run() {
 	r.ticks.Stop()
 	r.limit = time.NewTimer(r.cfg.MaxRaceDuration)
 	r.limit.Stop()
-	for {
+	for !r.stopped {
 		select {
 		case command := <-r.commands:
 			command()
@@ -118,7 +120,7 @@ func (r *Room) Run() {
 		case <-r.limit.C:
 			r.finishRace()
 		case <-r.idle.C:
-			return
+			r.stopped = true
 		}
 	}
 }
@@ -164,6 +166,13 @@ func (r *Room) Ready(c Client, withGhosts bool) {
 
 func (r *Room) Keystrokes(c Client, raceID string, batch []engine.Keystroke, arrived time.Time, rtt time.Duration) {
 	r.do(func() { r.keystrokes(c, raceID, batch, arrived, rtt) })
+}
+
+func (r *Room) Drain() {
+	r.do(func() {
+		r.draining = true
+		r.closeIfDrained()
+	})
 }
 
 func (r *Room) Info() (RoomInfo, error) {
@@ -429,6 +438,7 @@ func (r *Room) startRace() {
 		r.phase = racepb.RacePhase_RACE_PHASE_WAITING
 		r.releaseSeats(r.race.awayFor(0))
 		r.sendState()
+		r.closeIfDrained()
 		return
 	}
 	r.phase = racepb.RacePhase_RACE_PHASE_RACING
@@ -516,6 +526,18 @@ func (r *Room) finishRace() {
 
 	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResults{RaceResults: r.race.results(ranked)}})
 	r.sendState()
+	r.closeIfDrained()
+}
+
+func (r *Room) closeIfDrained() {
+	if !r.draining || r.raceUnderWay() {
+		return
+	}
+	for _, s := range r.seats {
+		s.client.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_RESTARTING, "the server is restarting"))
+	}
+	r.seats = nil
+	r.stopped = true
 }
 
 func (r *Room) seatOf(c Client) int {
