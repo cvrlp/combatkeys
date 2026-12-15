@@ -7,6 +7,7 @@ import { Alert, Connecting } from "@/components/Notice";
 import { isTextEntry } from "@/typing/keyboard";
 import { onRestartRequest } from "@/typing/restartRequest";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
+import { forgetRace, keepRace, keptRace } from "./keptRace";
 import { QuickRaceLobby } from "./QuickRaceLobby";
 import { RaceScreen } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
@@ -14,6 +15,8 @@ import { useRaceRoom } from "./useRaceRoom";
 const MAX_TRIES = 3;
 
 async function findRace(): Promise<Room | null> {
+  const kept = keptRace();
+  if (kept) return kept;
   try {
     const { data } = await api.POST("/v1/quick-race");
     return data ?? null;
@@ -74,8 +77,7 @@ function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
   if (!found) return <Connecting />;
   return (
     <QuickRaceRoom
-      code={found.code}
-      places={found.maxPlayers}
+      found={found}
       onMissed={onMissed}
       onRaceAgain={onRaceAgain}
     />
@@ -83,14 +85,13 @@ function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
 }
 
 interface QuickRaceRoomProps {
-  code: string;
-  places: number;
+  found: Room;
   onMissed: () => void;
   onRaceAgain: () => void;
 }
 
-function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomProps) {
-  const room = useRaceRoom(code);
+function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
+  const room = useRaceRoom(found.code);
   const { phase, results, error } = room.view;
   const closed = room.connection === "closed";
   const waiting = phase === RacePhase.UNSPECIFIED || phase === RacePhase.WAITING;
@@ -98,6 +99,11 @@ function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomPro
     closed &&
     waiting &&
     (error?.code === ErrorCode.ROOM_FULL || error?.code === ErrorCode.ROOM_NOT_FOUND);
+
+  useEffect(() => {
+    if (phase === RacePhase.COUNTDOWN || phase === RacePhase.RACING) keepRace(found);
+    return forgetRace;
+  }, [found, phase]);
 
   const reportMissed = useEffectEvent(() => onMissed());
   useEffect(() => {
@@ -132,7 +138,7 @@ function QuickRaceRoom({ code, places, onMissed, onRaceAgain }: QuickRaceRoomPro
   }
   return (
     <RaceScreen room={room} cannotStart="Couldn't start the race. Trying again...">
-      <QuickRaceLobby room={room} places={places} onRaceAgain={onRaceAgain} />
+      <QuickRaceLobby room={room} places={found.maxPlayers} onRaceAgain={onRaceAgain} />
     </RaceScreen>
   );
 }

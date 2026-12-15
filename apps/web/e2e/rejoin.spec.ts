@@ -212,6 +212,45 @@ test("the host stays the host after a break in the lobby", async ({ page: guest,
   await waitForStart(host, guest);
 });
 
+test("reloading the page keeps your place and your letters", async ({ page: host, browser }) => {
+  const { guest, text } = await startRace(host, browser);
+  const typed = passage(guest).locator("[data-status=correct]");
+  await typeTogether([host, guest], text.slice(0, 30));
+  await expect(typed).toHaveCount(30);
+  await guest.waitForTimeout(300);
+  await guest.reload();
+  await waitForStart(guest);
+  await expect(passage(guest)).toHaveAttribute("data-text", text);
+  await expect(typed).toHaveCount(30);
+
+  await guest.keyboard.type(text.slice(30), { delay: 50 });
+  await expect(guest.getByText("Waiting for the other racers")).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText("Waiting for the other racers")).toBeVisible();
+  await expect(typed).toHaveCount(text.length);
+  await host.keyboard.type(text.slice(30), { delay: 50 });
+
+  const shown = await standings(guest);
+  expect(await standings(host)).toEqual(shown);
+  expect(shown.join()).not.toContain("DNF");
+  expect(shown[0]).toContain(await nickname(guest));
+});
+
+test("a clock that steps back doesn't cost you the race", async ({ page: host, browser }) => {
+  const { guest, text } = await startRace(host, browser);
+  await guest.keyboard.type(text.slice(0, 30), { delay: 50 });
+  await guest.evaluate(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => now() - 1000;
+  });
+  await guest.keyboard.type(text.slice(30, 60), { delay: 50 });
+
+  const mark = host.getByRole("progressbar", { name: await nickname(guest) });
+  const progress = String(Math.round((60 / text.length) * 100));
+  await expect(mark).toHaveAttribute("aria-valuenow", progress);
+  await expect(guest.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
 test("a page from before an update asks for a reload", async ({ page }) => {
   const outdated = create(ServerMessageSchema, {
     body: { case: "error", value: { code: ErrorCode.UNSUPPORTED_PROTOCOL } },

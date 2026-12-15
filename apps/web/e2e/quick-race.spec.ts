@@ -14,6 +14,7 @@ import {
   finishRace,
   ghostMarks,
   members,
+  passage,
   seedRecordings,
   waitForStart,
 } from "./helpers";
@@ -244,6 +245,90 @@ test("a race that closes under way says so instead of starting another", async (
   send({ case: "error", value: { code: ErrorCode.ROOM_NOT_FOUND } });
   await expect(notice(page)).toHaveText("Connection lost.");
   await page.getByRole("button", { name: "Race again" }).click();
+  await expectWaiting(page, 1);
+});
+
+function typed(page: Page) {
+  return passage(page).locator("[data-status=correct]");
+}
+
+test("reloading a quick race brings you back to it", async ({ page }) => {
+  await enterQuickRace(page);
+  await expect(page.getByTestId("countdown")).toBeVisible({ timeout: 10_000 });
+  const text = await attribute(page, "data-text");
+  await page.reload();
+  await expect(page.getByTestId("countdown")).toBeVisible();
+  await waitForStart(page);
+  await expect(passage(page)).toHaveAttribute("data-text", text);
+
+  await page.keyboard.type(text.slice(0, 40), { delay: 60 });
+  await expect(typed(page)).toHaveCount(40);
+  await page.waitForTimeout(300);
+  const ghost = ghostMarks(page).first();
+  const before = Number(await ghost.getAttribute("aria-valuenow"));
+  expect(before).toBeGreaterThan(0);
+  await page.reload();
+  await waitForStart(page);
+  await expect(passage(page)).toHaveAttribute("data-text", text);
+  await expect(typed(page)).toHaveCount(40);
+  await expect(ghostMarks(page)).toHaveCount(3);
+  await expect
+    .poll(async () => Number(await ghost.getAttribute("aria-valuenow")))
+    .toBeGreaterThanOrEqual(before);
+
+  await page.keyboard.type(text.slice(40), { delay: 50 });
+  const rows = page.getByTestId("race-results").locator("tbody tr");
+  await expect(rows).toHaveCount(4, { timeout: 60_000 });
+  await expect(rows.filter({ hasText: "(you)" })).not.toContainText("DNF");
+  await page.reload();
+  await expectWaiting(page, 1);
+});
+
+test("coming back to a quick race too late shows how it ended", async ({ page }) => {
+  await enterQuickRace(page);
+  await waitForStart(page);
+  await page.goto("about:blank");
+  await page.waitForTimeout(16_500);
+  await page.goto("/race");
+  await expect(notice(page)).toHaveText(
+    "You were away for more than 15 seconds, so this race doesn't count for you.",
+  );
+  await expect(page.getByTestId("race-results").locator("tbody tr")).toHaveCount(4, {
+    timeout: 60_000,
+  });
+  await page.getByRole("button", { name: "Race again" }).click();
+  await expectWaiting(page, 1);
+});
+
+test("reloading after the race has closed finds a new one", async ({ page }) => {
+  await enterQuickRace(page);
+  await expect(page.getByTestId("countdown")).toBeVisible({ timeout: 10_000 });
+  let askedAgain = false;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/v1/quick-race")) askedAgain = true;
+  });
+  await page.routeWebSocket(SOCKET, (socket) => {
+    if (askedAgain) {
+      socket.connectToServer();
+      return;
+    }
+    const message = create(ServerMessageSchema, {
+      body: { case: "error", value: { code: ErrorCode.ROOM_NOT_FOUND } },
+    });
+    socket.onMessage(() => socket.send(Buffer.from(toBinary(ServerMessageSchema, message))));
+  });
+  await page.reload();
+  await expectWaiting(page, 1);
+  await expect(notice(page)).toHaveCount(0);
+});
+
+test("leaving a quick race and coming back starts a new one", async ({ page }) => {
+  await enterQuickRace(page);
+  await expect(page.getByTestId("countdown")).toBeVisible({ timeout: 10_000 });
+  await page.mouse.move(300, 300);
+  await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+  await expect(page.getByRole("heading", { name: "Typing test" })).toBeAttached();
+  await flag(page).click();
   await expectWaiting(page, 1);
 });
 
