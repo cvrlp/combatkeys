@@ -72,6 +72,25 @@ func (p participantRow) String() string {
 	return fmt.Sprintf("%s position=%s finished=%s dnf=%t", p.PlayerID, position, finished, p.DidNotFinish)
 }
 
+func participants(t *testing.T, pool *pgxpool.Pool, raceID uuid.UUID) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `
+		SELECT player_id, position, finished_at, did_not_finish FROM race_participants
+		WHERE race_id = $1 ORDER BY position NULLS LAST`, raceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[participantRow])
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := make([]string, len(found))
+	for i, p := range found {
+		lines[i] = p.String()
+	}
+	return lines
+}
+
 func TestSaveRace(t *testing.T) {
 	t.Parallel()
 	s, pool := newStore(t)
@@ -93,20 +112,7 @@ func TestSaveRace(t *testing.T) {
 		t.Errorf("race row: %s %s %s %v %v, want it to match %+v", code, kind, textID, startedAt, finishedAt, race)
 	}
 
-	rows, err := pool.Query(ctx, `
-		SELECT player_id, position, finished_at, did_not_finish FROM race_participants
-		WHERE race_id = $1 ORDER BY position NULLS LAST`, race.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	participants, err := pgx.CollectRows(rows, pgx.RowToStructByPos[participantRow])
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := make([]string, len(participants))
-	for i, p := range participants {
-		got[i] = p.String()
-	}
+	got := participants(t, pool, race.ID)
 	want := []string{
 		a.ID.String() + " position=1 finished=30s dnf=false",
 		b.ID.String() + " position=2 finished=41.5s dnf=false",
@@ -147,9 +153,11 @@ func TestSaveRaceIsAllOrNothing(t *testing.T) {
 	syncTexts(t, s, textA)
 	a := newPlayer(t, s)
 
-	race := newRace(finisher(a.ID, 1, 30_000), store.NewRaceParticipant{PlayerID: uuid.New()})
+	b := newPlayer(t, s)
+
+	race := newRace(finisher(a.ID, 1, 30_000), finisher(b.ID, 1, 41_500))
 	if err := s.SaveRace(t.Context(), race); err == nil {
-		t.Fatal("SaveRace succeeded although one participant is not a player")
+		t.Fatal("SaveRace succeeded although two racers share position 1")
 	}
 	for _, table := range []string{"races", "race_participants", "results", "keystrokes", "anticheat_jobs"} {
 		if n := countRows(t, pool, table); n != 0 {
@@ -240,6 +248,45 @@ func TestDeletePlayerLeavesTheRace(t *testing.T) {
 		if n := countRows(t, pool, table); n != 1 {
 			t.Errorf("%d rows in %s, want 1: the race and b's rows", n, table)
 		}
+	}
+}
+
+func TestSaveRaceLeavesOutADeletedPlayer(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		annPosition int
+		bobPosition int
+	}{
+		"she finished first": {1, 2},
+		"she did not finish": {0, 1},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, pool := newStore(t)
+			syncTexts(t, s, textA)
+			ann, bob := newPlayer(t, s), newPlayer(t, s)
+			annRaced := store.NewRaceParticipant{PlayerID: ann.ID}
+			if tc.annPosition != 0 {
+				annRaced = finisher(ann.ID, tc.annPosition, 30_000)
+			}
+			race := newRace(annRaced, finisher(bob.ID, tc.bobPosition, 41_500))
+			if err := s.DeletePlayer(t.Context(), ann.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			saveRace(t, s, race)
+
+			want := []string{fmt.Sprintf("%s position=%d finished=41.5s dnf=false", bob.ID, tc.bobPosition)}
+			if got := participants(t, pool, race.ID); !slices.Equal(got, want) {
+				t.Errorf("participants:\n got %q\nwant %q", got, want)
+			}
+			for table, want := range map[string]int{"results": 1, "keystrokes": 1, "anticheat_jobs": 1} {
+				if n := countRows(t, pool, table); n != want {
+					t.Errorf("%d rows in %s, want %d: Bob's", n, table, want)
+				}
+			}
+		})
 	}
 }
 

@@ -81,20 +81,21 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		})
 	}
 	if p.Position == 0 {
-		return q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
+		_, err := q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
 			RaceID:       r.ID,
-			PlayerID:     &p.PlayerID,
+			PlayerID:     p.PlayerID,
 			DidNotFinish: true,
 		})
+		return err
 	}
 
-	err := q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
+	added, err := q.CreateRaceParticipant(ctx, dbgen.CreateRaceParticipantParams{
 		RaceID:     r.ID,
-		PlayerID:   &p.PlayerID,
+		PlayerID:   p.PlayerID,
 		Position:   &position,
 		FinishedAt: &finishedAt,
 	})
-	if err != nil {
+	if err != nil || added == 0 {
 		return err
 	}
 

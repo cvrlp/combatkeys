@@ -2,9 +2,11 @@
 INSERT INTO races (id, room_code, kind, text_id, started_at, finished_at)
 VALUES ($1, $2, $3, $4, $5, $6);
 
--- name: CreateRaceParticipant :exec
+-- name: CreateRaceParticipant :execrows
 INSERT INTO race_participants (race_id, player_id, position, finished_at, did_not_finish)
-VALUES ($1, $2, $3, $4, $5);
+SELECT sqlc.arg(race_id)::uuid, players.id, sqlc.narg(position)::integer, sqlc.narg(finished_at)::timestamptz, sqlc.arg(did_not_finish)::boolean
+FROM players
+WHERE players.id = sqlc.arg(player_id);
 
 -- name: CreateGhostParticipant :exec
 INSERT INTO race_participants (race_id, is_ghost, ghost_result_id, position, finished_at, did_not_finish)

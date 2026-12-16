@@ -60,28 +60,33 @@ func (q *Queries) CreateRace(ctx context.Context, arg CreateRaceParams) error {
 	return err
 }
 
-const createRaceParticipant = `-- name: CreateRaceParticipant :exec
+const createRaceParticipant = `-- name: CreateRaceParticipant :execrows
 INSERT INTO race_participants (race_id, player_id, position, finished_at, did_not_finish)
-VALUES ($1, $2, $3, $4, $5)
+SELECT $1::uuid, players.id, $2::integer, $3::timestamptz, $4::boolean
+FROM players
+WHERE players.id = $5
 `
 
 type CreateRaceParticipantParams struct {
 	RaceID       uuid.UUID
-	PlayerID     *uuid.UUID
 	Position     *int32
 	FinishedAt   *time.Time
 	DidNotFinish bool
+	PlayerID     uuid.UUID
 }
 
-func (q *Queries) CreateRaceParticipant(ctx context.Context, arg CreateRaceParticipantParams) error {
-	_, err := q.db.Exec(ctx, createRaceParticipant,
+func (q *Queries) CreateRaceParticipant(ctx context.Context, arg CreateRaceParticipantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createRaceParticipant,
 		arg.RaceID,
-		arg.PlayerID,
 		arg.Position,
 		arg.FinishedAt,
 		arg.DidNotFinish,
+		arg.PlayerID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createRaceResult = `-- name: CreateRaceResult :one
