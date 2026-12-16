@@ -126,6 +126,12 @@ func (s *Service) Rename(playerID uuid.UUID, nickname string) {
 	}
 }
 
+func (s *Service) SignOut(playerID uuid.UUID) {
+	for _, c := range s.socketsOf(playerID) {
+		c.signOut()
+	}
+}
+
 func (s *Service) socketsOf(playerID uuid.UUID) []*socket {
 	s.mu.Lock()
 	defer s.mu.Unlock()

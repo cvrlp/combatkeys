@@ -178,6 +178,7 @@ describe("connectToRoom", () => {
     ErrorCode.REPLACED,
     ErrorCode.UNSUPPORTED_PROTOCOL,
     ErrorCode.RESTARTING,
+    ErrorCode.SIGNED_OUT,
   ])("hangs up for good when it can't be in the room: %s", (code) => {
     const { events, socket } = join();
     socket.receive({ case: "error", value: { code } });

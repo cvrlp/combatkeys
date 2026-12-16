@@ -201,6 +201,16 @@ func (c *socket) leave(r *Room) {
 	c.room = nil
 }
 
+func (c *socket) signOut() {
+	c.mu.Lock()
+	if c.room != nil {
+		c.room.Leave(c)
+		c.room = nil
+	}
+	c.mu.Unlock()
+	c.Kick(errorMessage(racepb.ErrorCode_ERROR_CODE_SIGNED_OUT, "you were signed out"))
+}
+
 func (c *socket) inRoom(act func(r *Room)) {
 	if c.room == nil {
 		c.badRequest("join a room first")

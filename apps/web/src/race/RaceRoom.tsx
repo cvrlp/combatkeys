@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Alert } from "@/components/Notice";
 import { ErrorCode } from "./gen/combatkeys/race/v1/race_pb";
 import { RaceLobby } from "./RaceLobby";
-import { RaceScreen, STANDINGS_STAY, UPDATING } from "./RaceScreen";
+import { RaceScreen, SIGNED_OUT, STANDINGS_STAY, UPDATING } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
 
 const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
@@ -13,6 +13,7 @@ const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.REPLACED]: "You opened this room in another tab.",
   [ErrorCode.UNSUPPORTED_PROTOCOL]: "The site has been updated. Reload the page to race.",
   [ErrorCode.RESTARTING]: UPDATING,
+  [ErrorCode.SIGNED_OUT]: SIGNED_OUT,
 };
 
 interface RaceRoomProps {

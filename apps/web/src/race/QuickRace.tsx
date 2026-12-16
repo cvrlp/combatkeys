@@ -9,7 +9,7 @@ import { onRestartRequest } from "@/typing/restartRequest";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { forgetRace, keepRace, keptRace } from "./keptRace";
 import { QuickRaceLobby } from "./QuickRaceLobby";
-import { RaceScreen, STANDINGS_STAY } from "./RaceScreen";
+import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
 
 const MAX_TRIES = 3;
@@ -129,6 +129,9 @@ function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
   if (missed) return <Connecting />;
   if (closed && error?.code === ErrorCode.UNSUPPORTED_PROTOCOL) {
     return <Alert>The site has been updated. Reload the page to race.</Alert>;
+  }
+  if (closed && error?.code === ErrorCode.SIGNED_OUT) {
+    return <Alert>{SIGNED_OUT}</Alert>;
   }
   if (closed && !keepStandings) {
     return (

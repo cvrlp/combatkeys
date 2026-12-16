@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -626,5 +627,67 @@ func TestServerShutdownClosesConnections(t *testing.T) {
 		tab.expectOpen(t)
 		shutDown()
 		tab.expectClosed(t, websocket.StatusGoingAway, "")
+	})
+}
+
+func TestSignOutClosesEveryConnectionOfThePlayer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cfg := game.DefaultConfig()
+		st := &fakeStore{texts: []store.Text{foxText}}
+		svc := game.NewService(st, cfg, slog.New(slog.DiscardHandler))
+		racing, lobby := createRoom(t, svc), createRoom(t, svc)
+		annRacing, annWaiting, annIdle, bobTab := openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, bob)
+		annRacing.enter(t, racing)
+		bobTab.enter(t, racing)
+		annWaiting.enter(t, lobby)
+		annIdle.send(t, hello())
+		annRacing.send(t, ready())
+		synctest.Sleep(cfg.Countdown)
+		for _, b := range []*tab{annRacing, annWaiting, annIdle, bobTab} {
+			b.take()
+		}
+
+		svc.SignOut(ann.PlayerID)
+
+		for _, b := range []*tab{annRacing, annWaiting, annIdle} {
+			b.expect(t, "error SIGNED_OUT")
+			b.expectClosed(t, websocket.StatusNormalClosure, "you were signed out")
+		}
+		bobTab.expect(t, "racing host=Bob members=Bob")
+		if open := svc.OpenSockets(); open != 1 {
+			t.Errorf("the service still holds %d sockets, want only Bob's", open)
+		}
+
+		synctest.Sleep(10 * time.Second)
+		bobTab.send(t, keystrokes(bobTab.race(), typed(foxText.Body, 9500)...))
+		synctest.Wait()
+		if len(st.saved) != 1 {
+			t.Fatalf("saved %d races, want Bob's race", len(st.saved))
+		}
+		places := map[uuid.UUID]int{}
+		for _, p := range st.saved[0].Participants {
+			places[p.PlayerID] = p.Position
+		}
+		if want := map[uuid.UUID]int{ann.PlayerID: 0, bob.PlayerID: 1}; !maps.Equal(places, want) {
+			t.Errorf("places %v, want Ann not finishing and Bob first: %v", places, want)
+		}
+	})
+}
+
+func TestSignOutLeavesOthersAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		svc := newService(game.DefaultConfig())
+		code := createRoom(t, svc)
+		annTab, bobTab := openTab(t, svc, ann), openTab(t, svc, bob)
+		annTab.send(t, hello())
+		bobTab.enter(t, code)
+		annTab.take()
+
+		svc.SignOut(ann.PlayerID)
+		svc.SignOut(uuid.New())
+
+		bobTab.expect(t)
+		bobTab.expectOpen(t)
+		annTab.expect(t, "error SIGNED_OUT")
 	})
 }
