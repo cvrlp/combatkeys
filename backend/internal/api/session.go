@@ -51,12 +51,20 @@ func (s *server) newGuestName(ctx context.Context) (string, error) {
 	return name, nil
 }
 
-func (s *server) currentPlayer(r *http.Request) (store.Player, error) {
+func sessionHash(r *http.Request) ([]byte, bool) {
 	cookie, err := r.Cookie(player.SessionCookie)
 	if err != nil {
+		return nil, false
+	}
+	return player.HashToken(cookie.Value), true
+}
+
+func (s *server) currentPlayer(r *http.Request) (store.Player, error) {
+	hash, ok := sessionHash(r)
+	if !ok {
 		return store.Player{}, store.ErrNotFound
 	}
-	return s.store.PlayerBySession(r.Context(), player.HashToken(cookie.Value), s.cfg.Now())
+	return s.store.PlayerBySession(r.Context(), hash, s.cfg.Now())
 }
 
 func (s *server) requirePlayer(w http.ResponseWriter, r *http.Request) (store.Player, bool) {

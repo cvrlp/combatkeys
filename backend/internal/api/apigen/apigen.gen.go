@@ -33,16 +33,21 @@ const (
 	ErrorCodeInvalidUsername       ErrorCode = "invalid_username"
 	ErrorCodeNameNotAllowed        ErrorCode = "name_not_allowed"
 	ErrorCodeNameTaken             ErrorCode = "name_taken"
+	ErrorCodeNoAccount             ErrorCode = "no_account"
+	ErrorCodeNoGuestResult         ErrorCode = "no_guest_result"
 	ErrorCodeNoSession             ErrorCode = "no_session"
 	ErrorCodeNoTexts               ErrorCode = "no_texts"
+	ErrorCodeNotAnAccount          ErrorCode = "not_an_account"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
 	ErrorCodeNotReady              ErrorCode = "not_ready"
 	ErrorCodeRoomNotFound          ErrorCode = "room_not_found"
 	ErrorCodeServerFull            ErrorCode = "server_full"
 	ErrorCodeServerRestarting      ErrorCode = "server_restarting"
+	ErrorCodeSignInTooOld          ErrorCode = "sign_in_too_old"
 	ErrorCodeTextNotFound          ErrorCode = "text_not_found"
 	ErrorCodeTooManyConnections    ErrorCode = "too_many_connections"
 	ErrorCodeUnsupportedMediaType  ErrorCode = "unsupported_media_type"
+	ErrorCodeWrongAccount          ErrorCode = "wrong_account"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -80,9 +85,15 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeNameTaken:
 		return true
+	case ErrorCodeNoAccount:
+		return true
+	case ErrorCodeNoGuestResult:
+		return true
 	case ErrorCodeNoSession:
 		return true
 	case ErrorCodeNoTexts:
+		return true
+	case ErrorCodeNotAnAccount:
 		return true
 	case ErrorCodeNotFinished:
 		return true
@@ -94,11 +105,15 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeServerRestarting:
 		return true
+	case ErrorCodeSignInTooOld:
+		return true
 	case ErrorCodeTextNotFound:
 		return true
 	case ErrorCodeTooManyConnections:
 		return true
 	case ErrorCodeUnsupportedMediaType:
+		return true
+	case ErrorCodeWrongAccount:
 		return true
 	default:
 		return false
@@ -213,6 +228,11 @@ type Error struct {
 // ErrorCode defines model for Error.Code.
 type ErrorCode string
 
+// GuestResultChoice defines model for GuestResultChoice.
+type GuestResultChoice struct {
+	Keep bool `json:"keep"`
+}
+
 // Keystroke defines model for Keystroke.
 type Keystroke struct {
 	Key string `json:"key"`
@@ -277,6 +297,13 @@ type Room struct {
 	Code       string `json:"code"`
 	MaxPlayers int    `json:"maxPlayers"`
 	Players    int    `json:"players"`
+}
+
+// SignedIn defines model for SignedIn.
+type SignedIn struct {
+	// GuestResult The guest's last typing test from the past hour, offered to keep. Null when nothing is offered.
+	GuestResult *Result `json:"guestResult"`
+	Player      Player  `json:"player"`
 }
 
 // Status defines model for Status.
@@ -358,6 +385,9 @@ type CreateAccountJSONRequestBody = NewAccount
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMe
 
+// SettleGuestResultJSONRequestBody defines body for SettleGuestResult for application/json ContentType.
+type SettleGuestResultJSONRequestBody = GuestResultChoice
+
 // SubmitResultJSONRequestBody defines body for SubmitResult for application/json ContentType.
 type SubmitResultJSONRequestBody = NewResult
 
@@ -381,9 +411,15 @@ type ServerInterface interface {
 	// UpdateMe Change the nickname or the ghost consent
 	// (PATCH /v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// SettleGuestResult Keep or discard the guest result offered at sign-in
+	// (POST /v1/me/guest-result)
+	SettleGuestResult(w http.ResponseWriter, r *http.Request)
 	// ListMyResults The current player's results, newest first
 	// (GET /v1/me/results)
 	ListMyResults(w http.ResponseWriter, r *http.Request, params ListMyResultsParams)
+	// SignOutEverywhere End every session of the account
+	// (POST /v1/me/sign-out-everywhere)
+	SignOutEverywhere(w http.ResponseWriter, r *http.Request)
 	// FindQuickRace Find a quick race against whoever is around
 	// (POST /v1/quick-race)
 	FindQuickRace(w http.ResponseWriter, r *http.Request)
@@ -399,6 +435,12 @@ type ServerInterface interface {
 	// CreateSession Start a guest session, or return the current one
 	// (POST /v1/session)
 	CreateSession(w http.ResponseWriter, r *http.Request)
+	// SignIn Sign in to an account
+	// (POST /v1/sign-in)
+	SignIn(w http.ResponseWriter, r *http.Request)
+	// SignOut End this browser's session
+	// (POST /v1/sign-out)
+	SignOut(w http.ResponseWriter, r *http.Request)
 	// GetRandomText A random active text
 	// (GET /v1/texts/random)
 	GetRandomText(w http.ResponseWriter, r *http.Request, params GetRandomTextParams)
@@ -506,6 +548,20 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// SettleGuestResult operation middleware
+func (siw *ServerInterfaceWrapper) SettleGuestResult(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleGuestResult(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyResults operation middleware
 func (siw *ServerInterfaceWrapper) ListMyResults(w http.ResponseWriter, r *http.Request) {
 
@@ -530,6 +586,20 @@ func (siw *ServerInterfaceWrapper) ListMyResults(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyResults(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignOutEverywhere operation middleware
+func (siw *ServerInterfaceWrapper) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignOutEverywhere(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -643,6 +713,34 @@ func (siw *ServerInterfaceWrapper) CreateSession(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignIn operation middleware
+func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignOut operation middleware
+func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignOut(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -898,6 +996,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me", wrapper.UpdateMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/account", wrapper.CreateAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sign-in", wrapper.SignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sign-out", wrapper.SignOut)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/guest-result", wrapper.SettleGuestResult)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/sign-out-everywhere", wrapper.SignOutEverywhere)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)

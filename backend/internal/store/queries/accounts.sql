@@ -25,3 +25,8 @@ SELECT EXISTS (
     WHERE kind = 'user'
       AND lower(nickname) = lower(sqlc.arg(name))
 );
+
+-- name: AccountByFirebaseUID :one
+SELECT *
+FROM players
+WHERE firebase_uid = $1;

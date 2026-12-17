@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -107,6 +108,65 @@ func (q *Queries) KeystrokesByResult(ctx context.Context, resultID uuid.UUID) ([
 	var events []byte
 	err := row.Scan(&events)
 	return events, err
+}
+
+const lastTypingTest = `-- name: LastTypingTest :one
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+FROM results
+WHERE player_id = $1
+  AND mode IN ('solo', 'time', 'words')
+  AND created_at > $2
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type LastTypingTestParams struct {
+	PlayerID uuid.UUID
+	Since    time.Time
+}
+
+func (q *Queries) LastTypingTest(ctx context.Context, arg LastTypingTestParams) (Result, error) {
+	row := q.db.QueryRow(ctx, lastTypingTest, arg.PlayerID, arg.Since)
+	var i Result
+	err := row.Scan(
+		&i.ID,
+		&i.PlayerID,
+		&i.TextID,
+		&i.Mode,
+		&i.RulesVersion,
+		&i.Wpm,
+		&i.RawWpm,
+		&i.Accuracy,
+		&i.DurationMs,
+		&i.VsGhosts,
+		&i.IdempotencyKey,
+		&i.CreatedAt,
+		&i.RaceID,
+		&i.TestLength,
+	)
+	return i, err
+}
+
+const moveResult = `-- name: MoveResult :exec
+UPDATE results
+SET player_id = $1
+WHERE results.id = $2
+  AND NOT EXISTS (
+      SELECT 1
+      FROM results AS kept
+      WHERE kept.player_id = $1
+        AND kept.idempotency_key = results.idempotency_key
+  )
+`
+
+type MoveResultParams struct {
+	PlayerID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) MoveResult(ctx context.Context, arg MoveResultParams) error {
+	_, err := q.db.Exec(ctx, moveResult, arg.PlayerID, arg.ID)
+	return err
 }
 
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one

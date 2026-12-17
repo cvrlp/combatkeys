@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,8 @@ type fakeAccounts struct {
 	revoked []string
 	deleted []string
 	meet    *sync.WaitGroup
+
+	failRevoke bool
 }
 
 var _ api.Accounts = (*fakeAccounts)(nil)
@@ -27,6 +30,12 @@ func newFakeAccounts(tokens ...string) *fakeAccounts {
 		f.users[token] = account.Identity{UID: "uid-" + token, Provider: "password", SignedInAt: time.Now()}
 	}
 	return f
+}
+
+func (f *fakeAccounts) signedIn(token, uid string, at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.users[token] = account.Identity{UID: uid, Provider: "password", SignedInAt: at}
 }
 
 func (f *fakeAccounts) Verify(_ context.Context, idToken string) (account.Identity, error) {
@@ -50,10 +59,19 @@ func (f *fakeAccounts) Verify(_ context.Context, idToken string) (account.Identi
 }
 
 func (f *fakeAccounts) RevokeSessions(_ context.Context, uid string) error {
+	if f.failRevoke {
+		return errors.New("firebase is down")
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.revoked = append(f.revoked, uid)
 	return nil
+}
+
+func (f *fakeAccounts) revokedUIDs() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.revoked)
 }
 
 func (f *fakeAccounts) DeleteUser(_ context.Context, uid string) error {

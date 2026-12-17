@@ -129,6 +129,93 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/sign-in:
+    post:
+      operationId: signIn
+      summary: Sign in to an account
+      description: >
+        Needs a Firebase ID token. Starts a new session for the account and ends
+        the one the session cookie held. If that session was a guest's, the
+        guest's last typing test from the past hour is offered, to keep or
+        discard with POST /v1/me/guest-result.
+      security:
+        - firebase: []
+        - session: []
+          firebase: []
+      responses:
+        "200":
+          description: The account, with a new session cookie set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignedIn"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/sign-out:
+    post:
+      operationId: signOut
+      summary: End this browser's session
+      security:
+        - {}
+        - session: []
+      responses:
+        "204":
+          description: The session ended, and the session cookie cleared.
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me/guest-result:
+    post:
+      operationId: settleGuestResult
+      summary: Keep or discard the guest result offered at sign-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestResultChoice"
+      responses:
+        "204":
+          description: Kept or discarded.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me/sign-out-everywhere:
+    post:
+      operationId: signOutEverywhere
+      summary: End every session of the account
+      description: >
+        Needs a Firebase ID token from a sign-in in the last 5 minutes. Ends
+        every session, signs the account out of Firebase and closes its race
+        connections.
+      security:
+        - session: []
+          firebase: []
+      responses:
+        "204":
+          description: Signed out everywhere, and the session cookie cleared.
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/usernames/{name}:
     get:
       operationId: checkUsername
@@ -419,6 +506,11 @@ components:
             - invalid_firebase_token
             - account_exists
             - already_signed_in
+            - no_account
+            - not_an_account
+            - wrong_account
+            - sign_in_too_old
+            - no_guest_result
             - no_session
             - text_not_found
             - body_too_large
@@ -482,6 +574,29 @@ components:
           type: string
           enum: [invalid, not_allowed, taken]
           nullable: true
+
+    SignedIn:
+      type: object
+      additionalProperties: false
+      required: [player, guestResult]
+      properties:
+        player:
+          $ref: "#/components/schemas/Player"
+        guestResult:
+          description: >
+            The guest's last typing test from the past hour, offered to keep.
+            Null when nothing is offered.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Result"
+
+    GuestResultChoice:
+      type: object
+      additionalProperties: false
+      required: [keep]
+      properties:
+        keep:
+          type: boolean
 
     UpdateMe:
       type: object

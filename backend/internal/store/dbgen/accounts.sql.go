@@ -11,6 +11,28 @@ import (
 	"github.com/google/uuid"
 )
 
+const accountByFirebaseUID = `-- name: AccountByFirebaseUID :one
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at
+FROM players
+WHERE firebase_uid = $1
+`
+
+func (q *Queries) AccountByFirebaseUID(ctx context.Context, firebaseUid *string) (Player, error) {
+	row := q.db.QueryRow(ctx, accountByFirebaseUID, firebaseUid)
+	var i Player
+	err := row.Scan(
+		&i.ID,
+		&i.Nickname,
+		&i.Kind,
+		&i.GhostConsent,
+		&i.GhostConsentAt,
+		&i.CreatedAt,
+		&i.FirebaseUID,
+		&i.NameChangedAt,
+	)
+	return i, err
+}
+
 const deletePlayerSessions = `-- name: DeletePlayerSessions :exec
 DELETE FROM sessions
 WHERE player_id = $1

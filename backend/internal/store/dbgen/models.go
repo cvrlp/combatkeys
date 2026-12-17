@@ -84,10 +84,11 @@ type Result struct {
 }
 
 type Session struct {
-	TokenHash []byte
-	PlayerID  uuid.UUID
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	TokenHash     []byte
+	PlayerID      uuid.UUID
+	CreatedAt     time.Time
+	ExpiresAt     time.Time
+	GuestResultID *uuid.UUID
 }
 
 type Text struct {

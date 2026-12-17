@@ -12,19 +12,46 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearGuestResult = `-- name: ClearGuestResult :exec
+UPDATE sessions
+SET guest_result_id = NULL
+WHERE token_hash = $1
+`
+
+func (q *Queries) ClearGuestResult(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, clearGuestResult, tokenHash)
+	return err
+}
+
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (token_hash, player_id, expires_at)
-VALUES ($1, $2, $3)
+INSERT INTO sessions (token_hash, player_id, expires_at, guest_result_id)
+VALUES ($1, $2, $3, $4)
 `
 
 type CreateSessionParams struct {
-	TokenHash []byte
-	PlayerID  uuid.UUID
-	ExpiresAt time.Time
+	TokenHash     []byte
+	PlayerID      uuid.UUID
+	ExpiresAt     time.Time
+	GuestResultID *uuid.UUID
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession, arg.TokenHash, arg.PlayerID, arg.ExpiresAt)
+	_, err := q.db.Exec(ctx, createSession,
+		arg.TokenHash,
+		arg.PlayerID,
+		arg.ExpiresAt,
+		arg.GuestResultID,
+	)
+	return err
+}
+
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM sessions
+WHERE token_hash = $1
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
 	return err
 }
 
@@ -54,5 +81,25 @@ func (q *Queries) PlayerBySession(ctx context.Context, arg PlayerBySessionParams
 		&i.FirebaseUID,
 		&i.NameChangedAt,
 	)
+	return i, err
+}
+
+const takeGuestResult = `-- name: TakeGuestResult :one
+SELECT player_id, guest_result_id
+FROM sessions
+WHERE token_hash = $1
+  AND guest_result_id IS NOT NULL
+FOR UPDATE
+`
+
+type TakeGuestResultRow struct {
+	PlayerID      uuid.UUID
+	GuestResultID *uuid.UUID
+}
+
+func (q *Queries) TakeGuestResult(ctx context.Context, tokenHash []byte) (TakeGuestResultRow, error) {
+	row := q.db.QueryRow(ctx, takeGuestResult, tokenHash)
+	var i TakeGuestResultRow
+	err := row.Scan(&i.PlayerID, &i.GuestResultID)
 	return i, err
 }

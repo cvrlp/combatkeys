@@ -70,3 +70,47 @@ func (s *Store) CreateAccount(ctx context.Context, guestID uuid.UUID, a NewAccou
 func (s *Store) NameTaken(ctx context.Context, name string) (bool, error) {
 	return s.queries.NameTaken(ctx, name)
 }
+
+func (s *Store) AccountByFirebaseUID(ctx context.Context, uid string) (Player, error) {
+	p, err := s.queries.AccountByFirebaseUID(ctx, &uid)
+	return p, notFound(err)
+}
+
+func (s *Store) LastGuestResult(ctx context.Context, guestID uuid.UUID, since time.Time) (Result, error) {
+	r, err := s.queries.LastTypingTest(ctx, dbgen.LastTypingTestParams{PlayerID: guestID, Since: since})
+	return r, notFound(err)
+}
+
+func (s *Store) StartSession(ctx context.Context, playerID uuid.UUID, tokenHash []byte, expiresAt time.Time, guestResultID *uuid.UUID) error {
+	return s.queries.CreateSession(ctx, dbgen.CreateSessionParams{
+		TokenHash:     tokenHash,
+		PlayerID:      playerID,
+		ExpiresAt:     expiresAt,
+		GuestResultID: guestResultID,
+	})
+}
+
+func (s *Store) EndSession(ctx context.Context, tokenHash []byte) error {
+	return s.queries.DeleteSession(ctx, tokenHash)
+}
+
+func (s *Store) EndAllSessions(ctx context.Context, playerID uuid.UUID) error {
+	return s.queries.DeletePlayerSessions(ctx, playerID)
+}
+
+func (s *Store) SettleGuestResult(ctx context.Context, tokenHash []byte, keep bool) error {
+	err := s.inTx(ctx, func(q *dbgen.Queries) error {
+		offer, err := q.TakeGuestResult(ctx, tokenHash)
+		if err != nil {
+			return err
+		}
+		if keep {
+			err := q.MoveResult(ctx, dbgen.MoveResultParams{PlayerID: offer.PlayerID, ID: *offer.GuestResultID})
+			if err != nil {
+				return err
+			}
+		}
+		return q.ClearGuestResult(ctx, tokenHash)
+	})
+	return notFound(err)
+}

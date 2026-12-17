@@ -29,3 +29,23 @@ LIMIT $2;
 SELECT events
 FROM keystrokes
 WHERE result_id = $1;
+
+-- name: LastTypingTest :one
+SELECT *
+FROM results
+WHERE player_id = sqlc.arg(player_id)
+  AND mode IN ('solo', 'time', 'words')
+  AND created_at > sqlc.arg(since)
+ORDER BY created_at DESC, id DESC
+LIMIT 1;
+
+-- name: MoveResult :exec
+UPDATE results
+SET player_id = sqlc.arg(player_id)
+WHERE results.id = sqlc.arg(id)
+  AND NOT EXISTS (
+      SELECT 1
+      FROM results AS kept
+      WHERE kept.player_id = sqlc.arg(player_id)
+        AND kept.idempotency_key = results.idempotency_key
+  );
