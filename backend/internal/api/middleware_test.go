@@ -50,8 +50,8 @@ func TestCORS(t *testing.T) {
 	if got := h.Get("Access-Control-Allow-Headers"); !strings.Contains(got, "Idempotency-Key") || !strings.Contains(got, "Authorization") {
 		t.Errorf("Allow-Headers %q, want it to include Idempotency-Key and Authorization", got)
 	}
-	if got := h.Get("Access-Control-Allow-Methods"); !strings.Contains(got, "PATCH") || !strings.Contains(got, "DELETE") {
-		t.Errorf("Allow-Methods %q, want it to include PATCH and DELETE", got)
+	if got := h.Get("Access-Control-Allow-Methods"); !strings.Contains(got, "PUT") || !strings.Contains(got, "PATCH") || !strings.Contains(got, "DELETE") {
+		t.Errorf("Allow-Methods %q, want it to include PUT, PATCH and DELETE", got)
 	}
 	if got := h.Get("Access-Control-Max-Age"); got != "600" {
 		t.Errorf("Max-Age %q, want 600", got)
