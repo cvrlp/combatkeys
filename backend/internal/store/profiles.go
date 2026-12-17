@@ -1,12 +1,28 @@
 package store
 
-import "context"
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
+)
+
+type Details struct{ Bio, GitHub, X, Website *string }
+
+type RecentForm struct {
+	Tests    int
+	WPM      float64
+	Accuracy float64
+}
 
 type Profile struct {
 	Player         Player
+	Details        Details
 	TestsCompleted int
 	SecondsTyping  int
 	Best           []Result
+	Recent         *RecentForm
 }
 
 func (s *Store) Profile(ctx context.Context, name string) (Profile, error) {
@@ -22,10 +38,36 @@ func (s *Store) Profile(ctx context.Context, name string) (Profile, error) {
 	if err != nil {
 		return Profile{}, err
 	}
-	return Profile{
+	recent, err := s.queries.RecentForm(ctx, p.ID)
+	if err != nil {
+		return Profile{}, err
+	}
+	profile := Profile{
 		Player:         p,
+		Details:        Details{Bio: p.Bio, GitHub: p.Github, X: p.XUsername, Website: p.Website},
 		TestsCompleted: int(totals.TestsCompleted),
 		SecondsTyping:  int(totals.SecondsTyping),
 		Best:           best,
-	}, nil
+	}
+	if recent.Tests > 0 {
+		profile.Recent = &RecentForm{Tests: int(recent.Tests), WPM: recent.Wpm, Accuracy: recent.Accuracy}
+	}
+	return profile, nil
+}
+
+func (s *Store) SetDetails(ctx context.Context, playerID uuid.UUID, d Details) error {
+	n, err := s.queries.SetDetails(ctx, dbgen.SetDetailsParams{
+		ID:        playerID,
+		Bio:       d.Bio,
+		Github:    d.GitHub,
+		XUsername: d.X,
+		Website:   d.Website,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

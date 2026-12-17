@@ -3,6 +3,7 @@ package player
 import (
 	_ "embed"
 	"strings"
+	"unicode"
 )
 
 //go:embed blocked_anywhere.txt
@@ -38,6 +39,15 @@ func Blocked(name string) bool {
 			if blockedWords[reading] {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func BlockedText(text string) bool {
+	for _, word := range strings.FieldsFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if Blocked(word) {
+			return true
 		}
 	}
 	return false

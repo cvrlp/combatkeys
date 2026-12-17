@@ -154,6 +154,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the account's bio and links
+         * @description Replaces all four. An empty string clears one. The bio is trimmed, and a pasted GitHub or X link is reduced to the username. Guests get 403.
+         */
+        put: operations["setDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/sign-out-everywhere": {
         parameters: {
             query?: never;
@@ -362,7 +382,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "invalid_bio" | "bio_not_allowed" | "invalid_github" | "invalid_x" | "invalid_website" | "link_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
             message: string;
         };
         Player: {
@@ -462,12 +482,39 @@ export interface components {
             name: string;
             /** Format: date-time */
             createdAt: string;
+            bio: string | null;
+            /** @description The GitHub username. Link to https://github.com/{github}. */
+            github: string | null;
+            /** @description The X username. Link to https://x.com/{x}. */
+            x: string | null;
+            /** @description A full https link. */
+            website: string | null;
             /** @description Saved passages, time tests and words tests. Races don't count. */
             testsCompleted: number;
             /** @description Every saved result's duration added up, races included, rounded down. */
             secondsTyping: number;
             /** @description The best time or words test of each length, by WPM, then accuracy, then the earliest. */
             best: components["schemas"]["Result"][];
+            /** @description Averages over the newest 10 passages, time tests and words tests. Null when there are none. */
+            recent: components["schemas"]["RecentForm"] | null;
+        };
+        RecentForm: {
+            /** @description How many tests the averages cover, from 1 to 10. */
+            tests: number;
+            /** Format: double */
+            wpm: number;
+            /** Format: double */
+            accuracy: number;
+        };
+        Details: {
+            /** @description Up to 250 characters on up to 5 lines, printable ASCII and line breaks. */
+            bio: string;
+            /** @description A GitHub username, 1 to 39 letters, digits or single hyphens. A leading @ or a pasted github.com link is accepted. */
+            github: string;
+            /** @description An X username, 1 to 15 letters, digits or underscores. A leading @ or a pasted x.com or twitter.com link is accepted. */
+            x: string;
+            /** @description An https link of up to 200 characters. */
+            website: string;
         };
         Room: {
             code: string;
@@ -727,6 +774,34 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Details"];
+            };
+        };
+        responses: {
+            /** @description The details as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Details"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

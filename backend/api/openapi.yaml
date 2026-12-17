@@ -205,6 +205,36 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/me/details:
+    put:
+      operationId: setDetails
+      summary: Set the account's bio and links
+      description: >
+        Replaces all four. An empty string clears one. The bio is trimmed,
+        and a pasted GitHub or X link is reduced to the username. Guests get
+        403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Details"
+      responses:
+        "200":
+          description: The details as saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Details"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/me/sign-out-everywhere:
     post:
       operationId: signOutEverywhere
@@ -561,6 +591,12 @@ components:
             - sign_in_too_old
             - no_guest_result
             - player_not_found
+            - invalid_bio
+            - bio_not_allowed
+            - invalid_github
+            - invalid_x
+            - invalid_website
+            - link_not_allowed
             - no_session
             - text_not_found
             - body_too_large
@@ -799,13 +835,28 @@ components:
     Profile:
       type: object
       additionalProperties: false
-      required: [name, createdAt, testsCompleted, secondsTyping, best]
+      required: [name, createdAt, bio, github, x, website, testsCompleted, secondsTyping, best, recent]
       properties:
         name:
           type: string
         createdAt:
           type: string
           format: date-time
+        bio:
+          type: string
+          nullable: true
+        github:
+          type: string
+          nullable: true
+          description: The GitHub username. Link to https://github.com/{github}.
+        x:
+          type: string
+          nullable: true
+          description: The X username. Link to https://x.com/{x}.
+        website:
+          type: string
+          nullable: true
+          description: A full https link.
         testsCompleted:
           type: integer
           description: Saved passages, time tests and words tests. Races don't count.
@@ -819,6 +870,52 @@ components:
             then the earliest.
           items:
             $ref: "#/components/schemas/Result"
+        recent:
+          description: >
+            Averages over the newest 10 passages, time tests and words tests.
+            Null when there are none.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/RecentForm"
+
+    RecentForm:
+      type: object
+      additionalProperties: false
+      required: [tests, wpm, accuracy]
+      properties:
+        tests:
+          type: integer
+          description: How many tests the averages cover, from 1 to 10.
+        wpm:
+          type: number
+          format: double
+        accuracy:
+          type: number
+          format: double
+
+    Details:
+      type: object
+      additionalProperties: false
+      required: [bio, github, x, website]
+      properties:
+        bio:
+          type: string
+          description: >
+            Up to 250 characters on up to 5 lines, printable ASCII and line
+            breaks.
+        github:
+          type: string
+          description: >
+            A GitHub username, 1 to 39 letters, digits or single hyphens. A
+            leading @ or a pasted github.com link is accepted.
+        x:
+          type: string
+          description: >
+            An X username, 1 to 15 letters, digits or underscores. A leading @
+            or a pasted x.com or twitter.com link is accepted.
+        website:
+          type: string
+          description: An https link of up to 200 characters.
 
     Room:
       type: object

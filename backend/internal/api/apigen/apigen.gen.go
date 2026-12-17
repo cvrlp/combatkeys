@@ -20,17 +20,23 @@ const (
 	ErrorCodeAbandoned             ErrorCode = "abandoned"
 	ErrorCodeAccountExists         ErrorCode = "account_exists"
 	ErrorCodeAlreadySignedIn       ErrorCode = "already_signed_in"
+	ErrorCodeBioNotAllowed         ErrorCode = "bio_not_allowed"
 	ErrorCodeBodyTooLarge          ErrorCode = "body_too_large"
 	ErrorCodeCaptchaFailed         ErrorCode = "captcha_failed"
 	ErrorCodeForbiddenOrigin       ErrorCode = "forbidden_origin"
 	ErrorCodeImplausibleResult     ErrorCode = "implausible_result"
 	ErrorCodeInternal              ErrorCode = "internal"
+	ErrorCodeInvalidBio            ErrorCode = "invalid_bio"
 	ErrorCodeInvalidEvents         ErrorCode = "invalid_events"
 	ErrorCodeInvalidFirebaseToken  ErrorCode = "invalid_firebase_token"
+	ErrorCodeInvalidGithub         ErrorCode = "invalid_github"
 	ErrorCodeInvalidIdempotencyKey ErrorCode = "invalid_idempotency_key"
 	ErrorCodeInvalidNickname       ErrorCode = "invalid_nickname"
 	ErrorCodeInvalidRequest        ErrorCode = "invalid_request"
 	ErrorCodeInvalidUsername       ErrorCode = "invalid_username"
+	ErrorCodeInvalidWebsite        ErrorCode = "invalid_website"
+	ErrorCodeInvalidX              ErrorCode = "invalid_x"
+	ErrorCodeLinkNotAllowed        ErrorCode = "link_not_allowed"
 	ErrorCodeNameChangeTooSoon     ErrorCode = "name_change_too_soon"
 	ErrorCodeNameNotAllowed        ErrorCode = "name_not_allowed"
 	ErrorCodeNameTaken             ErrorCode = "name_taken"
@@ -61,6 +67,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeAlreadySignedIn:
 		return true
+	case ErrorCodeBioNotAllowed:
+		return true
 	case ErrorCodeBodyTooLarge:
 		return true
 	case ErrorCodeCaptchaFailed:
@@ -71,9 +79,13 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeInternal:
 		return true
+	case ErrorCodeInvalidBio:
+		return true
 	case ErrorCodeInvalidEvents:
 		return true
 	case ErrorCodeInvalidFirebaseToken:
+		return true
+	case ErrorCodeInvalidGithub:
 		return true
 	case ErrorCodeInvalidIdempotencyKey:
 		return true
@@ -82,6 +94,12 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidRequest:
 		return true
 	case ErrorCodeInvalidUsername:
+		return true
+	case ErrorCodeInvalidWebsite:
+		return true
+	case ErrorCodeInvalidX:
+		return true
+	case ErrorCodeLinkNotAllowed:
 		return true
 	case ErrorCodeNameChangeTooSoon:
 		return true
@@ -225,6 +243,21 @@ func (e WordMode) Valid() bool {
 	}
 }
 
+// Details defines model for Details.
+type Details struct {
+	// Bio Up to 250 characters on up to 5 lines, printable ASCII and line breaks.
+	Bio string `json:"bio"`
+
+	// Github A GitHub username, 1 to 39 letters, digits or single hyphens. A leading @ or a pasted github.com link is accepted.
+	Github string `json:"github"`
+
+	// Website An https link of up to 200 characters.
+	Website string `json:"website"`
+
+	// X An X username, 1 to 15 letters, digits or underscores. A leading @ or a pasted x.com or twitter.com link is accepted.
+	X string `json:"x"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    ErrorCode `json:"code"`
@@ -275,14 +308,36 @@ type PlayerKind string
 type Profile struct {
 	// Best The best time or words test of each length, by WPM, then accuracy, then the earliest.
 	Best      []Result  `json:"best"`
+	Bio       *string   `json:"bio"`
 	CreatedAt time.Time `json:"createdAt"`
-	Name      string    `json:"name"`
+
+	// Github The GitHub username. Link to https://github.com/{github}.
+	Github *string `json:"github"`
+	Name   string  `json:"name"`
+
+	// Recent Averages over the newest 10 passages, time tests and words tests. Null when there are none.
+	Recent *RecentForm `json:"recent"`
 
 	// SecondsTyping Every saved result's duration added up, races included, rounded down.
 	SecondsTyping int `json:"secondsTyping"`
 
 	// TestsCompleted Saved passages, time tests and words tests. Races don't count.
 	TestsCompleted int `json:"testsCompleted"`
+
+	// Website A full https link.
+	Website *string `json:"website"`
+
+	// X The X username. Link to https://x.com/{x}.
+	X *string `json:"x"`
+}
+
+// RecentForm defines model for RecentForm.
+type RecentForm struct {
+	Accuracy float64 `json:"accuracy"`
+
+	// Tests How many tests the averages cover, from 1 to 10.
+	Tests int     `json:"tests"`
+	Wpm   float64 `json:"wpm"`
 }
 
 // Result defines model for Result.
@@ -414,6 +469,9 @@ type CreateAccountJSONRequestBody = NewAccount
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMe
 
+// SetDetailsJSONRequestBody defines body for SetDetails for application/json ContentType.
+type SetDetailsJSONRequestBody = Details
+
 // SettleGuestResultJSONRequestBody defines body for SettleGuestResult for application/json ContentType.
 type SettleGuestResultJSONRequestBody = GuestResultChoice
 
@@ -440,6 +498,9 @@ type ServerInterface interface {
 	// UpdateMe Change the nickname or the ghost consent
 	// (PATCH /v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// SetDetails Set the account's bio and links
+	// (PUT /v1/me/details)
+	SetDetails(w http.ResponseWriter, r *http.Request)
 	// SettleGuestResult Keep or discard the guest result offered at sign-in
 	// (POST /v1/me/guest-result)
 	SettleGuestResult(w http.ResponseWriter, r *http.Request)
@@ -571,6 +632,20 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDetails operation middleware
+func (siw *ServerInterfaceWrapper) SetDetails(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDetails(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1096,6 +1171,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sign-in", wrapper.SignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sign-out", wrapper.SignOut)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/guest-result", wrapper.SettleGuestResult)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/details", wrapper.SetDetails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/sign-out-everywhere", wrapper.SignOutEverywhere)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/players/{name}", wrapper.GetProfile)

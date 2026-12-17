@@ -21,8 +21,20 @@ func (s *server) GetProfile(w http.ResponseWriter, r *http.Request, name string)
 	writeJSON(w, http.StatusOK, apigen.Profile{
 		Name:           profile.Player.Nickname,
 		CreatedAt:      *profile.Player.SignedUpAt,
+		Bio:            profile.Details.Bio,
+		Github:         profile.Details.GitHub,
+		X:              profile.Details.X,
+		Website:        profile.Details.Website,
 		TestsCompleted: profile.TestsCompleted,
 		SecondsTyping:  profile.SecondsTyping,
 		Best:           toAPIResults(profile.Best),
+		Recent:         toAPIRecent(profile.Recent),
 	})
+}
+
+func toAPIRecent(r *store.RecentForm) *apigen.RecentForm {
+	if r == nil {
+		return nil
+	}
+	return &apigen.RecentForm{Tests: r.Tests, Wpm: r.WPM, Accuracy: r.Accuracy}
 }

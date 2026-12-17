@@ -45,6 +45,10 @@ type Player struct {
 	FirebaseUID    *string
 	NameChangedAt  *time.Time
 	SignedUpAt     *time.Time
+	Bio            *string
+	Github         *string
+	XUsername      *string
+	Website        *string
 }
 
 type Race struct {

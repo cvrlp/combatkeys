@@ -12,7 +12,7 @@ import (
 )
 
 const accountByName = `-- name: AccountByName :one
-SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
 FROM players
 WHERE kind = 'user'
   AND lower(nickname) = lower($1)
@@ -31,6 +31,10 @@ func (q *Queries) AccountByName(ctx context.Context, name string) (Player, error
 		&i.FirebaseUID,
 		&i.NameChangedAt,
 		&i.SignedUpAt,
+		&i.Bio,
+		&i.Github,
+		&i.XUsername,
+		&i.Website,
 	)
 	return i, err
 }
@@ -78,6 +82,31 @@ func (q *Queries) BestResults(ctx context.Context, playerID uuid.UUID) ([]Result
 	return items, nil
 }
 
+const recentForm = `-- name: RecentForm :one
+SELECT count(*)                           AS tests,
+       COALESCE(avg(wpm), 0)::float8      AS wpm,
+       COALESCE(avg(accuracy), 0)::float8 AS accuracy
+FROM (SELECT wpm, accuracy
+      FROM results
+      WHERE player_id = $1
+        AND mode IN ('solo', 'time', 'words')
+      ORDER BY created_at DESC, id DESC
+      LIMIT 10) AS recent
+`
+
+type RecentFormRow struct {
+	Tests    int64
+	Wpm      float64
+	Accuracy float64
+}
+
+func (q *Queries) RecentForm(ctx context.Context, playerID uuid.UUID) (RecentFormRow, error) {
+	row := q.db.QueryRow(ctx, recentForm, playerID)
+	var i RecentFormRow
+	err := row.Scan(&i.Tests, &i.Wpm, &i.Accuracy)
+	return i, err
+}
+
 const resultTotals = `-- name: ResultTotals :one
 SELECT count(*) FILTER (WHERE mode IN ('solo', 'time', 'words')) AS tests_completed,
        (COALESCE(sum(duration_ms), 0) / 1000)::bigint           AS seconds_typing
@@ -95,4 +124,36 @@ func (q *Queries) ResultTotals(ctx context.Context, playerID uuid.UUID) (ResultT
 	var i ResultTotalsRow
 	err := row.Scan(&i.TestsCompleted, &i.SecondsTyping)
 	return i, err
+}
+
+const setDetails = `-- name: SetDetails :execrows
+UPDATE players
+SET bio        = NULLIF($1::text, ''),
+    github     = NULLIF($2::text, ''),
+    x_username = NULLIF($3::text, ''),
+    website    = NULLIF($4::text, '')
+WHERE id = $5
+  AND kind = 'user'
+`
+
+type SetDetailsParams struct {
+	Bio       *string
+	Github    *string
+	XUsername *string
+	Website   *string
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetDetails(ctx context.Context, arg SetDetailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDetails,
+		arg.Bio,
+		arg.Github,
+		arg.XUsername,
+		arg.Website,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

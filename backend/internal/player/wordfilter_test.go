@@ -62,3 +62,27 @@ func TestTheListsAreWellFormed(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockedText(t *testing.T) {
+	for _, c := range []struct {
+		text    string
+		blocked bool
+	}{
+		{"Never give up, just push-it.", false},
+		{"I type fast. Racing since 2026!\nClassy, Scrape and Dickens.", false},
+		{"What an ass!", true},
+		{"you are a bitch today", true},
+		{"Hello\nmy 5h1t typing", true},
+		{"https://mightystriker.dev/shit", true},
+	} {
+		if got := BlockedText(c.text); got != c.blocked {
+			t.Errorf("BlockedText(%q) = %v, want %v", c.text, got, c.blocked)
+		}
+	}
+	if !Blocked("Never give up, just push-it.") {
+		t.Error(`Blocked("Never give up, just push-it.") = false, want true: the name check joins "push-it" and finds a blocked word, which is why bios need BlockedText`)
+	}
+	if Blocked("What an ass!") {
+		t.Error(`Blocked("What an ass!") = true, want false: the name check keeps "!" on the word, which is why bios need BlockedText`)
+	}
+}

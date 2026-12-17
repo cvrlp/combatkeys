@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -87,9 +88,19 @@ func TestProfile(t *testing.T) {
 		t.Errorf("best 60 s = %+v, want the 85 WPM time test", b)
 	}
 
+	if r := got.Recent; r == nil || r.Tests != 4 || r.Wpm != 80 || math.Abs(r.Accuracy-0.97) > 1e-9 {
+		t.Errorf("recent form %+v, want 4 tests at 80 WPM and 0.97 accuracy", r)
+	}
+	if got.Bio != nil || got.Github != nil || got.X != nil || got.Website != nil {
+		t.Errorf("details %v %v %v %v, want all null for an account that set none", got.Bio, got.Github, got.X, got.Website)
+	}
+
 	bob := decode[apigen.Profile](t, profileOf(t, srv, "bob"))
 	if bob.Best == nil || len(bob.Best) != 0 || bob.TestsCompleted != 0 || bob.SecondsTyping != 0 {
 		t.Errorf("a new account's profile = %+v, want no tests and best an empty list, not null", bob)
+	}
+	if bob.Recent != nil {
+		t.Errorf("a new account's recent form = %+v, want null", bob.Recent)
 	}
 
 	for _, name := range []string{guest.Nickname, "nobody", "A_n", "an%"} {
