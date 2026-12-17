@@ -2,7 +2,8 @@
 UPDATE players
 SET kind         = 'user',
     firebase_uid = sqlc.arg(firebase_uid),
-    nickname     = sqlc.arg(username)
+    nickname     = sqlc.arg(username),
+    signed_up_at = sqlc.arg(signed_up_at)
 WHERE id = sqlc.arg(id)
   AND kind = 'guest'
 RETURNING *;

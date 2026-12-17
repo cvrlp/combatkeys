@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -85,6 +86,26 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 	return res, created, nil
 }
 
-func (s *Store) ResultsByPlayer(ctx context.Context, playerID uuid.UUID, limit int32) ([]Result, error) {
-	return s.queries.ResultsByPlayer(ctx, dbgen.ResultsByPlayerParams{PlayerID: playerID, Limit: limit})
+type ResultCursor struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}
+
+type ResultFilter struct {
+	Mode   *string
+	Length *int
+	Before *ResultCursor
+	Limit  int
+}
+
+func (s *Store) ResultsByPlayer(ctx context.Context, playerID uuid.UUID, f ResultFilter) ([]Result, error) {
+	params := dbgen.ResultsByPlayerParams{PlayerID: playerID, Mode: f.Mode, MaxResults: int32(f.Limit)}
+	if f.Length != nil {
+		params.Length = new(int64(*f.Length))
+	}
+	if f.Before != nil {
+		params.BeforeAt = &f.Before.CreatedAt
+		params.BeforeID = &f.Before.ID
+	}
+	return s.queries.ResultsByPlayer(ctx, params)
 }

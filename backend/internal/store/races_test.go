@@ -122,7 +122,7 @@ func TestSaveRace(t *testing.T) {
 		t.Errorf("participants:\n got %q\nwant %q", got, want)
 	}
 
-	results, err := s.ResultsByPlayer(ctx, a.ID, 10)
+	results, err := s.ResultsByPlayer(ctx, a.ID, store.ResultFilter{Limit: 10})
 	if err != nil || len(results) != 1 {
 		t.Fatalf("a's results: %v, %v; want exactly one", results, err)
 	}
@@ -137,7 +137,7 @@ func TestSaveRace(t *testing.T) {
 		t.Errorf("a's keystrokes = %v, %v; want %v", events, err, raceEvents)
 	}
 
-	if results, err := s.ResultsByPlayer(ctx, c.ID, 10); err != nil || len(results) != 0 {
+	if results, err := s.ResultsByPlayer(ctx, c.ID, store.ResultFilter{Limit: 10}); err != nil || len(results) != 0 {
 		t.Errorf("c did not finish but has results %v, %v", results, err)
 	}
 	for table, want := range map[string]int{"results": 2, "keystrokes": 2, "anticheat_jobs": 2} {
@@ -201,7 +201,7 @@ func TestSaveRaceWithAGhost(t *testing.T) {
 	if source := ghostSource(t, pool, race); source == nil || *source != recording.ID {
 		t.Errorf("the ghost's source is %v, want %v", source, recording.ID)
 	}
-	results, err := s.ResultsByPlayer(t.Context(), racer.ID, 10)
+	results, err := s.ResultsByPlayer(t.Context(), racer.ID, store.ResultFilter{Limit: 10})
 	if err != nil || len(results) != 1 || !results[0].VsGhosts {
 		t.Errorf("the racer's results %+v, %v; want one, marked as raced against ghosts", results, err)
 	}

@@ -3,6 +3,7 @@ package store_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,4 +64,45 @@ func tableNames(t *testing.T, pool *pgxpool.Pool) []string {
 		t.Fatal(err)
 	}
 	return names
+}
+
+func TestEarlierAccountsSignedUpWhenTheyFirstCame(t *testing.T) {
+	ctx := t.Context()
+	pool := storetest.NewDB(t)
+	db := stdlib.OpenDBFromPool(pool)
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	migrator, err := store.NewMigrator(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := store.New(pool)
+	ann := signedUp(t, s, "uid-ann", "Ann")
+	guest := newPlayer(t, s)
+
+	if _, err := migrator.DownTo(ctx, 8); err != nil {
+		t.Fatalf("down to 8: %v", err)
+	}
+	if _, err := migrator.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	for _, c := range []struct {
+		name string
+		p    store.Player
+		want *time.Time
+	}{
+		{"the account", ann, &ann.CreatedAt},
+		{"the guest", guest, nil},
+	} {
+		var got *time.Time
+		if err := pool.QueryRow(ctx, "SELECT signed_up_at FROM players WHERE id = $1", c.p.ID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if (got == nil) != (c.want == nil) || got != nil && !got.Equal(*c.want) {
+			t.Errorf("%s signed up at %v, want %v", c.name, got, c.want)
+		}
+	}
 }

@@ -247,6 +247,30 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/players/{name}:
+    get:
+      operationId: getProfile
+      summary: An account's public profile
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: The username, in any capitals.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The profile.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "404":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/texts/random:
     get:
       operationId: getRandomText
@@ -355,6 +379,20 @@ paths:
             minimum: 1
             maximum: 100
             default: 20
+        - name: mode
+          in: query
+          schema:
+            $ref: "#/components/schemas/ResultMode"
+        - name: length
+          in: query
+          description: Seconds for a time test, words for a words test.
+          schema:
+            type: integer
+        - name: before
+          in: query
+          description: The previous page's next value.
+          schema:
+            type: string
       responses:
         "200":
           description: The results.
@@ -522,6 +560,7 @@ components:
             - wrong_account
             - sign_in_too_old
             - no_guest_result
+            - player_not_found
             - no_session
             - text_not_found
             - body_too_large
@@ -699,6 +738,10 @@ components:
           items:
             $ref: "#/components/schemas/Keystroke"
 
+    ResultMode:
+      type: string
+      enum: [solo, race, time, words]
+
     Result:
       type: object
       additionalProperties: false
@@ -712,8 +755,7 @@ components:
           nullable: true
           description: Null for time and words tests.
         mode:
-          type: string
-          enum: [solo, race, time, words]
+          $ref: "#/components/schemas/ResultMode"
         length:
           type: integer
           nullable: true
@@ -742,10 +784,39 @@ components:
     ResultList:
       type: object
       additionalProperties: false
-      required: [results]
+      required: [results, next]
       properties:
         results:
           type: array
+          items:
+            $ref: "#/components/schemas/Result"
+        next:
+          type: string
+          nullable: true
+          description: >
+            Send it as before to get the next page. Null on the last page.
+
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [name, createdAt, testsCompleted, secondsTyping, best]
+      properties:
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        testsCompleted:
+          type: integer
+          description: Saved passages, time tests and words tests. Races don't count.
+        secondsTyping:
+          type: integer
+          description: Every saved result's duration added up, races included, rounded down.
+        best:
+          type: array
+          description: >
+            The best time or words test of each length, by WPM, then accuracy,
+            then the earliest.
           items:
             $ref: "#/components/schemas/Result"
 

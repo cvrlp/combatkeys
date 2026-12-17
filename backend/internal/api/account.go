@@ -44,6 +44,7 @@ func (s *server) CreateAccount(w http.ResponseWriter, r *http.Request) {
 		Username:    body.Username,
 		TokenHash:   hash,
 		ExpiresAt:   s.cfg.Now().Add(player.SessionLifetime),
+		SignedUpAt:  s.cfg.Now(),
 	})
 	switch {
 	case errors.Is(err, store.ErrNameTaken):

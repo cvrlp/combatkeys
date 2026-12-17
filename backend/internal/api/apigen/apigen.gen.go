@@ -41,6 +41,7 @@ const (
 	ErrorCodeNotAnAccount          ErrorCode = "not_an_account"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
 	ErrorCodeNotReady              ErrorCode = "not_ready"
+	ErrorCodePlayerNotFound        ErrorCode = "player_not_found"
 	ErrorCodeRoomNotFound          ErrorCode = "room_not_found"
 	ErrorCodeServerFull            ErrorCode = "server_full"
 	ErrorCodeServerRestarting      ErrorCode = "server_restarting"
@@ -101,6 +102,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeNotFinished:
 		return true
 	case ErrorCodeNotReady:
+		return true
+	case ErrorCodePlayerNotFound:
 		return true
 	case ErrorCodeRoomNotFound:
 		return true
@@ -268,6 +271,20 @@ type Player struct {
 // PlayerKind defines model for Player.Kind.
 type PlayerKind string
 
+// Profile defines model for Profile.
+type Profile struct {
+	// Best The best time or words test of each length, by WPM, then accuracy, then the earliest.
+	Best      []Result  `json:"best"`
+	CreatedAt time.Time `json:"createdAt"`
+	Name      string    `json:"name"`
+
+	// SecondsTyping Every saved result's duration added up, races included, rounded down.
+	SecondsTyping int `json:"secondsTyping"`
+
+	// TestsCompleted Saved passages, time tests and words tests. Races don't count.
+	TestsCompleted int `json:"testsCompleted"`
+}
+
 // Result defines model for Result.
 type Result struct {
 	Accuracy   float64            `json:"accuracy"`
@@ -287,13 +304,15 @@ type Result struct {
 	Wpm      float64 `json:"wpm"`
 }
 
-// ResultMode defines model for Result.Mode.
-type ResultMode string
-
 // ResultList defines model for ResultList.
 type ResultList struct {
+	// Next Send it as before to get the next page. Null on the last page.
+	Next    *string  `json:"next"`
 	Results []Result `json:"results"`
 }
+
+// ResultMode defines model for ResultMode.
+type ResultMode string
 
 // Room defines model for Room.
 type Room struct {
@@ -360,7 +379,14 @@ type WordTestRef struct {
 
 // ListMyResultsParams defines parameters for ListMyResults.
 type ListMyResultsParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit *int        `form:"limit,omitempty" json:"limit,omitempty"`
+	Mode  *ResultMode `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// Length Seconds for a time test, words for a words test.
+	Length *int `form:"length,omitempty" json:"length,omitempty"`
+
+	// Before The previous page's next value.
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // SubmitResultParams defines parameters for SubmitResult.
@@ -423,6 +449,9 @@ type ServerInterface interface {
 	// SignOutEverywhere End every session of the account
 	// (POST /v1/me/sign-out-everywhere)
 	SignOutEverywhere(w http.ResponseWriter, r *http.Request)
+	// GetProfile An account's public profile
+	// (GET /v1/players/{name})
+	GetProfile(w http.ResponseWriter, r *http.Request, name string)
 	// FindQuickRace Find a quick race against whoever is around
 	// (POST /v1/quick-race)
 	FindQuickRace(w http.ResponseWriter, r *http.Request)
@@ -587,6 +616,45 @@ func (siw *ServerInterfaceWrapper) ListMyResults(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "length" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "length", r.URL.Query(), &params.Length, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "length"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "length", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyResults(w, r, params)
 	}))
@@ -603,6 +671,32 @@ func (siw *ServerInterfaceWrapper) SignOutEverywhere(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutEverywhere(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProfile(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1004,6 +1098,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/guest-result", wrapper.SettleGuestResult)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/sign-out-everywhere", wrapper.SignOutEverywhere)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/players/{name}", wrapper.GetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)

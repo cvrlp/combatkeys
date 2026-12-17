@@ -15,7 +15,7 @@ import (
 
 func newAccount(uid, username string) store.NewAccount {
 	_, hash := player.NewSessionToken()
-	return store.NewAccount{FirebaseUID: uid, Username: username, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour)}
+	return store.NewAccount{FirebaseUID: uid, Username: username, TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour), SignedUpAt: time.Now().Add(time.Minute).Truncate(time.Microsecond)}
 }
 
 func TestCreateAccountKeepsTheGuestsData(t *testing.T) {
@@ -38,6 +38,9 @@ func TestCreateAccountKeepsTheGuestsData(t *testing.T) {
 	if got.ID != guest.ID || got.Kind != store.KindUser || got.Nickname != "Ann" || got.FirebaseUID == nil || *got.FirebaseUID != "uid-ann" || got.NameChangedAt != nil {
 		t.Errorf("CreateAccount = %+v, want the guest's ID as user Ann with uid-ann and no name change yet", got)
 	}
+	if guest.SignedUpAt != nil || got.SignedUpAt == nil || !got.SignedUpAt.Equal(a.SignedUpAt) {
+		t.Errorf("signed up at %v, then %v; want none as a guest, then %v", guest.SignedUpAt, got.SignedUpAt, a.SignedUpAt)
+	}
 	for _, hash := range [][]byte{firstHash, secondHash} {
 		if _, err := s.PlayerBySession(ctx, hash, time.Now()); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("an old guest session still finds %v, want ErrNotFound", err)
@@ -46,7 +49,7 @@ func TestCreateAccountKeepsTheGuestsData(t *testing.T) {
 	if p, err := s.PlayerBySession(ctx, a.TokenHash, time.Now()); err != nil || p.ID != guest.ID {
 		t.Errorf("the new session finds %+v, %v; want the account", p, err)
 	}
-	results, err := s.ResultsByPlayer(ctx, guest.ID, 10)
+	results, err := s.ResultsByPlayer(ctx, guest.ID, store.ResultFilter{Limit: 10})
 	if err != nil || len(results) != 1 || results[0].ID != result.ID {
 		t.Errorf("the account's results are %v, %v; want the guest's result", resultIDs(results), err)
 	}
@@ -145,8 +148,10 @@ func TestAccountConstraints(t *testing.T) {
 	}{
 		{"an account without a Firebase user", `UPDATE players SET kind = 'user' WHERE id = $1`, "players_user_has_firebase_uid"},
 		{"a guest with a Firebase user", `UPDATE players SET firebase_uid = 'uid-x' WHERE id = $1`, "players_user_has_firebase_uid"},
-		{"a second account for one Firebase user", `UPDATE players SET kind = 'user', firebase_uid = 'uid-ann', nickname = 'Other' WHERE id = $1`, "players_firebase_uid_key"},
-		{"a second account with a name in other capitals", `UPDATE players SET kind = 'user', firebase_uid = 'uid-x', nickname = 'ANN' WHERE id = $1`, "players_username_idx"},
+		{"an account without a sign-up time", `UPDATE players SET kind = 'user', firebase_uid = 'uid-x', nickname = 'Other' WHERE id = $1`, "players_user_has_sign_up_time"},
+		{"a guest with a sign-up time", `UPDATE players SET signed_up_at = now() WHERE id = $1`, "players_user_has_sign_up_time"},
+		{"a second account for one Firebase user", `UPDATE players SET kind = 'user', firebase_uid = 'uid-ann', nickname = 'Other', signed_up_at = now() WHERE id = $1`, "players_firebase_uid_key"},
+		{"a second account with a name in other capitals", `UPDATE players SET kind = 'user', firebase_uid = 'uid-x', nickname = 'ANN', signed_up_at = now() WHERE id = $1`, "players_username_idx"},
 	} {
 		_, err := pool.Exec(t.Context(), c.query, guest.ID)
 		if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.ConstraintName != c.constraint {
@@ -175,7 +180,7 @@ func startSession(t *testing.T, s *store.Store, playerID uuid.UUID, offer *uuid.
 
 func ownedBy(t *testing.T, s *store.Store, playerID uuid.UUID) []uuid.UUID {
 	t.Helper()
-	results, err := s.ResultsByPlayer(t.Context(), playerID, 10)
+	results, err := s.ResultsByPlayer(t.Context(), playerID, store.ResultFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("ResultsByPlayer: %v", err)
 	}

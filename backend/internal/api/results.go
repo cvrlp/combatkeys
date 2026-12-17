@@ -1,9 +1,14 @@
 package api
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"net/http"
 	"regexp"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/content"
@@ -139,22 +144,69 @@ func (s *server) ListMyResults(w http.ResponseWriter, r *http.Request, params ap
 		return
 	}
 
-	results, err := s.store.ResultsByPlayer(r.Context(), p.ID, int32(limit))
+	filter := store.ResultFilter{Length: params.Length, Limit: limit + 1}
+	if params.Mode != nil {
+		if !params.Mode.Valid() {
+			writeError(w, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest, "mode must be solo, race, time or words")
+			return
+		}
+		filter.Mode = new(string(*params.Mode))
+	}
+	if params.Before != nil {
+		before, ok := decodeCursor(*params.Before)
+		if !ok {
+			writeError(w, http.StatusBadRequest, apigen.ErrorCodeInvalidRequest, "before must be the next value of an earlier page")
+			return
+		}
+		filter.Before = &before
+	}
+
+	results, err := s.store.ResultsByPlayer(r.Context(), p.ID, filter)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
-	list := apigen.ResultList{Results: make([]apigen.Result, len(results))}
-	for i, res := range results {
-		list.Results[i] = toAPIResult(res)
+	var next *string
+	if len(results) > limit {
+		results = results[:limit]
+		last := results[limit-1]
+		next = new(encodeCursor(store.ResultCursor{CreatedAt: last.CreatedAt, ID: last.ID}))
 	}
-	writeJSON(w, http.StatusOK, list)
+	writeJSON(w, http.StatusOK, apigen.ResultList{Results: toAPIResults(results), Next: next})
+}
+
+const cursorSize = 8 + 16
+
+func encodeCursor(c store.ResultCursor) string {
+	b := binary.BigEndian.AppendUint64(make([]byte, 0, cursorSize), uint64(c.CreatedAt.UnixMicro()))
+	return base64.RawURLEncoding.EncodeToString(append(b, c.ID[:]...))
+}
+
+func decodeCursor(s string) (store.ResultCursor, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil || len(b) != cursorSize {
+		return store.ResultCursor{}, false
+	}
+	micros := int64(binary.BigEndian.Uint64(b))
+	at := time.UnixMicro(micros).UTC()
+	if micros < 0 || at.Year() > 9999 {
+		return store.ResultCursor{}, false
+	}
+	return store.ResultCursor{CreatedAt: at, ID: uuid.UUID(b[8:])}, true
 }
 
 func toEngineKeystrokes(events []apigen.Keystroke) []engine.Keystroke {
 	out := make([]engine.Keystroke, len(events))
 	for i, e := range events {
 		out[i] = engine.Keystroke(e)
+	}
+	return out
+}
+
+func toAPIResults(results []store.Result) []apigen.Result {
+	out := make([]apigen.Result, len(results))
+	for i, r := range results {
+		out[i] = toAPIResult(r)
 	}
 	return out
 }

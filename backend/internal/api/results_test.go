@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/content"
@@ -317,4 +320,68 @@ func TestListMyResults(t *testing.T) {
 		wantError(t, list(query), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
 	}
 	wantError(t, do(t, srv, http.MethodGet, "/v1/me/results", nil, nil), http.StatusUnauthorized, apigen.ErrorCodeNoSession)
+}
+
+func TestMyResultsFiltersAndPages(t *testing.T) {
+	t.Parallel()
+	srv, st, _ := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+	id := me(t, srv, client).ID
+
+	var all, sixties []uuid.UUID
+	for _, kind := range []struct {
+		mode   string
+		length int
+	}{{"time", 60}, {"solo", 0}, {"time", 60}, {"words", 25}, {"time", 15}, {"time", 60}} {
+		r := savedTest(t, st, id, kind.mode, kind.length, 80, 1_000)
+		all = append(all, r.ID)
+		if kind.mode == "time" && kind.length == 60 {
+			sixties = append(sixties, r.ID)
+		}
+	}
+	slices.Reverse(all)
+	slices.Reverse(sixties)
+	savedTest(t, st, me(t, srv, newGuest(t, srv)).ID, "time", 60, 80, 1_000)
+
+	list := func(query string) *http.Response {
+		return doWith(t, client, http.MethodGet, srv.URL+"/v1/me/results?"+query, nil, nil)
+	}
+	page := func(t *testing.T, query string) apigen.ResultList {
+		t.Helper()
+		res := list(query)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("GET /v1/me/results?%s: status %d, want 200", query, res.StatusCode)
+		}
+		return decode[apigen.ResultList](t, res)
+	}
+	pageThrough := func(t *testing.T, query string) ([]uuid.UUID, int) {
+		t.Helper()
+		var ids []uuid.UUID
+		q := query
+		for pages := 1; pages <= 10; pages++ {
+			got := page(t, q)
+			ids = append(ids, apiResultIDs(got.Results)...)
+			if got.Next == nil {
+				return ids, pages
+			}
+			q = query + "&before=" + url.QueryEscape(*got.Next)
+		}
+		t.Fatalf("%s: still more after 10 pages", query)
+		return nil, 0
+	}
+
+	if got := page(t, "mode=time&length=60"); !slices.Equal(apiResultIDs(got.Results), sixties) || got.Next != nil {
+		t.Errorf("mode=time&length=60: %v, next %v; want %v and no next page", apiResultIDs(got.Results), got.Next, sixties)
+	}
+	if ids, pages := pageThrough(t, "limit=2"); !slices.Equal(ids, all) || pages != 3 {
+		t.Errorf("limit=2: %v over %d pages, want %v over 3, the last with no next page", ids, pages, all)
+	}
+	if ids, pages := pageThrough(t, "mode=time&length=60&limit=2"); !slices.Equal(ids, sixties) || pages != 2 {
+		t.Errorf("mode=time&length=60&limit=2: %v over %d pages, want %v over 2", ids, pages, sixties)
+	}
+
+	for _, query := range []string{"before=", "before=abc", "before=%21%21%21%21", "before=AAAA", "mode=chess", "length=sixty"} {
+		wantError(t, list(query), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
+	}
 }

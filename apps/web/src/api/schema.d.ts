@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/players/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's public profile */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/texts/random": {
         parameters: {
             query?: never;
@@ -345,7 +362,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
             message: string;
         };
         Player: {
@@ -413,13 +430,14 @@ export interface components {
             wordTest?: components["schemas"]["WordTestRef"];
             events: components["schemas"]["Keystroke"][];
         };
+        /** @enum {string} */
+        ResultMode: "solo" | "race" | "time" | "words";
         Result: {
             /** Format: uuid */
             id: string;
             /** @description Null for time and words tests. */
             textId: string | null;
-            /** @enum {string} */
-            mode: "solo" | "race" | "time" | "words";
+            mode: components["schemas"]["ResultMode"];
             /** @description Seconds for a time test, words for a words test, null for a passage. */
             length: number | null;
             rulesVersion: number;
@@ -437,6 +455,19 @@ export interface components {
         };
         ResultList: {
             results: components["schemas"]["Result"][];
+            /** @description Send it as before to get the next page. Null on the last page. */
+            next: string | null;
+        };
+        Profile: {
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Saved passages, time tests and words tests. Races don't count. */
+            testsCompleted: number;
+            /** @description Every saved result's duration added up, races included, rounded down. */
+            secondsTyping: number;
+            /** @description The best time or words test of each length, by WPM, then accuracy, then the earliest. */
+            best: components["schemas"]["Result"][];
         };
         Room: {
             code: string;
@@ -743,6 +774,31 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The username, in any capitals. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            404: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
     getRandomText: {
         parameters: {
             query?: {
@@ -824,6 +880,11 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                mode?: components["schemas"]["ResultMode"];
+                /** @description Seconds for a time test, words for a words test. */
+                length?: number;
+                /** @description The previous page's next value. */
+                before?: string;
             };
             header?: never;
             path?: never;

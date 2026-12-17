@@ -132,7 +132,7 @@ func TestPrivateRacesNeverBecomeGhosts(t *testing.T) {
 	if err != nil || len(recordings) != 1 {
 		t.Fatalf("picked %v, %v; want one recording", recordings, err)
 	}
-	results, err := s.ResultsByPlayer(t.Context(), p.ID, 10)
+	results, err := s.ResultsByPlayer(t.Context(), p.ID, store.ResultFilter{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

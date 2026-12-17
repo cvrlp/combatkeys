@@ -44,6 +44,7 @@ type Player struct {
 	CreatedAt      time.Time
 	FirebaseUID    *string
 	NameChangedAt  *time.Time
+	SignedUpAt     *time.Time
 }
 
 type Race struct {

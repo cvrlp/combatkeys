@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"bytes"
 	"errors"
 	"slices"
 	"sync"
@@ -281,7 +282,7 @@ func TestResultsByPlayer(t *testing.T) {
 	slices.Reverse(want)
 	saveResult(t, s, newResult(other.ID, "first"))
 
-	got, err := s.ResultsByPlayer(ctx, p.ID, 10)
+	got, err := s.ResultsByPlayer(ctx, p.ID, store.ResultFilter{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,12 +290,87 @@ func TestResultsByPlayer(t *testing.T) {
 		t.Errorf("results %v, want %v: newest first, only this player's", ids, want)
 	}
 
-	got, err = s.ResultsByPlayer(ctx, p.ID, 2)
+	got, err = s.ResultsByPlayer(ctx, p.ID, store.ResultFilter{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ids := resultIDs(got); !slices.Equal(ids, want[:2]) {
 		t.Errorf("with limit 2: results %v, want %v", ids, want[:2])
+	}
+}
+
+func TestResultsByPlayerFilters(t *testing.T) {
+	t.Parallel()
+	s, _ := newStore(t)
+	syncTexts(t, s, textA)
+	p := newPlayer(t, s)
+	passage := saveResult(t, s, newResult(p.ID, "passage"))
+	sixty := saveResult(t, s, newWordsResult(p.ID, "time", 60))
+	fifteen := saveResult(t, s, newWordsResult(p.ID, "time", 15))
+	words := saveResult(t, s, newWordsResult(p.ID, "words", 25))
+	saveRace(t, s, newRace(finisher(p.ID, 1, 40_000)))
+	saveResult(t, s, newWordsResult(newPlayer(t, s).ID, "time", 60))
+
+	cases := []struct {
+		name   string
+		filter store.ResultFilter
+		want   []uuid.UUID
+	}{
+		{"time tests", store.ResultFilter{Mode: new("time")}, []uuid.UUID{fifteen.ID, sixty.ID}},
+		{"60-second tests", store.ResultFilter{Mode: new("time"), Length: new(60)}, []uuid.UUID{sixty.ID}},
+		{"a length alone", store.ResultFilter{Length: new(25)}, []uuid.UUID{words.ID}},
+		{"passages", store.ResultFilter{Mode: new("solo")}, []uuid.UUID{passage.ID}},
+		{"a length no test has", store.ResultFilter{Mode: new("time"), Length: new(25)}, []uuid.UUID{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			c.filter.Limit = 10
+			got, err := s.ResultsByPlayer(t.Context(), p.ID, c.filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ids := resultIDs(got); !slices.Equal(ids, c.want) {
+				t.Errorf("results %v, want %v", ids, c.want)
+			}
+		})
+	}
+
+	races, err := s.ResultsByPlayer(t.Context(), p.ID, store.ResultFilter{Mode: new("race"), Limit: 10})
+	if err != nil || len(races) != 1 || races[0].Mode != "race" {
+		t.Errorf("races = %+v, %v; want the one race", races, err)
+	}
+}
+
+func TestResultsByPlayerPagesThroughEqualTimes(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	ctx := t.Context()
+	syncTexts(t, s, textA)
+	p := newPlayer(t, s)
+	var want []uuid.UUID
+	for _, key := range []string{"a", "b", "c", "d"} {
+		want = append(want, saveResult(t, s, newResult(p.ID, key)).ID)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE results SET created_at = $1 WHERE player_id = $2", raceStart, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(want, func(a, b uuid.UUID) int { return bytes.Compare(b[:], a[:]) })
+
+	var got []uuid.UUID
+	filter := store.ResultFilter{Limit: 1}
+	for range len(want) + 1 {
+		page, err := s.ResultsByPlayer(ctx, p.ID, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) == 0 {
+			break
+		}
+		got = append(got, page[0].ID)
+		filter.Before = &store.ResultCursor{CreatedAt: page[0].CreatedAt, ID: page[0].ID}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("one at a time: %v, want %v: every result once, by id when the times are equal", got, want)
 	}
 }
 

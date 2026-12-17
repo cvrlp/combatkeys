@@ -21,9 +21,13 @@ VALUES ($1);
 -- name: ResultsByPlayer :many
 SELECT *
 FROM results
-WHERE player_id = $1
+WHERE player_id = sqlc.arg(player_id)
+  AND (sqlc.narg(mode)::text IS NULL OR mode = sqlc.narg(mode)::text)
+  AND (sqlc.narg(length)::bigint IS NULL OR test_length = sqlc.narg(length)::bigint)
+  AND (sqlc.narg(before_at)::timestamptz IS NULL
+       OR (created_at, id) < (sqlc.narg(before_at)::timestamptz, sqlc.narg(before_id)::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT $2;
+LIMIT sqlc.arg(max_results);
 
 -- name: KeystrokesByResult :one
 SELECT events

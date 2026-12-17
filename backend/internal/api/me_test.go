@@ -221,7 +221,7 @@ func TestDeleteAccount(t *testing.T) {
 	for _, cookie := range []http.Header{laptopCookie, phoneCookie} {
 		wantError(t, do(t, srv, http.MethodGet, "/v1/me", cookie, nil), http.StatusUnauthorized, apigen.ErrorCodeNoSession)
 	}
-	if left, err := st.ResultsByPlayer(t.Context(), ann.ID, 10); err != nil || len(left) != 0 {
+	if left, err := st.ResultsByPlayer(t.Context(), ann.ID, store.ResultFilter{Limit: 10}); err != nil || len(left) != 0 {
 		t.Errorf("after the delete Ann still has %d results, %v", len(left), err)
 	}
 	if got := accounts.deletedUIDs(); !slices.Equal(got, []string{"uid-ann"}) {

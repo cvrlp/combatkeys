@@ -207,17 +207,32 @@ const resultsByPlayer = `-- name: ResultsByPlayer :many
 SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
 FROM results
 WHERE player_id = $1
+  AND ($2::text IS NULL OR mode = $2::text)
+  AND ($3::bigint IS NULL OR test_length = $3::bigint)
+  AND ($4::timestamptz IS NULL
+       OR (created_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT $2
+LIMIT $6
 `
 
 type ResultsByPlayerParams struct {
-	PlayerID uuid.UUID
-	Limit    int32
+	PlayerID   uuid.UUID
+	Mode       *string
+	Length     *int64
+	BeforeAt   *time.Time
+	BeforeID   *uuid.UUID
+	MaxResults int32
 }
 
 func (q *Queries) ResultsByPlayer(ctx context.Context, arg ResultsByPlayerParams) ([]Result, error) {
-	rows, err := q.db.Query(ctx, resultsByPlayer, arg.PlayerID, arg.Limit)
+	rows, err := q.db.Query(ctx, resultsByPlayer,
+		arg.PlayerID,
+		arg.Mode,
+		arg.Length,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.MaxResults,
+	)
 	if err != nil {
 		return nil, err
 	}

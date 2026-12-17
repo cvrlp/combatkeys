@@ -217,7 +217,7 @@ func TestSignInOffersTheLastGuestResult(t *testing.T) {
 		if !hasResult(myResults(t, srv, account), words.ID) {
 			t.Errorf("the account's results don't have the kept words test %v", words.ID)
 		}
-		if left, err := st.ResultsByPlayer(t.Context(), guest.ID, 10); err != nil || len(left) != 2 {
+		if left, err := st.ResultsByPlayer(t.Context(), guest.ID, store.ResultFilter{Limit: 10}); err != nil || len(left) != 2 {
 			t.Errorf("the guest kept %d results, %v; want the time test and the race", len(left), err)
 		}
 	})
@@ -235,7 +235,7 @@ func TestSignInOffersTheLastGuestResult(t *testing.T) {
 		if hasResult(myResults(t, srv, account), words.ID) {
 			t.Errorf("the account has the discarded words test %v", words.ID)
 		}
-		left, err := st.ResultsByPlayer(t.Context(), guest.ID, 10)
+		left, err := st.ResultsByPlayer(t.Context(), guest.ID, store.ResultFilter{Limit: 10})
 		if err != nil || !slices.ContainsFunc(left, func(r store.Result) bool { return r.ID == words.ID }) {
 			t.Errorf("the guest's results are %v, %v; want the discarded words test still there", left, err)
 		}

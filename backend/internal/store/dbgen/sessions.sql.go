@@ -56,7 +56,7 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 }
 
 const playerBySession = `-- name: PlayerBySession :one
-SELECT players.id, players.nickname, players.kind, players.ghost_consent, players.ghost_consent_at, players.created_at, players.firebase_uid, players.name_changed_at
+SELECT players.id, players.nickname, players.kind, players.ghost_consent, players.ghost_consent_at, players.created_at, players.firebase_uid, players.name_changed_at, players.signed_up_at
 FROM sessions
 JOIN players ON players.id = sessions.player_id
 WHERE sessions.token_hash = $1
@@ -80,6 +80,7 @@ func (q *Queries) PlayerBySession(ctx context.Context, arg PlayerBySessionParams
 		&i.CreatedAt,
 		&i.FirebaseUID,
 		&i.NameChangedAt,
+		&i.SignedUpAt,
 	)
 	return i, err
 }

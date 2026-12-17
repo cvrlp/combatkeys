@@ -29,13 +29,14 @@ type NewAccount struct {
 	Username    string
 	TokenHash   []byte
 	ExpiresAt   time.Time
+	SignedUpAt  time.Time
 }
 
 func (s *Store) CreateAccount(ctx context.Context, guestID uuid.UUID, a NewAccount) (Player, error) {
 	var p Player
 	err := s.inTx(ctx, func(q *dbgen.Queries) error {
 		var err error
-		p, err = q.MakeAccount(ctx, dbgen.MakeAccountParams{ID: guestID, FirebaseUID: &a.FirebaseUID, Username: a.Username})
+		p, err = q.MakeAccount(ctx, dbgen.MakeAccountParams{ID: guestID, FirebaseUID: &a.FirebaseUID, Username: a.Username, SignedUpAt: &a.SignedUpAt})
 		if err != nil {
 			return err
 		}
