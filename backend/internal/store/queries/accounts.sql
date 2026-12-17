@@ -30,3 +30,11 @@ SELECT EXISTS (
 SELECT *
 FROM players
 WHERE firebase_uid = $1;
+
+-- name: RenameAccount :one
+UPDATE players
+SET nickname        = sqlc.arg(username),
+    name_changed_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id)
+  AND kind = 'user'
+RETURNING *;

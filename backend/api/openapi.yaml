@@ -84,10 +84,20 @@ paths:
     delete:
       operationId: deleteMe
       summary: Delete the player and all their data
+      description: >
+        An account also needs a Firebase ID token from a sign-in in the last 5
+        minutes. Closes the player's race connections, deletes the player and
+        their data, and for an account deletes the Firebase user.
+      security:
+        - session: []
+        - session: []
+          firebase: []
       responses:
         "204":
           description: Deleted, and the session cookie cleared.
         "401":
+          $ref: "#/components/responses/Error"
+        "403":
           $ref: "#/components/responses/Error"
         default:
           $ref: "#/components/responses/Error"
@@ -502,6 +512,7 @@ components:
             - invalid_username
             - name_not_allowed
             - name_taken
+            - name_change_too_soon
             - captcha_failed
             - invalid_firebase_token
             - account_exists

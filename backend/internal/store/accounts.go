@@ -114,3 +114,11 @@ func (s *Store) SettleGuestResult(ctx context.Context, tokenHash []byte, keep bo
 	})
 	return notFound(err)
 }
+
+func (s *Store) RenameAccount(ctx context.Context, id uuid.UUID, username string, now time.Time) (Player, error) {
+	p, err := s.queries.RenameAccount(ctx, dbgen.RenameAccountParams{ID: id, Username: username, Now: &now})
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation && pgErr.ConstraintName == "players_username_idx" {
+		return Player{}, ErrNameTaken
+	}
+	return p, notFound(err)
+}

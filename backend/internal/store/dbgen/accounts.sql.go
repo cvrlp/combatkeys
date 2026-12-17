@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -104,4 +105,35 @@ func (q *Queries) NameTaken(ctx context.Context, name string) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const renameAccount = `-- name: RenameAccount :one
+UPDATE players
+SET nickname        = $1,
+    name_changed_at = $2
+WHERE id = $3
+  AND kind = 'user'
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at
+`
+
+type RenameAccountParams struct {
+	Username string
+	Now      *time.Time
+	ID       uuid.UUID
+}
+
+func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) (Player, error) {
+	row := q.db.QueryRow(ctx, renameAccount, arg.Username, arg.Now, arg.ID)
+	var i Player
+	err := row.Scan(
+		&i.ID,
+		&i.Nickname,
+		&i.Kind,
+		&i.GhostConsent,
+		&i.GhostConsentAt,
+		&i.CreatedAt,
+		&i.FirebaseUID,
+		&i.NameChangedAt,
+	)
+	return i, err
 }

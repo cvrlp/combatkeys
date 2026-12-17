@@ -354,3 +354,27 @@ func TestAnOfferEndsWithItsResult(t *testing.T) {
 		t.Errorf("the account's session after its offer went: %v", err)
 	}
 }
+
+func TestRenameAccount(t *testing.T) {
+	t.Parallel()
+	s, _ := newStore(t)
+	ctx := t.Context()
+	signedUp(t, s, "uid-bob", "Bob")
+	ann := signedUp(t, s, "uid-ann", "ann")
+	guest := newPlayer(t, s)
+	now := time.Now().Truncate(time.Microsecond)
+
+	got, err := s.RenameAccount(ctx, ann.ID, "Ann", now)
+	if err != nil || got.Nickname != "Ann" || got.NameChangedAt == nil || !got.NameChangedAt.Equal(now) {
+		t.Errorf("RenameAccount(ann, Ann) = %+v, %v; want Ann changed at %v", got, err, now)
+	}
+	if _, err := s.RenameAccount(ctx, ann.ID, "BOB", now); !errors.Is(err, store.ErrNameTaken) {
+		t.Errorf("another account's name in other capitals: %v, want ErrNameTaken", err)
+	}
+	if _, err := s.RenameAccount(ctx, guest.ID, "Guesty", now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("renaming a guest as an account: %v, want ErrNotFound", err)
+	}
+	if _, err := s.RenameAccount(ctx, uuid.New(), "Nobody", now); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("renaming a player that doesn't exist: %v, want ErrNotFound", err)
+	}
+}

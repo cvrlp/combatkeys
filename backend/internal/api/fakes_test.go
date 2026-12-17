@@ -20,6 +20,7 @@ type fakeAccounts struct {
 	meet    *sync.WaitGroup
 
 	failRevoke bool
+	failDelete bool
 }
 
 var _ api.Accounts = (*fakeAccounts)(nil)
@@ -74,7 +75,16 @@ func (f *fakeAccounts) revokedUIDs() []string {
 	return slices.Clone(f.revoked)
 }
 
+func (f *fakeAccounts) deletedUIDs() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.deleted)
+}
+
 func (f *fakeAccounts) DeleteUser(_ context.Context, uid string) error {
+	if f.failDelete {
+		return errors.New("firebase is down")
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, uid)

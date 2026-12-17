@@ -31,6 +31,7 @@ const (
 	ErrorCodeInvalidNickname       ErrorCode = "invalid_nickname"
 	ErrorCodeInvalidRequest        ErrorCode = "invalid_request"
 	ErrorCodeInvalidUsername       ErrorCode = "invalid_username"
+	ErrorCodeNameChangeTooSoon     ErrorCode = "name_change_too_soon"
 	ErrorCodeNameNotAllowed        ErrorCode = "name_not_allowed"
 	ErrorCodeNameTaken             ErrorCode = "name_taken"
 	ErrorCodeNoAccount             ErrorCode = "no_account"
@@ -80,6 +81,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidRequest:
 		return true
 	case ErrorCodeInvalidUsername:
+		return true
+	case ErrorCodeNameChangeTooSoon:
 		return true
 	case ErrorCodeNameNotAllowed:
 		return true
