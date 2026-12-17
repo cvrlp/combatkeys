@@ -2,6 +2,19 @@ import type { ReactNode } from "react";
 
 const SHAPES = {
   crown: <path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z" />,
+  eye: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  "eye-off": (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M4 4l16 16" />
+    </>
+  ),
   flag: <path d="M4.5 19.5v-15h15L16 9l3.5 4.5h-15" />,
   ghost: <path d="M5 20v-9a7 7 0 0 1 14 0v9l-3.5-2.5L12 20l-3.5-2.5zM9.5 11h.01M14.5 11h.01" />,
   keyboard: (

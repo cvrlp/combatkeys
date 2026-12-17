@@ -50,6 +50,10 @@ body {
   color: var(--theme-text);
 }
 
+input::-ms-reveal {
+  display: none;
+}
+
 ::view-transition {
   pointer-events: none;
 }

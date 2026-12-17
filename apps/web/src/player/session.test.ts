@@ -125,3 +125,115 @@ describe("createSession", () => {
     await expect(setNickname("Typist_1")).resolves.toBe("failed");
   });
 });
+
+const account: Player = { ...guest, nickname: "MightyStriker09", kind: "user", ghostConsent: true };
+
+function later() {
+  let answer: (response: Response) => void = () => {};
+  const response = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  return { response, answer };
+}
+
+describe("the known player", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("checks for a session without starting one", async () => {
+    const fetch = stubFetch(async () =>
+      Response.json({ code: "no_session", message: "none" }, { status: 401 }),
+    );
+    const { checkPlayer, knownPlayer } = createSession(createApi("http://api.test"));
+    expect(knownPlayer()).toBeUndefined();
+
+    await expect(checkPlayer()).resolves.toBeNull();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0].method).toBe("GET");
+    expect(fetch.mock.calls[0][0].url).toBe("http://api.test/v1/me");
+    expect(knownPlayer()).toBeNull();
+  });
+
+  it("keeps the player a check finds", async () => {
+    const fetch = stubFetch(async () => Response.json(account));
+    const { checkPlayer, getPlayer, knownPlayer } = createSession(createApi("http://api.test"));
+
+    await expect(checkPlayer()).resolves.toEqual(account);
+
+    await expect(getPlayer()).resolves.toEqual(account);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(knownPlayer()).toEqual(account);
+  });
+
+  it("answers a check from the session already started", async () => {
+    const fetch = stubFetch(async () => Response.json(guest, { status: 201 }));
+    const { checkPlayer, getPlayer } = createSession(createApi("http://api.test"));
+    await getPlayer();
+
+    await expect(checkPlayer()).resolves.toEqual(guest);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells subscribers when a sign-in sets the player, and stops when asked", async () => {
+    const fetch = stubFetch(async () => Response.json(guest, { status: 201 }));
+    const { getPlayer, knownPlayer, setPlayer, subscribe } = createSession(
+      createApi("http://api.test"),
+    );
+    const listener = vi.fn();
+    const stop = subscribe(listener);
+
+    setPlayer(account);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(knownPlayer()).toEqual(account);
+    await expect(getPlayer()).resolves.toEqual(account);
+    expect(fetch).not.toHaveBeenCalled();
+
+    stop();
+    setPlayer(guest);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells subscribers about the guest a new session brings", async () => {
+    stubFetch(async () => Response.json(guest, { status: 201 }));
+    const { getPlayer, subscribe } = createSession(createApi("http://api.test"));
+    const listener = vi.fn();
+    subscribe(listener);
+
+    await getPlayer();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the account when a guest session started before the sign-in answers after it", async () => {
+    const pending = later();
+    stubFetch(() => pending.response);
+    const { getPlayer, knownPlayer, setPlayer } = createSession(createApi("http://api.test"));
+    const first = getPlayer();
+
+    setPlayer(account);
+    pending.answer(Response.json(guest, { status: 201 }));
+    await first;
+
+    expect(knownPlayer()).toEqual(account);
+    await expect(getPlayer()).resolves.toEqual(account);
+  });
+
+  it("keeps the session's guest when a check started before it answers after it", async () => {
+    const pending = later();
+    stubFetch((request) =>
+      request.method === "GET" ? pending.response : Promise.resolve(Response.json(guest, { status: 201 })),
+    );
+    const { checkPlayer, getPlayer, knownPlayer } = createSession(createApi("http://api.test"));
+    const check = checkPlayer();
+    await getPlayer();
+
+    pending.answer(Response.json({ code: "no_session", message: "none" }, { status: 401 }));
+
+    await expect(check).resolves.toEqual(guest);
+    expect(knownPlayer()).toEqual(guest);
+  });
+});

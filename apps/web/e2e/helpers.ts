@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { expect, request, type Page, type WebSocketRoute } from "@playwright/test";
 import { ServerMessageSchema } from "../src/race/gen/combatkeys/race/v1/race_pb";
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
+export const AUTH_EMULATOR = "http://127.0.0.1:9099";
+export const PASSWORD = "Abcdef1!";
+const DUMMY_CAPTCHA_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
 export async function openTypingTest(page: Page, mode = "passage") {
   await page.context().addCookies([{ name: "mode", value: mode, domain: "localhost", path: "/" }]);
@@ -146,4 +150,84 @@ export async function seedRecordings(wpms: readonly number[]) {
       await expect(saved).toBeOK();
     }
   }
+}
+
+export function newEmail() {
+  return `${randomUUID()}@example.com`;
+}
+
+export function newUsername() {
+  return `u${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+}
+
+export async function firebaseUser(email: string, password = PASSWORD): Promise<string> {
+  const firebase = await request.newContext();
+  const response = await firebase.post(
+    `${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`,
+    { data: { email, password, returnSecureToken: true } },
+  );
+  await expect(response).toBeOK();
+  return (await response.json()).idToken;
+}
+
+export async function existingAccount() {
+  const email = newEmail();
+  const username = newUsername();
+  const idToken = await firebaseUser(email);
+  const browser = await request.newContext();
+  await expect(await browser.post(`${API}/v1/session`)).toBeOK();
+  const created = await browser.post(`${API}/v1/account`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+    data: { username, captchaToken: DUMMY_CAPTCHA_TOKEN },
+  });
+  await expect(created).toBeOK();
+  return { email, username };
+}
+
+export async function guestTest(page: Page) {
+  await expect(await page.request.post(`${API}/v1/session`)).toBeOK();
+  const text = await (await page.request.get(`${API}/v1/texts/random`)).json();
+  const events = [...text.body].map((key, i) => ({ key, t: i * 150 }));
+  const saved = await page.request.post(`${API}/v1/results`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: { textId: text.id, events },
+  });
+  await expect(saved).toBeOK();
+  return saved.json();
+}
+
+export async function emailLinks(email: string, requestType: "PASSWORD_RESET" | "VERIFY_EMAIL") {
+  const emulator = await request.newContext();
+  const response = await emulator.get(
+    `${AUTH_EMULATOR}/emulator/v1/projects/demo-combatkeys/oobCodes`,
+  );
+  await expect(response).toBeOK();
+  const { oobCodes } = await response.json();
+  return oobCodes.filter(
+    (code: { email: string; requestType: string }) =>
+      code.email === email && code.requestType === requestType,
+  );
+}
+
+export function firebaseUsersStored(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const opened = indexedDB.open("firebaseLocalStorageDb");
+        opened.onerror = () => reject(opened.error);
+        opened.onsuccess = () => {
+          const db = opened.result;
+          const keys = db
+            .transaction("firebaseLocalStorage")
+            .objectStore("firebaseLocalStorage")
+            .getAllKeys();
+          keys.onerror = () => reject(keys.error);
+          keys.onsuccess = () => {
+            db.close();
+            const users = keys.result.filter((key) => String(key).startsWith("firebase:authUser"));
+            resolve(users.length);
+          };
+        };
+      }),
+  );
 }

@@ -3,5 +3,6 @@ packages:
   - "packages/*"
 allowBuilds:
   "@bufbuild/buf": false
+  "@firebase/util": false
   protobufjs: false
   re2: false
