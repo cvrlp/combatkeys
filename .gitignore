@@ -9,6 +9,8 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+firebase-debug.log
+*-debug.log
 
 __pycache__/
 .venv/

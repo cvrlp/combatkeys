@@ -13,7 +13,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api"
+	"github.com/cvrlp/combatkeys/backend/internal/captcha"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
@@ -44,11 +46,25 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	defer pool.Close()
 
+	accounts, err := account.NewFirebase(ctx, cfg.firebaseProjectID, []byte(cfg.firebaseServiceAccount))
+	if err != nil {
+		return err
+	}
+	if cfg.authEmulatorHost != "" {
+		logger.Warn("using the Firebase Auth Emulator, which accepts unsigned sign-in tokens", "host", cfg.authEmulatorHost)
+	}
+
 	st := store.New(pool)
 	games := game.NewService(st, game.DefaultConfig(), logger)
+	handler := api.NewHandler(st, games, api.Config{
+		WebOrigin:    cfg.webOrigin,
+		CookieDomain: cfg.cookieDomain,
+		Accounts:     accounts,
+		Captcha:      captcha.NewTurnstile(cfg.turnstileSecret),
+	}, logger)
 	srv := &http.Server{
 		Addr:              cfg.addr,
-		Handler:           api.NewHandler(st, games, api.Config{WebOrigin: cfg.webOrigin, CookieDomain: cfg.cookieDomain}, logger),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}

@@ -3,3 +3,5 @@ packages:
   - "packages/*"
 allowBuilds:
   "@bufbuild/buf": false
+  protobufjs: false
+  re2: false

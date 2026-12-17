@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -23,44 +23,18 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
 
-func envFrom(vars map[string]string) func(string) string {
-	return func(key string) string { return vars[key] }
-}
-
-func TestLoadConfig(t *testing.T) {
-	t.Parallel()
-
-	cfg, err := loadConfig(envFrom(map[string]string{"DATABASE_URL": "postgres://db"}))
-	want := config{databaseURL: "postgres://db", addr: ":8080", webOrigin: "http://localhost:3000", logLevel: slog.LevelInfo}
-	if err != nil || cfg != want {
-		t.Errorf("defaults: got %+v, %v; want %+v", cfg, err, want)
+func TestMain(m *testing.M) {
+	if err := os.Setenv("FIREBASE_AUTH_EMULATOR_HOST", accountEnv["FIREBASE_AUTH_EMULATOR_HOST"]); err != nil {
+		panic(err)
 	}
-
-	cfg, err = loadConfig(envFrom(map[string]string{
-		"DATABASE_URL":  "postgres://db",
-		"ADDR":          "localhost:9000",
-		"WEB_ORIGIN":    "https://combatkeys.com",
-		"COOKIE_DOMAIN": "combatkeys.com",
-		"LOG_LEVEL":     "debug",
-	}))
-	want = config{databaseURL: "postgres://db", addr: "localhost:9000", webOrigin: "https://combatkeys.com", cookieDomain: "combatkeys.com", logLevel: slog.LevelDebug}
-	if err != nil || cfg != want {
-		t.Errorf("all set: got %+v, %v; want %+v", cfg, err, want)
-	}
-
-	if _, err := loadConfig(envFrom(nil)); err == nil {
-		t.Error("no DATABASE_URL: want an error")
-	}
-	if _, err := loadConfig(envFrom(map[string]string{"DATABASE_URL": "postgres://db", "LOG_LEVEL": "loud"})); err == nil {
-		t.Error("LOG_LEVEL=loud: want an error")
-	}
+	m.Run()
 }
 
 func TestRunServesUntilCanceled(t *testing.T) {
 	t.Parallel()
 	pool := storetest.NewDB(t)
 	addr := freeAddr(t)
-	env := envFrom(map[string]string{
+	env := envFrom(accountEnv, map[string]string{
 		"DATABASE_URL":  pool.Config().ConnString(),
 		"ADDR":          addr,
 		"COOKIE_DOMAIN": "combatkeys.com",
@@ -83,7 +57,7 @@ func TestRunServesUntilCanceled(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("run did not return after the context was canceled")
 	}
-	for _, msg := range []string{`"msg":"listening"`, `"msg":"request"`, `"msg":"stopped"`} {
+	for _, msg := range []string{`"msg":"using the Firebase Auth Emulator`, `"msg":"listening"`, `"msg":"request"`, `"msg":"stopped"`} {
 		if !strings.Contains(logs.String(), msg) {
 			t.Errorf("logs have no %s line:\n%s", msg, logs.String())
 		}
@@ -101,7 +75,7 @@ func TestRunLetsARaceFinishBeforeStopping(t *testing.T) {
 		t.Fatal(err)
 	}
 	addr := freeAddr(t)
-	env := envFrom(map[string]string{"DATABASE_URL": pool.Config().ConnString(), "ADDR": addr})
+	env := envFrom(accountEnv, map[string]string{"DATABASE_URL": pool.Config().ConnString(), "ADDR": addr})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)

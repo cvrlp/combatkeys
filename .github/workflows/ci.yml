@@ -108,6 +108,14 @@ jobs:
           --health-retries 15
     env:
       DATABASE_URL: postgres://combatkeys:combatkeys@localhost:5432/combatkeys?sslmode=disable
+      FIREBASE_PROJECT_ID: demo-combatkeys
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      TURNSTILE_SECRET: 1x0000000000000000000000000000000AA
+      NEXT_PUBLIC_FIREBASE_API_KEY: demo-key
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-combatkeys.firebaseapp.com
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-combatkeys
+      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR: http://127.0.0.1:9099
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -124,5 +132,7 @@ jobs:
         working-directory: backend
       - run: go run ./cmd/seed
         working-directory: backend
+      - name: Firebase sign-in tests
+        run: pnpm exec firebase emulators:exec --config firebase.test.json --only auth --project demo-combatkeys "cd backend && go test -count=1 ./internal/account/..."
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web e2e

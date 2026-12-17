@@ -21,7 +21,7 @@ import (
 
 const webOrigin = "http://localhost:3000"
 
-var testConfig = api.Config{WebOrigin: webOrigin}
+var testConfig = api.Config{WebOrigin: webOrigin, Accounts: &fakeAccounts{}, Captcha: fakeCaptcha{}}
 
 func newTestAPI(t *testing.T, cfg api.Config) (*httptest.Server, *store.Store, *pgxpool.Pool) {
 	t.Helper()

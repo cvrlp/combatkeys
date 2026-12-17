@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@bufbuild/buf": "1.76.0",
-    "@bufbuild/protoc-gen-es": "2.17.0"
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "firebase-tools": "15.40.0"
   }
 }

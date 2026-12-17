@@ -1,0 +1,93 @@
+package main
+
+import (
+	"log/slog"
+	"maps"
+	"strings"
+	"testing"
+)
+
+const serviceAccount = `{"type":"service_account","project_id":"combatkeys"}`
+
+var accountEnv = map[string]string{
+	"FIREBASE_PROJECT_ID":         "demo-combatkeys",
+	"FIREBASE_AUTH_EMULATOR_HOST": "127.0.0.1:9099",
+	"TURNSTILE_SECRET":            "1x0000000000000000000000000000000AA",
+}
+
+func envFrom(vars ...map[string]string) func(string) string {
+	merged := map[string]string{}
+	for _, v := range vars {
+		maps.Copy(merged, v)
+	}
+	return func(key string) string { return merged[key] }
+}
+
+func TestLoadConfig(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db"}))
+	want := config{
+		databaseURL:       "postgres://db",
+		addr:              ":8080",
+		webOrigin:         "http://localhost:3000",
+		logLevel:          slog.LevelInfo,
+		firebaseProjectID: "demo-combatkeys",
+		authEmulatorHost:  "127.0.0.1:9099",
+		turnstileSecret:   "1x0000000000000000000000000000000AA",
+	}
+	if err != nil || cfg != want {
+		t.Errorf("defaults: got %+v, %v; want %+v", cfg, err, want)
+	}
+
+	cfg, err = loadConfig(envFrom(map[string]string{
+		"DATABASE_URL":             "postgres://db",
+		"ADDR":                     "localhost:9000",
+		"WEB_ORIGIN":               "https://combatkeys.com",
+		"COOKIE_DOMAIN":            "combatkeys.com",
+		"LOG_LEVEL":                "debug",
+		"FIREBASE_PROJECT_ID":      "combatkeys",
+		"FIREBASE_SERVICE_ACCOUNT": serviceAccount,
+		"TURNSTILE_SECRET":         "real-secret",
+	}))
+	want = config{
+		databaseURL:            "postgres://db",
+		addr:                   "localhost:9000",
+		webOrigin:              "https://combatkeys.com",
+		cookieDomain:           "combatkeys.com",
+		logLevel:               slog.LevelDebug,
+		firebaseProjectID:      "combatkeys",
+		firebaseServiceAccount: serviceAccount,
+		turnstileSecret:        "real-secret",
+	}
+	if err != nil || cfg != want {
+		t.Errorf("all set: got %+v, %v; want %+v", cfg, err, want)
+	}
+
+	if _, err := loadConfig(envFrom(accountEnv)); err == nil {
+		t.Error("no DATABASE_URL: want an error")
+	}
+	if _, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db", "LOG_LEVEL": "loud"})); err == nil {
+		t.Error("LOG_LEVEL=loud: want an error")
+	}
+}
+
+func TestLoadConfigRefusesUnsafeAccountSettings(t *testing.T) {
+	t.Parallel()
+	tests := map[string]struct {
+		change  map[string]string
+		mention string
+	}{
+		"no project":                       {map[string]string{"FIREBASE_PROJECT_ID": ""}, "FIREBASE_PROJECT_ID is not set"},
+		"no bot check secret":              {map[string]string{"TURNSTILE_SECRET": ""}, "TURNSTILE_SECRET is not set"},
+		"no emulator and no key":           {map[string]string{"FIREBASE_AUTH_EMULATOR_HOST": ""}, "FIREBASE_SERVICE_ACCOUNT is not set"},
+		"the emulator and a key":           {map[string]string{"FIREBASE_SERVICE_ACCOUNT": serviceAccount}, "can't both be set"},
+		"the emulator with a real project": {map[string]string{"FIREBASE_PROJECT_ID": "combatkeys"}, "must start with demo-"},
+	}
+	for name, test := range tests {
+		_, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db"}, test.change))
+		if err == nil || !strings.Contains(err.Error(), test.mention) {
+			t.Errorf("%s: loadConfig = %v, want an error saying %q", name, err, test.mention)
+		}
+	}
+}

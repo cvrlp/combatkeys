@@ -1,0 +1,74 @@
+package account
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	firebase "firebase.google.com/go/v4"
+	"firebase.google.com/go/v4/auth"
+	"google.golang.org/api/option"
+)
+
+type Identity struct {
+	UID        string
+	Provider   string
+	SignedInAt time.Time
+}
+
+var (
+	ErrInvalidToken = errors.New("the sign-in token is invalid, expired or revoked")
+	ErrDisabled     = errors.New("this sign-in has been disabled")
+)
+
+type Firebase struct {
+	client *auth.Client
+}
+
+func NewFirebase(ctx context.Context, projectID string, serviceAccountJSON []byte) (*Firebase, error) {
+	var opts []option.ClientOption
+	if len(serviceAccountJSON) > 0 {
+		opts = append(opts, option.WithAuthCredentialsJSON(option.ServiceAccount, serviceAccountJSON))
+	}
+	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: projectID}, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("start firebase: %w", err)
+	}
+	client, err := app.Auth(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("start firebase auth: %w", err)
+	}
+	return &Firebase{client: client}, nil
+}
+
+func (f *Firebase) Verify(ctx context.Context, idToken string) (Identity, error) {
+	token, err := f.client.VerifyIDTokenAndCheckRevoked(ctx, idToken)
+	switch {
+	case auth.IsUserDisabled(err):
+		return Identity{}, ErrDisabled
+	case auth.IsIDTokenInvalid(err), auth.IsUserNotFound(err):
+		return Identity{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+	case err != nil:
+		return Identity{}, fmt.Errorf("verify a sign-in token: %w", err)
+	}
+	return Identity{
+		UID:        token.UID,
+		Provider:   token.Firebase.SignInProvider,
+		SignedInAt: time.Unix(token.AuthTime, 0),
+	}, nil
+}
+
+func (f *Firebase) RevokeSessions(ctx context.Context, uid string) error {
+	if err := f.client.RevokeRefreshTokens(ctx, uid); err != nil {
+		return fmt.Errorf("revoke firebase sessions: %w", err)
+	}
+	return nil
+}
+
+func (f *Firebase) DeleteUser(ctx context.Context, uid string) error {
+	if err := f.client.DeleteUser(ctx, uid); err != nil && !auth.IsUserNotFound(err) {
+		return fmt.Errorf("delete firebase user: %w", err)
+	}
+	return nil
+}

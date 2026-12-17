@@ -1,19 +1,33 @@
 package api
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
+type Accounts interface {
+	Verify(ctx context.Context, idToken string) (account.Identity, error)
+	RevokeSessions(ctx context.Context, uid string) error
+	DeleteUser(ctx context.Context, uid string) error
+}
+
+type Captcha interface {
+	Check(ctx context.Context, token string) error
+}
+
 type Config struct {
 	WebOrigin    string
 	CookieDomain string
 	Now          func() time.Time
+	Accounts     Accounts
+	Captcha      Captcha
 }
 
 type server struct {

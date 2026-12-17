@@ -15,11 +15,18 @@ tasks:
       - pnpm test
 
   test:go:
-    desc: Run the Go tests
+    desc: Run the Go tests, without the ones that need the Firebase Auth Emulator
     dir: backend
+    env:
+      FIREBASE_AUTH_EMULATOR_HOST: ""
     cmds:
       - go vet ./...
       - go test -count=1 ./...
+
+  test:auth:
+    desc: Run the Firebase sign-in tests inside the Firebase Auth Emulator
+    cmds:
+      - pnpm exec firebase emulators:exec --config firebase.test.json --only auth --project demo-combatkeys "cd backend && go test -count=1 ./internal/account/..."
 
   db:up:
     desc: Start Postgres in Docker and wait until it's healthy
@@ -81,9 +88,14 @@ tasks:
     cmds:
       - pnpm --filter web dev
 
+  dev:auth:
+    desc: Run the Firebase Auth Emulator
+    cmds:
+      - pnpm exec firebase emulators:start --only auth --project demo-combatkeys
+
   dev:
-    desc: Run the API server and the web app together
-    deps: [dev:api, dev:web]
+    desc: Run the Firebase Auth Emulator, the API server and the web app together
+    deps: [dev:auth, dev:api, dev:web]
 
   e2e:
     desc: Run the end-to-end tests against the real stack
