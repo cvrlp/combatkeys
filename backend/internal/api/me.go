@@ -27,7 +27,10 @@ func (s *server) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Nickname != nil {
-		if err := player.ValidateNickname(*body.Nickname); err != nil {
+		if err := player.ValidateNickname(*body.Nickname); errors.Is(err, player.ErrNameNotAllowed) {
+			writeError(w, http.StatusBadRequest, apigen.ErrorCodeNameNotAllowed, err.Error())
+			return
+		} else if err != nil {
 			writeError(w, http.StatusBadRequest, apigen.ErrorCodeInvalidNickname, err.Error())
 			return
 		}

@@ -231,7 +231,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "name_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
             message: string;
         };
         Player: {

@@ -1,8 +1,13 @@
 import type { Client } from "openapi-fetch";
 import { api, type Player } from "@/api/client";
-import type { paths } from "@/api/schema";
+import type { components, paths } from "@/api/schema";
 
-export type NicknameOutcome = "saved" | "not-allowed" | "failed";
+export type NicknameOutcome = "saved" | "not-allowed" | "blocked" | "failed";
+
+const REFUSED: Partial<Record<components["schemas"]["Error"]["code"], NicknameOutcome>> = {
+  invalid_nickname: "not-allowed",
+  name_not_allowed: "blocked",
+};
 
 export function createSession(client: Client<paths>) {
   let player: Promise<Player> | null = null;
@@ -31,7 +36,7 @@ export function createSession(client: Client<paths>) {
   async function setNickname(nickname: string): Promise<NicknameOutcome> {
     try {
       const { data, error } = await client.PATCH("/v1/me", { body: { nickname } });
-      if (!data) return error.code === "invalid_nickname" ? "not-allowed" : "failed";
+      if (!data) return REFUSED[error.code] ?? "failed";
       player = Promise.resolve(data);
       return "saved";
     } catch {

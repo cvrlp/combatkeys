@@ -40,6 +40,7 @@ func TestUpdateMe(t *testing.T) {
 	}
 
 	wantError(t, patch(strings.NewReader(`{"nickname":"ab"}`)), http.StatusBadRequest, apigen.ErrorCodeInvalidNickname)
+	wantError(t, patch(strings.NewReader(`{"nickname":"Big_Ass"}`)), http.StatusBadRequest, apigen.ErrorCodeNameNotAllowed)
 	wantError(t, patch(strings.NewReader(`{"wpm":1}`)), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
 	wantError(t, patch(strings.NewReader(`{"ghostConsent":false}{"nickname":"Sneaky_1"}`)), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
 

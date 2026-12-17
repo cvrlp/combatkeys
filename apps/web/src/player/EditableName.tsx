@@ -34,6 +34,7 @@ const NOTE = {
   editing: RULE,
   saving: RULE,
   "not-allowed": `Not allowed. Use ${RULE}`,
+  blocked: "That name isn't allowed.",
   failed: "Couldn't save your name. Try again.",
 };
 
@@ -41,7 +42,7 @@ function NameEditor({ nickname, onClose }: { nickname: string; onClose: () => vo
   const [draft, setDraft] = useState(nickname);
   const [status, setStatus] = useState<keyof typeof NOTE>("editing");
   const noteId = useId();
-  const refused = status === "not-allowed" || status === "failed";
+  const refused = status !== "editing" && status !== "saving";
 
   async function save() {
     if (status === "saving") return;

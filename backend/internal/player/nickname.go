@@ -31,5 +31,8 @@ func ValidateNickname(name string) error {
 	if !nicknamePattern.MatchString(name) {
 		return ErrInvalidNickname
 	}
+	if Blocked(name) {
+		return ErrNameNotAllowed
+	}
 	return nil
 }

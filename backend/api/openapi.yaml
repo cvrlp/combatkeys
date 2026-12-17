@@ -349,6 +349,7 @@ components:
             - invalid_events
             - invalid_idempotency_key
             - invalid_nickname
+            - name_not_allowed
             - no_session
             - text_not_found
             - body_too_large

@@ -26,6 +26,7 @@ const (
 	ErrorCodeInvalidIdempotencyKey ErrorCode = "invalid_idempotency_key"
 	ErrorCodeInvalidNickname       ErrorCode = "invalid_nickname"
 	ErrorCodeInvalidRequest        ErrorCode = "invalid_request"
+	ErrorCodeNameNotAllowed        ErrorCode = "name_not_allowed"
 	ErrorCodeNoSession             ErrorCode = "no_session"
 	ErrorCodeNoTexts               ErrorCode = "no_texts"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
@@ -58,6 +59,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInvalidNickname:
 		return true
 	case ErrorCodeInvalidRequest:
+		return true
+	case ErrorCodeNameNotAllowed:
 		return true
 	case ErrorCodeNoSession:
 		return true

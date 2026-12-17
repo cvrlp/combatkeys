@@ -98,6 +98,7 @@ describe("createSession", () => {
 
   it.each([
     ["not-allowed", 400, "invalid_nickname"],
+    ["blocked", 400, "name_not_allowed"],
     ["failed", 500, "internal"],
     ["failed", 401, "no_session"],
   ])("answers %s when the nickname is refused with %i %s", async (outcome, status, code) => {

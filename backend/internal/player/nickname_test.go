@@ -38,3 +38,11 @@ func TestEveryWordPairMakesAValidNickname(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateNicknameRefusesABlockedName(t *testing.T) {
+	for _, name := range []string{"FUCK_you", "Big-Ass-42"} {
+		if err := ValidateNickname(name); !errors.Is(err, ErrNameNotAllowed) {
+			t.Errorf("ValidateNickname(%q) = %v, want ErrNameNotAllowed", name, err)
+		}
+	}
+}
