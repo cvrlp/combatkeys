@@ -18,15 +18,21 @@ import (
 // Defines values for ErrorCode.
 const (
 	ErrorCodeAbandoned             ErrorCode = "abandoned"
+	ErrorCodeAccountExists         ErrorCode = "account_exists"
+	ErrorCodeAlreadySignedIn       ErrorCode = "already_signed_in"
 	ErrorCodeBodyTooLarge          ErrorCode = "body_too_large"
+	ErrorCodeCaptchaFailed         ErrorCode = "captcha_failed"
 	ErrorCodeForbiddenOrigin       ErrorCode = "forbidden_origin"
 	ErrorCodeImplausibleResult     ErrorCode = "implausible_result"
 	ErrorCodeInternal              ErrorCode = "internal"
 	ErrorCodeInvalidEvents         ErrorCode = "invalid_events"
+	ErrorCodeInvalidFirebaseToken  ErrorCode = "invalid_firebase_token"
 	ErrorCodeInvalidIdempotencyKey ErrorCode = "invalid_idempotency_key"
 	ErrorCodeInvalidNickname       ErrorCode = "invalid_nickname"
 	ErrorCodeInvalidRequest        ErrorCode = "invalid_request"
+	ErrorCodeInvalidUsername       ErrorCode = "invalid_username"
 	ErrorCodeNameNotAllowed        ErrorCode = "name_not_allowed"
+	ErrorCodeNameTaken             ErrorCode = "name_taken"
 	ErrorCodeNoSession             ErrorCode = "no_session"
 	ErrorCodeNoTexts               ErrorCode = "no_texts"
 	ErrorCodeNotFinished           ErrorCode = "not_finished"
@@ -44,7 +50,13 @@ func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeAbandoned:
 		return true
+	case ErrorCodeAccountExists:
+		return true
+	case ErrorCodeAlreadySignedIn:
+		return true
 	case ErrorCodeBodyTooLarge:
+		return true
+	case ErrorCodeCaptchaFailed:
 		return true
 	case ErrorCodeForbiddenOrigin:
 		return true
@@ -54,13 +66,19 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeInvalidEvents:
 		return true
+	case ErrorCodeInvalidFirebaseToken:
+		return true
 	case ErrorCodeInvalidIdempotencyKey:
 		return true
 	case ErrorCodeInvalidNickname:
 		return true
 	case ErrorCodeInvalidRequest:
 		return true
+	case ErrorCodeInvalidUsername:
+		return true
 	case ErrorCodeNameNotAllowed:
+		return true
+	case ErrorCodeNameTaken:
 		return true
 	case ErrorCodeNoSession:
 		return true
@@ -81,6 +99,24 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeTooManyConnections:
 		return true
 	case ErrorCodeUnsupportedMediaType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlayerKind.
+const (
+	PlayerKindGuest PlayerKind = "guest"
+	PlayerKindUser  PlayerKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the PlayerKind enum.
+func (e PlayerKind) Valid() bool {
+	switch e {
+	case PlayerKindGuest:
+		return true
+	case PlayerKindUser:
 		return true
 	default:
 		return false
@@ -129,6 +165,27 @@ func (e TextLicense) Valid() bool {
 	}
 }
 
+// Defines values for UsernameCheckProblem.
+const (
+	UsernameCheckProblemInvalid    UsernameCheckProblem = "invalid"
+	UsernameCheckProblemNotAllowed UsernameCheckProblem = "not_allowed"
+	UsernameCheckProblemTaken      UsernameCheckProblem = "taken"
+)
+
+// Valid indicates whether the value is a known member of the UsernameCheckProblem enum.
+func (e UsernameCheckProblem) Valid() bool {
+	switch e {
+	case UsernameCheckProblemInvalid:
+		return true
+	case UsernameCheckProblemNotAllowed:
+		return true
+	case UsernameCheckProblemTaken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WordMode.
 const (
 	WordModeTime  WordMode = "time"
@@ -162,6 +219,12 @@ type Keystroke struct {
 	T   int64  `json:"t"`
 }
 
+// NewAccount defines model for NewAccount.
+type NewAccount struct {
+	CaptchaToken string `json:"captchaToken"`
+	Username     string `json:"username"`
+}
+
 // NewResult defines model for NewResult.
 type NewResult struct {
 	Events   []Keystroke  `json:"events"`
@@ -171,11 +234,16 @@ type NewResult struct {
 
 // Player defines model for Player.
 type Player struct {
-	CreatedAt    time.Time          `json:"createdAt"`
-	GhostConsent *bool              `json:"ghostConsent"`
-	ID           openapi_types.UUID `json:"id"`
-	Nickname     string             `json:"nickname"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	GhostConsent  *bool              `json:"ghostConsent"`
+	ID            openapi_types.UUID `json:"id"`
+	Kind          PlayerKind         `json:"kind"`
+	NameChangedAt *time.Time         `json:"nameChangedAt"`
+	Nickname      string             `json:"nickname"`
 }
+
+// PlayerKind defines model for Player.Kind.
+type PlayerKind string
 
 // Result defines model for Result.
 type Result struct {
@@ -233,6 +301,15 @@ type UpdateMe struct {
 	Nickname     *string `json:"nickname,omitempty"`
 }
 
+// UsernameCheck defines model for UsernameCheck.
+type UsernameCheck struct {
+	Available bool                  `json:"available"`
+	Problem   *UsernameCheckProblem `json:"problem"`
+}
+
+// UsernameCheckProblem defines model for UsernameCheck.Problem.
+type UsernameCheckProblem string
+
 // WordMode defines model for WordMode.
 type WordMode string
 
@@ -275,6 +352,9 @@ type GetWordsParams struct {
 	Length int `form:"length" json:"length"`
 }
 
+// CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
+type CreateAccountJSONRequestBody = NewAccount
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = UpdateMe
 
@@ -289,6 +369,9 @@ type ServerInterface interface {
 	// GetReadyz Can the process reach the database
 	// (GET /readyz)
 	GetReadyz(w http.ResponseWriter, r *http.Request)
+	// CreateAccount Turn the guest into an account
+	// (POST /v1/account)
+	CreateAccount(w http.ResponseWriter, r *http.Request)
 	// DeleteMe Delete the player and all their data
 	// (DELETE /v1/me)
 	DeleteMe(w http.ResponseWriter, r *http.Request)
@@ -319,6 +402,9 @@ type ServerInterface interface {
 	// GetRandomText A random active text
 	// (GET /v1/texts/random)
 	GetRandomText(w http.ResponseWriter, r *http.Request, params GetRandomTextParams)
+	// CheckUsername Whether an account could take this username
+	// (GET /v1/usernames/{name})
+	CheckUsername(w http.ResponseWriter, r *http.Request, name string)
 	// GetWords Random words for a time or words test
 	// (GET /v1/words)
 	GetWords(w http.ResponseWriter, r *http.Request, params GetWordsParams)
@@ -355,6 +441,20 @@ func (siw *ServerInterfaceWrapper) GetReadyz(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReadyz(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -585,6 +685,32 @@ func (siw *ServerInterfaceWrapper) GetRandomText(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// CheckUsername operation middleware
+func (siw *ServerInterfaceWrapper) CheckUsername(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckUsername(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWords operation middleware
 func (siw *ServerInterfaceWrapper) GetWords(w http.ResponseWriter, r *http.Request) {
 
@@ -771,6 +897,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/me", wrapper.DeleteMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/me", wrapper.UpdateMe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/account", wrapper.CreateAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)

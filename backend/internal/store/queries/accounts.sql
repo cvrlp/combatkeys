@@ -1,0 +1,27 @@
+-- name: MakeAccount :one
+UPDATE players
+SET kind         = 'user',
+    firebase_uid = sqlc.arg(firebase_uid),
+    nickname     = sqlc.arg(username)
+WHERE id = sqlc.arg(id)
+  AND kind = 'guest'
+RETURNING *;
+
+-- name: DeletePlayerSessions :exec
+DELETE FROM sessions
+WHERE player_id = $1;
+
+-- name: FirebaseUserHasAccount :one
+SELECT EXISTS (
+    SELECT 1
+    FROM players
+    WHERE firebase_uid = $1
+);
+
+-- name: NameTaken :one
+SELECT EXISTS (
+    SELECT 1
+    FROM players
+    WHERE kind = 'user'
+      AND lower(nickname) = lower(sqlc.arg(name))
+);

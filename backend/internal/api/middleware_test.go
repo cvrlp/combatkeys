@@ -47,8 +47,8 @@ func TestCORS(t *testing.T) {
 	if got := h.Get("Access-Control-Allow-Credentials"); got != "true" {
 		t.Errorf("Allow-Credentials %q, want true", got)
 	}
-	if got := h.Get("Access-Control-Allow-Headers"); !strings.Contains(got, "Idempotency-Key") {
-		t.Errorf("Allow-Headers %q, want it to include Idempotency-Key", got)
+	if got := h.Get("Access-Control-Allow-Headers"); !strings.Contains(got, "Idempotency-Key") || !strings.Contains(got, "Authorization") {
+		t.Errorf("Allow-Headers %q, want it to include Idempotency-Key and Authorization", got)
 	}
 	if got := h.Get("Access-Control-Allow-Methods"); !strings.Contains(got, "PATCH") || !strings.Contains(got, "DELETE") {
 		t.Errorf("Allow-Methods %q, want it to include PATCH and DELETE", got)

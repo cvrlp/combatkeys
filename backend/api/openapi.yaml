@@ -77,6 +77,8 @@ paths:
           $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
         default:
           $ref: "#/components/responses/Error"
     delete:
@@ -87,6 +89,64 @@ paths:
           description: Deleted, and the session cookie cleared.
         "401":
           $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/account:
+    post:
+      operationId: createAccount
+      summary: Turn the guest into an account
+      description: >
+        Needs the guest's session cookie and a Firebase ID token. The guest keeps
+        its ID and results, every session of the guest ends, and a new session
+        cookie is set.
+      security:
+        - session: []
+          firebase: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewAccount"
+      responses:
+        "201":
+          description: The new account, with a new session cookie set.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/usernames/{name}:
+    get:
+      operationId: checkUsername
+      summary: Whether an account could take this username
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Whether the name is free, and why not.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsernameCheck"
         default:
           $ref: "#/components/responses/Error"
 
@@ -295,6 +355,9 @@ components:
       type: apiKey
       in: cookie
       name: ck_session
+    firebase:
+      type: http
+      scheme: bearer
 
   responses:
     Status:
@@ -349,7 +412,13 @@ components:
             - invalid_events
             - invalid_idempotency_key
             - invalid_nickname
+            - invalid_username
             - name_not_allowed
+            - name_taken
+            - captcha_failed
+            - invalid_firebase_token
+            - account_exists
+            - already_signed_in
             - no_session
             - text_not_found
             - body_too_large
@@ -371,19 +440,48 @@ components:
     Player:
       type: object
       additionalProperties: false
-      required: [id, nickname, ghostConsent, createdAt]
+      required: [id, nickname, kind, ghostConsent, createdAt, nameChangedAt]
       properties:
         id:
           type: string
           format: uuid
         nickname:
           type: string
+        kind:
+          type: string
+          enum: [guest, user]
         ghostConsent:
           type: boolean
           nullable: true
         createdAt:
           type: string
           format: date-time
+        nameChangedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    NewAccount:
+      type: object
+      additionalProperties: false
+      required: [username, captchaToken]
+      properties:
+        username:
+          type: string
+        captchaToken:
+          type: string
+
+    UsernameCheck:
+      type: object
+      additionalProperties: false
+      required: [available, problem]
+      properties:
+        available:
+          type: boolean
+        problem:
+          type: string
+          enum: [invalid, not_allowed, taken]
+          nullable: true
 
     UpdateMe:
       type: object

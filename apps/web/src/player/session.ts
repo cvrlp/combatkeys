@@ -2,11 +2,12 @@ import type { Client } from "openapi-fetch";
 import { api, type Player } from "@/api/client";
 import type { components, paths } from "@/api/schema";
 
-export type NicknameOutcome = "saved" | "not-allowed" | "blocked" | "failed";
+export type NicknameOutcome = "saved" | "not-allowed" | "blocked" | "taken" | "failed";
 
 const REFUSED: Partial<Record<components["schemas"]["Error"]["code"], NicknameOutcome>> = {
   invalid_nickname: "not-allowed",
   name_not_allowed: "blocked",
+  name_taken: "taken",
 };
 
 export function createSession(client: Client<paths>) {

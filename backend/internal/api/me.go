@@ -34,6 +34,15 @@ func (s *server) UpdateMe(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, apigen.ErrorCodeInvalidNickname, err.Error())
 			return
 		}
+		taken, err := s.store.NameTaken(r.Context(), *body.Nickname)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if taken {
+			writeError(w, http.StatusConflict, apigen.ErrorCodeNameTaken, "an account already has this name")
+			return
+		}
 	}
 	updated, err := s.store.UpdatePlayer(r.Context(), p.ID, store.PlayerUpdate{
 		Nickname:     body.Nickname,
@@ -64,9 +73,11 @@ func (s *server) DeleteMe(w http.ResponseWriter, r *http.Request) {
 
 func toAPIPlayer(p store.Player) apigen.Player {
 	return apigen.Player{
-		ID:           p.ID,
-		Nickname:     p.Nickname,
-		GhostConsent: p.GhostConsent,
-		CreatedAt:    p.CreatedAt,
+		ID:            p.ID,
+		Nickname:      p.Nickname,
+		Kind:          apigen.PlayerKind(p.Kind),
+		GhostConsent:  p.GhostConsent,
+		CreatedAt:     p.CreatedAt,
+		NameChangedAt: p.NameChangedAt,
 	}
 }

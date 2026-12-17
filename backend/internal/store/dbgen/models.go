@@ -42,6 +42,8 @@ type Player struct {
 	GhostConsent   *bool
 	GhostConsentAt *time.Time
 	CreatedAt      time.Time
+	FirebaseUID    *string
+	NameChangedAt  *time.Time
 }
 
 type Race struct {

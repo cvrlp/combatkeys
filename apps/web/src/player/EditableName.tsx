@@ -35,6 +35,7 @@ const NOTE = {
   saving: RULE,
   "not-allowed": `Not allowed. Use ${RULE}`,
   blocked: "That name isn't allowed.",
+  taken: "That name is taken.",
   failed: "Couldn't save your name. Try again.",
 };
 

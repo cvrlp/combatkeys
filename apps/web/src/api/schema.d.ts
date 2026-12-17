@@ -77,6 +77,43 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn the guest into an account
+         * @description Needs the guest's session cookie and a Firebase ID token. The guest keeps its ID and results, every session of the guest ends, and a new session cookie is set.
+         */
+        post: operations["createAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usernames/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether an account could take this username */
+        get: operations["checkUsername"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/texts/random": {
         parameters: {
             query?: never;
@@ -231,16 +268,29 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "name_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
             message: string;
         };
         Player: {
             /** Format: uuid */
             id: string;
             nickname: string;
+            /** @enum {string} */
+            kind: "guest" | "user";
             ghostConsent: boolean | null;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            nameChangedAt: string | null;
+        };
+        NewAccount: {
+            username: string;
+            captchaToken: string;
+        };
+        UsernameCheck: {
+            available: boolean;
+            /** @enum {string|null} */
+            problem: "invalid" | "not_allowed" | "taken" | null;
         };
         UpdateMe: {
             nickname?: string;
@@ -461,6 +511,59 @@ export interface operations {
             200: components["responses"]["Player"];
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAccount"];
+            };
+        };
+        responses: {
+            /** @description The new account, with a new session cookie set. */
+            201: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Player"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUsername: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the name is free, and why not. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameCheck"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

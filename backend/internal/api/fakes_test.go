@@ -2,7 +2,9 @@ package api_test
 
 import (
 	"context"
+	"errors"
 	"sync"
+	"time"
 
 	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api"
@@ -14,11 +16,30 @@ type fakeAccounts struct {
 	users   map[string]account.Identity
 	revoked []string
 	deleted []string
+	meet    *sync.WaitGroup
 }
 
 var _ api.Accounts = (*fakeAccounts)(nil)
 
+func newFakeAccounts(tokens ...string) *fakeAccounts {
+	f := &fakeAccounts{users: map[string]account.Identity{}}
+	for _, token := range tokens {
+		f.users[token] = account.Identity{UID: "uid-" + token, Provider: "password", SignedInAt: time.Now()}
+	}
+	return f
+}
+
 func (f *fakeAccounts) Verify(_ context.Context, idToken string) (account.Identity, error) {
+	if f.meet != nil {
+		f.meet.Done()
+		f.meet.Wait()
+	}
+	switch idToken {
+	case "disabled":
+		return account.Identity{}, account.ErrDisabled
+	case "outage":
+		return account.Identity{}, errors.New("firebase is down")
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id, ok := f.users[idToken]

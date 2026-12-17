@@ -80,3 +80,21 @@ func TestDeleteMe(t *testing.T) {
 	res = do(t, srv, http.MethodDelete, "/v1/me", cookie, nil)
 	wantError(t, res, http.StatusUnauthorized, apigen.ErrorCodeNoSession)
 }
+
+func TestGuestCantTakeAnAccountsName(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, withAccounts(newFakeAccounts("ann")))
+	newAccount(t, srv, "ann", "Ann")
+	guest := newGuest(t, srv)
+	rename := func(nickname string) *http.Response {
+		body := strings.NewReader(`{"nickname":"` + nickname + `"}`)
+		return doWith(t, guest, http.MethodPatch, srv.URL+"/v1/me", http.Header{"Content-Type": {"application/json"}}, body)
+	}
+
+	for _, name := range []string{"Ann", "ann", "ANN"} {
+		wantError(t, rename(name), http.StatusConflict, apigen.ErrorCodeNameTaken)
+	}
+	if res := rename("Annie"); res.StatusCode != http.StatusOK {
+		t.Errorf("rename to Annie: status %d, want 200", res.StatusCode)
+	}
+}

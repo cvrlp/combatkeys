@@ -3,12 +3,14 @@ package api_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
 func TestCreateSession(t *testing.T) {
@@ -30,6 +32,9 @@ func TestCreateSession(t *testing.T) {
 	}
 	if created.GhostConsent != nil {
 		t.Errorf("ghostConsent %v, want null", *created.GhostConsent)
+	}
+	if created.Kind != apigen.PlayerKindGuest || created.NameChangedAt != nil {
+		t.Errorf("kind %q and nameChangedAt %v, want a guest with no name change", created.Kind, created.NameChangedAt)
 	}
 
 	res = doWith(t, client, http.MethodPost, srv.URL+"/v1/session", nil, nil)
@@ -101,4 +106,52 @@ func TestSessionExpiry(t *testing.T) {
 	}
 	res = do(t, daysLater(366), http.MethodGet, "/v1/me", cookie, nil)
 	wantError(t, res, http.StatusUnauthorized, apigen.ErrorCodeNoSession)
+}
+
+func TestNewGuestNeverGetsAnAccountsName(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		draws []string
+		want  string
+		calls int
+	}{
+		{"draws again while the name is taken", []string{"Ann", "ANN", "Bob"}, "Bob", 3},
+		{"keeps the fifth draw", []string{"Ann", "ann", "ANN", "aNN", "Ann", "Bob"}, "Ann", 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			calls := 0
+			cfg := testConfig
+			cfg.NewNickname = func() string {
+				mu.Lock()
+				defer mu.Unlock()
+				calls++
+				return c.draws[calls-1]
+			}
+			srv, st, _ := newTestAPI(t, cfg)
+			_, hash := player.NewSessionToken()
+			guest, err := st.CreateGuest(t.Context(), "Someone", hash, time.Now().Add(time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, hash = player.NewSessionToken()
+			account := store.NewAccount{FirebaseUID: "uid-ann", Username: "ann", TokenHash: hash, ExpiresAt: time.Now().Add(time.Hour)}
+			if _, err := st.CreateAccount(t.Context(), guest.ID, account); err != nil {
+				t.Fatal(err)
+			}
+
+			res := do(t, srv, http.MethodPost, "/v1/session", nil, nil)
+			if res.StatusCode != http.StatusCreated {
+				t.Fatalf("POST /v1/session: status %d, want 201", res.StatusCode)
+			}
+			got := decode[apigen.Player](t, res).Nickname
+			mu.Lock()
+			defer mu.Unlock()
+			if got != c.want || calls != c.calls {
+				t.Errorf("the new guest is %q after %d draws, want %q after %d", got, calls, c.want, c.calls)
+			}
+		})
+	}
 }

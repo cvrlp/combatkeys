@@ -9,6 +9,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/player"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -28,6 +29,7 @@ type Config struct {
 	Now          func() time.Time
 	Accounts     Accounts
 	Captcha      Captcha
+	NewNickname  func() string
 }
 
 type server struct {
@@ -40,6 +42,9 @@ type server struct {
 var _ apigen.ServerInterface = (*server)(nil)
 
 func NewHandler(st *store.Store, games *game.Service, cfg Config, log *slog.Logger) http.Handler {
+	if cfg.NewNickname == nil {
+		cfg.NewNickname = player.RandomNickname
+	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}

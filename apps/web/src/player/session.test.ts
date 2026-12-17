@@ -7,6 +7,8 @@ const guest: Player = {
   nickname: "Quick Otter",
   ghostConsent: null,
   createdAt: "2026-12-11T00:00:00Z",
+  kind: "guest",
+  nameChangedAt: null,
 };
 
 function stubFetch(handler: (request: Request) => Promise<Response>) {
@@ -99,6 +101,7 @@ describe("createSession", () => {
   it.each([
     ["not-allowed", 400, "invalid_nickname"],
     ["blocked", 400, "name_not_allowed"],
+    ["taken", 409, "name_taken"],
     ["failed", 500, "internal"],
     ["failed", 401, "no_session"],
   ])("answers %s when the nickname is refused with %i %s", async (outcome, status, code) => {

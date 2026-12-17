@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -21,14 +22,33 @@ func (s *server) CreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	nickname, err := s.newGuestName(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	token, hash := player.NewSessionToken()
-	p, err = s.store.CreateGuest(r.Context(), player.RandomNickname(), hash, s.cfg.Now().Add(player.SessionLifetime))
+	p, err = s.store.CreateGuest(r.Context(), nickname, hash, s.cfg.Now().Add(player.SessionLifetime))
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
 	s.setSessionCookie(w, token)
 	writeJSON(w, http.StatusCreated, toAPIPlayer(p))
+}
+
+const guestNameDraws = 5
+
+func (s *server) newGuestName(ctx context.Context) (string, error) {
+	var name string
+	for range guestNameDraws {
+		name = s.cfg.NewNickname()
+		taken, err := s.store.NameTaken(ctx, name)
+		if err != nil || !taken {
+			return name, err
+		}
+	}
+	return name, nil
 }
 
 func (s *server) currentPlayer(r *http.Request) (store.Player, error) {
