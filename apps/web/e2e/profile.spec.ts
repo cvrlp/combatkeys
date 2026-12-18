@@ -36,7 +36,7 @@ async function expectNotFound(page: Page, name: string) {
 
 async function finishWordsTest(page: Page) {
   const { text } = await openTypingTest(page, "words-10");
-  await page.keyboard.type(text, { delay: 30 });
+  await page.keyboard.type(text, { delay: 50 });
   await expect(page.getByTestId("save-status")).toHaveText("Saved");
 }
 
