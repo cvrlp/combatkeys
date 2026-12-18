@@ -1,7 +1,8 @@
 import type { Profile } from "@/api/client";
 import { Icon } from "@/components/Icon";
 import { Readout } from "@/components/Readout";
-import { formatDuration, longDate, percent } from "./format";
+import { formatDuration, percent } from "./format";
+import { LocalDate } from "./LocalDate";
 
 interface ProfileLink {
   href: string;
@@ -37,7 +38,9 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
     >
       <div className="min-w-0 max-w-150 flex-[1_1_420px]">
         <h2 className="text-4xl break-words text-accent">{profile.name}</h2>
-        <p className="mt-1 text-sm text-muted">joined {longDate(profile.createdAt)}</p>
+        <p className="mt-1 text-sm text-muted">
+          joined <LocalDate date={profile.createdAt} format="long" />
+        </p>
         {profile.bio && (
           <p className="mt-4 leading-normal break-words whitespace-pre-line">{profile.bio}</p>
         )}

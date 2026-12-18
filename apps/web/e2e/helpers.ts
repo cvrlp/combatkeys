@@ -218,7 +218,8 @@ export async function saveTest(page: Page, wordTest?: { mode: "time" | "words"; 
     typed = text.body;
     test = { textId: text.id };
   }
-  const events = [...typed].map((key, i) => ({ key, t: i * 150 }));
+  const limit = wordTest?.mode === "time" ? wordTest.length * 1000 : Infinity;
+  const events = [...typed].map((key, i) => ({ key, t: i * 150 })).filter(({ t }) => t < limit);
   const saved = await page.request.post(`${API}/v1/results`, {
     headers: { "Idempotency-Key": randomUUID() },
     data: { ...test, events },

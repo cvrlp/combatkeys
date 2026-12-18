@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { GhostConsent } from "@/player/GhostConsent";
+import { useKnownPlayer } from "@/player/useKnownPlayer";
 import type { SaveResult } from "./useSaveResult";
 
 const MESSAGE = {
@@ -9,10 +11,11 @@ const MESSAGE = {
 };
 
 export function SaveStatus({ status, answerConsent, retry }: SaveResult) {
+  const player = useKnownPlayer();
   if (status === "idle") return null;
   if (status === "asking-consent") return <GhostConsent onAnswer={answerConsent} />;
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p
         data-testid="save-status"
         role="status"
@@ -28,6 +31,14 @@ export function SaveStatus({ status, answerConsent, retry }: SaveResult) {
         >
           Retry
         </button>
+      )}
+      {status === "saved" && player?.kind === "guest" && (
+        <p className="text-sm text-muted">
+          <Link href="/sign-in?next=/" className="text-accent hover:underline">
+            Create an account
+          </Link>{" "}
+          to keep your history and get on the leaderboards.
+        </p>
       )}
     </div>
   );

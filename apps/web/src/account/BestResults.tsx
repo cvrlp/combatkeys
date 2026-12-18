@@ -1,5 +1,6 @@
 import type { Result } from "@/api/client";
-import { percent, shortDate } from "./format";
+import { percent } from "./format";
+import { LocalDate } from "./LocalDate";
 
 const LENGTHS = [
   ["time", 15],
@@ -43,7 +44,9 @@ export function BestResults({ best }: { best: Result[] }) {
                     <td className="text-accent">{Math.round(result.wpm)}</td>
                     <td>{percent(result.accuracy)}</td>
                     <td>{Math.round(result.rawWpm)}</td>
-                    <td className="text-muted">{shortDate(result.createdAt)}</td>
+                    <td className="text-muted">
+                      <LocalDate date={result.createdAt} format="short" />
+                    </td>
                   </>
                 ) : (
                   <>

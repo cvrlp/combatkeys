@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, longDate, nextNameChange } from "./format";
+import { formatDuration, longDate, nextNameChange, shortDate } from "./format";
 
 describe("formatDuration", () => {
   it.each([
@@ -29,5 +29,17 @@ describe("nextNameChange", () => {
 describe("longDate", () => {
   it("writes the month out", () => {
     expect(longDate(new Date(2027, 0, 15, 12))).toBe("15 January 2027");
+  });
+
+  it("can give the date in UTC", () => {
+    expect(longDate("2026-12-17T23:30:00Z", "UTC")).toBe("17 December 2026");
+    expect(longDate("2026-12-18T00:30:00Z", "UTC")).toBe("18 December 2026");
+  });
+});
+
+describe("shortDate", () => {
+  it("can give the date in UTC", () => {
+    expect(shortDate("2026-12-17T23:30:00Z", "UTC")).toBe("17 Dec 2026");
+    expect(shortDate("2026-12-18T00:30:00Z", "UTC")).toBe("18 Dec 2026");
   });
 });

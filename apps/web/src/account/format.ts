@@ -1,16 +1,17 @@
 const NAME_CHANGE_GAP_MS = 30 * 24 * 60 * 60 * 1000;
 
-const LONG_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
+export type Zone = "local" | "UTC";
 
-const SHORT_DATE = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+function dateFormats(month: "long" | "short"): Record<Zone, Intl.DateTimeFormat> {
+  const options = { day: "numeric", month, year: "numeric" } as const;
+  return {
+    local: new Intl.DateTimeFormat("en-GB", options),
+    UTC: new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }),
+  };
+}
+
+const LONG_DATE = dateFormats("long");
+const SHORT_DATE = dateFormats("short");
 
 const DATE_AND_TIME = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -35,12 +36,12 @@ export function nextNameChange(nameChangedAt: string | null): Date | null {
   return new Date(Date.parse(nameChangedAt) + NAME_CHANGE_GAP_MS);
 }
 
-export function longDate(date: Date | string): string {
-  return LONG_DATE.format(new Date(date));
+export function longDate(date: Date | string, zone: Zone = "local"): string {
+  return LONG_DATE[zone].format(new Date(date));
 }
 
-export function shortDate(date: Date | string): string {
-  return SHORT_DATE.format(new Date(date));
+export function shortDate(date: Date | string, zone: Zone = "local"): string {
+  return SHORT_DATE[zone].format(new Date(date));
 }
 
 export function dateAndTime(date: Date | string): string {
