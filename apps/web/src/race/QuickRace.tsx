@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { api, type Room } from "@/api/client";
 import { Button } from "@/components/Button";
 import { Alert, Connecting } from "@/components/Notice";
@@ -59,6 +59,7 @@ interface SearchProps {
 
 function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
   const [found, setFound] = useState<Room | null>(null);
+  const search = useRef<Promise<Room | null>>(null);
 
   const show = useEffectEvent((room: Room | null) => {
     if (room) setFound(room);
@@ -66,7 +67,8 @@ function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
   });
   useEffect(() => {
     let wanted = true;
-    void findRace().then((room) => {
+    search.current ??= findRace();
+    void search.current.then((room) => {
       if (wanted) show(room);
     });
     return () => {

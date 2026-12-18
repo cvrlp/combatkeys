@@ -328,8 +328,9 @@ test("an update while waiting looks for another race", async ({ page }) => {
   const send = await pretendServer(page);
   await enterQuickRace(page);
   await expectWaiting(page, 1);
+  const before = asked;
   send({ case: "error", value: { code: ErrorCode.RESTARTING } });
-  await expect.poll(() => asked).toBe(2);
+  await expect.poll(() => asked).toBe(before + 1);
   await expectWaiting(page, 1);
   await expect(notice(page)).toHaveCount(0);
 });
