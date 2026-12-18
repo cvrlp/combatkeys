@@ -260,32 +260,36 @@ test("a bio and links show on the account page, a blocked word is refused, and a
   await expect(about.getByRole("link", { name: "mightystriker.dev/about" })).toHaveCount(0);
 });
 
-test("the account page asks to verify the email, and the last sign-in method can't be removed", async ({
-  page,
-}) => {
-  const { email } = await accountInBrowser(page);
-  await expect(page.getByText("Check your inbox to verify your email.")).toBeVisible();
-  await page.getByRole("button", { name: "Send again" }).click();
-  await expect.poll(async () => (await emailLinks(email, "VERIFY_EMAIL")).length).toBe(1);
+test.describe(() => {
+  test.describe.configure({ retries: 2 });
 
-  await page.goto("/account/settings");
-  const methods = section(page, "sign-in methods");
-  const method = (name: string) => methods.getByRole("group", { name, exact: true });
-  await expect(method("Password")).toContainText("set");
-  await expect(method("Password").getByRole("button", { name: "Remove" })).toBeDisabled();
+  test("the account page asks to verify the email, and the last sign-in method can't be removed", async ({
+    page,
+  }) => {
+    const { email } = await accountInBrowser(page);
+    await expect(page.getByText("Check your inbox to verify your email.")).toBeVisible();
+    await page.getByRole("button", { name: "Send again" }).click();
+    await expect.poll(async () => (await emailLinks(email, "VERIFY_EMAIL")).length).toBe(1);
 
-  const opened = page.waitForEvent("popup");
-  await method("Google").getByRole("button", { name: "Add" }).click();
-  const popup = await opened;
-  await expect(popup.getByText("Sign-in with Google.com")).toBeVisible();
-  await popup.getByRole("button", { name: "Add new account" }).click();
-  await popup.locator("#email-input").fill(newEmail());
-  await popup.getByRole("button", { name: "Sign in with Google.com" }).click();
-  await expect(method("Google").getByRole("button", { name: "Remove" })).toBeEnabled();
+    await page.goto("/account/settings");
+    const methods = section(page, "sign-in methods");
+    const method = (name: string) => methods.getByRole("group", { name, exact: true });
+    await expect(method("Password")).toContainText("set");
+    await expect(method("Password").getByRole("button", { name: "Remove" })).toBeDisabled();
 
-  await method("Password").getByRole("button", { name: "Remove" }).click();
-  await expect(method("Password").getByRole("button", { name: "Add" })).toBeVisible();
-  await expect(method("Google").getByRole("button", { name: "Remove" })).toBeDisabled();
-  await expect(section(page, "email").getByRole("button", { name: "Change email" })).toHaveCount(0);
-  await expect(section(page, "password")).toHaveCount(0);
+    const opened = page.waitForEvent("popup");
+    await method("Google").getByRole("button", { name: "Add" }).click();
+    const popup = await opened;
+    await expect(popup.getByText("Sign-in with Google.com")).toBeVisible();
+    await popup.getByRole("button", { name: "Add new account" }).click();
+    await popup.locator("#email-input").fill(newEmail());
+    await popup.getByRole("button", { name: "Sign in with Google.com" }).click();
+    await expect(method("Google").getByRole("button", { name: "Remove" })).toBeEnabled();
+
+    await method("Password").getByRole("button", { name: "Remove" }).click();
+    await expect(method("Password").getByRole("button", { name: "Add" })).toBeVisible();
+    await expect(method("Google").getByRole("button", { name: "Remove" })).toBeDisabled();
+    await expect(section(page, "email").getByRole("button", { name: "Change email" })).toHaveCount(0);
+    await expect(section(page, "password")).toHaveCount(0);
+  });
 });

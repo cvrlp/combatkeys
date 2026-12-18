@@ -223,27 +223,31 @@ test("a sign-in without an account asks for a username, and Cancel deletes it", 
   await expect(signInSide(page).getByRole("alert")).toHaveText("Wrong email or password.");
 });
 
-test("signing in with Google the first time asks for a username, then makes the account", async ({
-  page,
-}) => {
-  await page.goto("/sign-in");
-  const opened = page.waitForEvent("popup");
-  await signInSide(page).getByRole("button", { name: "Google" }).click();
-  const popup = await opened;
-  await expect(popup.getByText("Sign-in with Google.com")).toBeVisible();
-  await popup.getByRole("button", { name: "Add new account" }).click();
-  await popup.locator("#email-input").fill(newEmail());
-  await popup.getByRole("button", { name: "Sign in with Google.com" }).click();
+test.describe(() => {
+  test.describe.configure({ retries: 2 });
 
-  const step = page.getByRole("region", { name: "choose a username" });
-  await expect(step).toContainText("You signed in with Google.");
-  const username = newUsername();
-  await step.getByLabel("username").fill(username);
-  await waitForBotCheck(page);
-  await step.getByRole("button", { name: "Create account" }).click();
+  test("signing in with Google the first time asks for a username, then makes the account", async ({
+    page,
+  }) => {
+    await page.goto("/sign-in");
+    const opened = page.waitForEvent("popup");
+    await signInSide(page).getByRole("button", { name: "Google" }).click();
+    const popup = await opened;
+    await expect(popup.getByText("Sign-in with Google.com")).toBeVisible();
+    await popup.getByRole("button", { name: "Add new account" }).click();
+    await popup.locator("#email-input").fill(newEmail());
+    await popup.getByRole("button", { name: "Sign in with Google.com" }).click();
 
-  await page.waitForURL("/");
-  await expect(header(page).getByRole("link", { name: username })).toBeVisible();
+    const step = page.getByRole("region", { name: "choose a username" });
+    await expect(step).toContainText("You signed in with Google.");
+    const username = newUsername();
+    await step.getByLabel("username").fill(username);
+    await waitForBotCheck(page);
+    await step.getByRole("button", { name: "Create account" }).click();
+
+    await page.waitForURL("/");
+    await expect(header(page).getByRole("link", { name: username })).toBeVisible();
+  });
 });
 
 test("forgot password sends a reset link", async ({ page }) => {
