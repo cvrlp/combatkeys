@@ -230,6 +230,7 @@ test("signing in with Google the first time asks for a username, then makes the 
   const opened = page.waitForEvent("popup");
   await signInSide(page).getByRole("button", { name: "Google" }).click();
   const popup = await opened;
+  await expect(popup.getByText("Sign-in with Google.com")).toBeVisible();
   await popup.getByRole("button", { name: "Add new account" }).click();
   await popup.locator("#email-input").fill(newEmail());
   await popup.getByRole("button", { name: "Sign in with Google.com" }).click();
