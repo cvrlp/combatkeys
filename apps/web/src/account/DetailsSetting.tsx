@@ -165,54 +165,56 @@ export function DetailsSetting({ name }: { name: string }) {
           void save();
         }}
       >
-        <div>
-          <label htmlFor={`${id}-bio`} className={LABEL}>
-            bio
-          </label>
-          <textarea
-            id={`${id}-bio`}
-            name="bio"
-            rows={4}
-            maxLength={BIO_LIMIT}
-            aria-invalid={problems.bio !== undefined}
-            aria-describedby={`${id}-bio-problem ${id}-bio-count`}
-            value={shown.bio}
-            onChange={(event) => change("bio", event.target.value)}
-            className={`${INPUT} h-auto resize-y py-2 leading-normal`}
-          />
-          <div className={`${HINT} flex justify-between gap-4`}>
-            <p id={`${id}-bio-problem`} className="text-error">
-              {problems.bio}
-            </p>
-            <p id={`${id}-bio-count`} className="shrink-0 text-muted tabular-nums">
-              {shown.bio.length} / {BIO_LIMIT}
-            </p>
+        <fieldset disabled={details === null} className="flex min-w-0 flex-col gap-4">
+          <div>
+            <label htmlFor={`${id}-bio`} className={LABEL}>
+              bio
+            </label>
+            <textarea
+              id={`${id}-bio`}
+              name="bio"
+              rows={4}
+              maxLength={BIO_LIMIT}
+              aria-invalid={problems.bio !== undefined}
+              aria-describedby={`${id}-bio-problem ${id}-bio-count`}
+              value={shown.bio}
+              onChange={(event) => change("bio", event.target.value)}
+              className={`${INPUT} h-auto resize-y py-2 leading-normal`}
+            />
+            <div className={`${HINT} flex justify-between gap-4`}>
+              <p id={`${id}-bio-problem`} className="text-error">
+                {problems.bio}
+              </p>
+              <p id={`${id}-bio-count`} className="shrink-0 text-muted tabular-nums">
+                {shown.bio.length} / {BIO_LIMIT}
+              </p>
+            </div>
           </div>
-        </div>
-        <Box
-          field="github"
-          label="github username"
-          prefix="github.com/"
-          value={shown.github}
-          problem={problems.github}
-          onChange={(value) => change("github", value)}
-        />
-        <Box
-          field="x"
-          label="x username"
-          prefix="x.com/"
-          value={shown.x}
-          problem={problems.x}
-          onChange={(value) => change("x", value)}
-        />
-        <Box
-          field="website"
-          label="website"
-          type="url"
-          value={shown.website}
-          problem={problems.website}
-          onChange={(value) => change("website", value)}
-        />
+          <Box
+            field="github"
+            label="github username"
+            prefix="github.com/"
+            value={shown.github}
+            problem={problems.github}
+            onChange={(value) => change("github", value)}
+          />
+          <Box
+            field="x"
+            label="x username"
+            prefix="x.com/"
+            value={shown.x}
+            problem={problems.x}
+            onChange={(value) => change("x", value)}
+          />
+          <Box
+            field="website"
+            label="website"
+            type="url"
+            value={shown.website}
+            problem={problems.website}
+            onChange={(value) => change("website", value)}
+          />
+        </fieldset>
         <div>
           <button type="submit" disabled={!details || busy} className={`${PRIMARY} px-5`}>
             Save profile

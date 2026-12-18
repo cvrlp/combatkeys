@@ -195,6 +195,28 @@ test("deleting the account asks first, then for a fresh sign-in, and the email i
   await expect(form.getByRole("alert")).toHaveText("Wrong email or password.");
 });
 
+test("the profile boxes stay locked until the saved details arrive", async ({ page }) => {
+  await accountInBrowser(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/v1\/players\/[^/]+$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/account/settings");
+  const profile = section(page, "profile");
+  for (const label of ["bio", "github username", "x username", "website"]) {
+    await expect(profile.getByLabel(label)).toBeDisabled();
+  }
+  await expect(profile.getByRole("button", { name: "Save profile" })).toBeDisabled();
+
+  release();
+  await expect(profile.getByLabel("bio")).toBeEnabled();
+  await expect(profile.getByLabel("website")).toBeEnabled();
+});
+
 test("a bio and links show on the account page, a blocked word is refused, and an empty box clears its link", async ({
   page,
 }) => {
