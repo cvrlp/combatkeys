@@ -6,6 +6,7 @@ export type NicknameOutcome = "saved" | "not-allowed" | "blocked" | "taken" | "f
 
 const REFUSED: Partial<Record<components["schemas"]["Error"]["code"], NicknameOutcome>> = {
   invalid_nickname: "not-allowed",
+  invalid_username: "not-allowed",
   name_not_allowed: "blocked",
   name_taken: "taken",
 };
@@ -13,6 +14,7 @@ const REFUSED: Partial<Record<components["schemas"]["Error"]["code"], NicknameOu
 export function createSession(client: Client<paths>) {
   let player: Promise<Player> | null = null;
   let known: Player | null | undefined;
+  let era = 0;
   const listeners = new Set<() => void>();
 
   function remember(next: Player | null) {
@@ -56,9 +58,11 @@ export function createSession(client: Client<paths>) {
   async function checkPlayer(): Promise<Player | null> {
     const before = pendingPlayer();
     if (before) return before;
+    const asked = era;
     const { data } = await client.GET("/v1/me");
     const meanwhile = pendingPlayer();
     if (meanwhile) return meanwhile;
+    if (asked !== era) return null;
     if (data) return keep(data);
     remember(null);
     return null;
@@ -66,6 +70,12 @@ export function createSession(client: Client<paths>) {
 
   function setPlayer(next: Player) {
     keep(next);
+  }
+
+  function forgetPlayer() {
+    era += 1;
+    player = null;
+    remember(null);
   }
 
   function knownPlayer(): Player | null | undefined {
@@ -98,6 +108,7 @@ export function createSession(client: Client<paths>) {
     getPlayer,
     checkPlayer,
     setPlayer,
+    forgetPlayer,
     knownPlayer,
     subscribe,
     setGhostConsent,
@@ -109,6 +120,7 @@ export const {
   getPlayer,
   checkPlayer,
   setPlayer,
+  forgetPlayer,
   knownPlayer,
   subscribe,
   setGhostConsent,

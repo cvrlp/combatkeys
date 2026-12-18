@@ -8,12 +8,12 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signOut,
+  signOut as signOutOfAuth,
   type User,
 } from "firebase/auth";
 import { api, type Result } from "@/api/client";
 import type { components } from "@/api/schema";
-import { getPlayer, setPlayer } from "@/player/session";
+import { forgetPlayer, getPlayer, setPlayer } from "@/player/session";
 import { firebaseAuth } from "./firebase";
 import { MESSAGES, USERNAME_RULE } from "./wording";
 
@@ -50,11 +50,11 @@ function failure(error: unknown): SignInOutcome {
   return { kind: "error", message: MESSAGES.failed };
 }
 
-async function bearer(user: User) {
+export async function bearer(user: User) {
   return { Authorization: `Bearer ${await user.getIdToken()}` };
 }
 
-async function startSession(user: User): Promise<SignInOutcome> {
+export async function startSession(user: User): Promise<SignInOutcome> {
   const { data, error } = await api.POST("/v1/sign-in", { headers: await bearer(user) });
   if (data) {
     setPlayer(data.player);
@@ -120,10 +120,10 @@ export async function register(form: {
   }
   const attempt = await createAccount(user, form.username, form.captchaToken).catch(unknownFailure);
   if (attempt.kind === "refused") {
-    await deleteUser(user).catch(() => signOut(auth));
+    await deleteUser(user).catch(() => signOutOfAuth(auth));
     return { kind: "error", message: attempt.message };
   }
-  if (attempt.kind === "error") await signOut(auth).catch(() => {});
+  if (attempt.kind === "error") await signOutOfAuth(auth).catch(() => {});
   return attempt;
 }
 
@@ -138,13 +138,25 @@ export async function cancelSignUp(): Promise<void> {
   const auth = firebaseAuth();
   const user = auth.currentUser;
   if (user) await deleteUser(user).catch(() => {});
-  await signOut(auth).catch(() => {});
+  await signOutOfAuth(auth).catch(() => {});
 }
 
 export async function signOutOfFirebase(): Promise<void> {
   const auth = firebaseAuth();
   await auth.authStateReady();
-  if (auth.currentUser) await signOut(auth);
+  if (auth.currentUser) await signOutOfAuth(auth);
+}
+
+export async function leaveAccount(): Promise<void> {
+  await signOutOfFirebase().catch(() => {});
+  forgetPlayer();
+  await getPlayer().catch(() => {});
+}
+
+export async function signOut(): Promise<void> {
+  const { response } = await api.POST("/v1/sign-out");
+  if (!response.ok) throw new Error(`POST /v1/sign-out failed with ${response.status}`);
+  await leaveAccount();
 }
 
 export async function settleGuestResult(keep: boolean): Promise<void> {

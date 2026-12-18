@@ -7,6 +7,8 @@ export type Result = components["schemas"]["Result"];
 export type Keystroke = components["schemas"]["Keystroke"];
 export type Room = components["schemas"]["Room"];
 export type NewResult = components["schemas"]["NewResult"];
+export type Profile = components["schemas"]["Profile"];
+export type Details = components["schemas"]["Details"];
 export type Api = Client<paths>;
 
 export function createApi(baseUrl: string): Api {

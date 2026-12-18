@@ -39,9 +39,10 @@ interface UsernameFieldProps {
   problem: Problem | null;
   onChange: (name: string) => void;
   autoFocus?: boolean;
+  disabled?: boolean;
 }
 
-export function UsernameField({ value, problem, onChange, autoFocus }: UsernameFieldProps) {
+export function UsernameField({ value, problem, onChange, autoFocus, disabled }: UsernameFieldProps) {
   const id = useId();
   return (
     <div>
@@ -57,6 +58,7 @@ export function UsernameField({ value, problem, onChange, autoFocus }: UsernameF
         autoCapitalize="off"
         maxLength={16}
         autoFocus={autoFocus}
+        disabled={disabled}
         aria-invalid={problem !== null}
         aria-describedby={`${id}-hint`}
         value={value}

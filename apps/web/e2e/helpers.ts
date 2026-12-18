@@ -196,7 +196,40 @@ export async function guestTest(page: Page) {
   return saved.json();
 }
 
-export async function emailLinks(email: string, requestType: "PASSWORD_RESET" | "VERIFY_EMAIL") {
+export async function signInAs(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/sign-in?next=/account");
+  const form = page.getByRole("region", { name: "sign in" });
+  await form.getByLabel("email").fill(email);
+  await form.getByLabel("password", { exact: true }).fill(password);
+  await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("/account");
+}
+
+export async function saveTest(page: Page, wordTest?: { mode: "time" | "words"; length: number }) {
+  let typed: string;
+  let test: object;
+  if (wordTest) {
+    const words = await page.request.get(`${API}/v1/words`, { params: wordTest });
+    const { mode, length, seed, words: list } = await words.json();
+    typed = list.join(" ");
+    test = { wordTest: { mode, length, seed } };
+  } else {
+    const text = await (await page.request.get(`${API}/v1/texts/random`)).json();
+    typed = text.body;
+    test = { textId: text.id };
+  }
+  const events = [...typed].map((key, i) => ({ key, t: i * 150 }));
+  const saved = await page.request.post(`${API}/v1/results`, {
+    headers: { "Idempotency-Key": randomUUID() },
+    data: { ...test, events },
+  });
+  await expect(saved).toBeOK();
+}
+
+export async function emailLinks(
+  email: string,
+  requestType: "PASSWORD_RESET" | "VERIFY_EMAIL" | "VERIFY_AND_CHANGE_EMAIL",
+) {
   const emulator = await request.newContext();
   const response = await emulator.get(
     `${AUTH_EMULATOR}/emulator/v1/projects/demo-combatkeys/oobCodes`,

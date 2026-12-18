@@ -1,7 +1,9 @@
 import type { Result } from "@/api/client";
 
 export function testName(result: Result): string {
-  return result.mode === "solo" ? "passage" : `${result.mode} ${result.length}`;
+  if (result.mode === "solo") return "passage";
+  if (result.mode === "race") return "race";
+  return `${result.mode} ${result.length}`;
 }
 
 export function takenAgo(createdAt: string, now: number): string {

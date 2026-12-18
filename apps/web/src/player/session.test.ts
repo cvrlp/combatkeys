@@ -236,4 +236,35 @@ describe("the known player", () => {
     await expect(check).resolves.toEqual(guest);
     expect(knownPlayer()).toEqual(guest);
   });
+
+  it("forgets the player, tells subscribers, and starts a new guest when asked again", async () => {
+    const fetch = stubFetch(async () => Response.json(guest, { status: 201 }));
+    const { forgetPlayer, getPlayer, knownPlayer, setPlayer, subscribe } = createSession(
+      createApi("http://api.test"),
+    );
+    setPlayer(account);
+    const listener = vi.fn();
+    subscribe(listener);
+
+    forgetPlayer();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(knownPlayer()).toBeNull();
+    await expect(getPlayer()).resolves.toEqual(guest);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0].url).toBe("http://api.test/v1/session");
+  });
+
+  it("drops a check that answers with the account after the player was forgotten", async () => {
+    const pending = later();
+    stubFetch(() => pending.response);
+    const { checkPlayer, forgetPlayer, knownPlayer } = createSession(createApi("http://api.test"));
+    const check = checkPlayer();
+
+    forgetPlayer();
+    pending.answer(Response.json(account));
+
+    await expect(check).resolves.toBeNull();
+    expect(knownPlayer()).toBeNull();
+  });
 });

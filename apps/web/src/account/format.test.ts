@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { formatDuration, longDate, nextNameChange } from "./format";
+
+describe("formatDuration", () => {
+  it.each([
+    [0, "0 s"],
+    [45, "45 s"],
+    [59, "59 s"],
+    [60, "1 min"],
+    [720, "12 min"],
+    [3_599, "59 min"],
+    [3_600, "1 h"],
+    [11_520, "3 h 12 min"],
+  ])("writes %i seconds as %s", (seconds, written) => {
+    expect(formatDuration(seconds)).toBe(written);
+  });
+});
+
+describe("nextNameChange", () => {
+  it("allows a change any time before the first one", () => {
+    expect(nextNameChange(null)).toBeNull();
+  });
+
+  it("allows the next change 30 days after the last", () => {
+    expect(nextNameChange("2026-12-16T10:00:00Z")).toEqual(new Date("2027-01-15T10:00:00Z"));
+  });
+});
+
+describe("longDate", () => {
+  it("writes the month out", () => {
+    expect(longDate(new Date(2027, 0, 15, 12))).toBe("15 January 2027");
+  });
+});

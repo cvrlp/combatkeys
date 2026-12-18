@@ -21,6 +21,7 @@ describe("testName", () => {
     [{ mode: "time", length: 15 }, "time 15"],
     [{ mode: "words", length: 25 }, "words 25"],
     [{ mode: "solo", length: null }, "passage"],
+    [{ mode: "race", length: null }, "race"],
   ] as const)("names %o as %s", (test, name) => {
     expect(testName({ ...result, ...test })).toBe(name);
   });

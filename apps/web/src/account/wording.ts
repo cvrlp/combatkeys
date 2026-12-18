@@ -13,3 +13,32 @@ export const MESSAGES = {
   passwordsDiffer: "The passwords don't match.",
   resetSent: "If an account uses that email, a reset link is on its way.",
 };
+
+export const SETTINGS = {
+  verifyEmail: "Check your inbox to verify your email.",
+  verificationSent: "Sent. Check your inbox.",
+  signInAgain: "For your safety, sign in again to do this.",
+  noFirebaseUser: "Sign in again to change these settings.",
+  otherAccount: "That sign-in belongs to another account.",
+  confirmDelete: "Delete your account and everything in it? This can't be undone.",
+  bioBlocked: "Your bio has a word that isn't allowed.",
+  bioInvalid: "Your bio can use up to 250 letters, numbers and keyboard symbols, on 5 lines.",
+  githubInvalid: "That isn't a GitHub username.",
+  xInvalid: "That isn't an X username.",
+  websiteInvalid: "Use a full link that starts with https://.",
+  linkBlocked: "That link isn't allowed.",
+  profileSaved: "Profile saved.",
+  passwordSaved: "Password saved.",
+  noResults: "No results yet.",
+  saveFailed: "Couldn't save. Try again.",
+  loadFailed: "Couldn't load this. Reload the page to try again.",
+  signOutFailed: "Couldn't sign out. Try again.",
+};
+
+export function nameChangeDate(date: string): string {
+  return `You can change your name again on ${date}.`;
+}
+
+export function linkSent(email: string): string {
+  return `A link is on its way to ${email}.`;
+}
