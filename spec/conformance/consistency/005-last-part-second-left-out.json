@@ -1,0 +1,12 @@
+{
+  "name": "the last part-second is left out",
+  "events": [
+    { "key": "s", "t": 0 }, { "key": "t", "t": 250 }, { "key": "e", "t": 500 }, { "key": "a", "t": 750 },
+    { "key": "d", "t": 1000 }, { "key": "y", "t": 1250 }, { "key": "t", "t": 1500 }, { "key": "y", "t": 1750 },
+    { "key": "p", "t": 2000 }, { "key": "i", "t": 2050 }, { "key": "n", "t": 2100 }, { "key": "g", "t": 2150 },
+    { "key": "s", "t": 2200 }, { "key": "a", "t": 2250 }, { "key": "m", "t": 2300 }, { "key": "p", "t": 2350 },
+    { "key": "l", "t": 2400 }, { "key": "e", "t": 2450 }
+  ],
+  "durationMs": 2500,
+  "expected": { "consistency": 100 }
+}

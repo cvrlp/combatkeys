@@ -1,0 +1,9 @@
+{
+  "name": "under two full seconds there is nothing to compare",
+  "events": [
+    { "key": "s", "t": 0 }, { "key": "t", "t": 300 }, { "key": "e", "t": 600 }, { "key": "a", "t": 900 },
+    { "key": "d", "t": 1200 }
+  ],
+  "durationMs": 1500,
+  "expected": { "consistency": 100 }
+}

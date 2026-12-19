@@ -1,0 +1,9 @@
+{
+  "name": "very uneven typing stops at zero",
+  "events": [
+    { "key": "s", "t": 0 }, { "key": "t", "t": 3000 }, { "key": "e", "t": 3100 }, { "key": "a", "t": 3200 },
+    { "key": "d", "t": 3300 }, { "key": "y", "t": 3400 }, { "key": "t", "t": 3500 }, { "key": "y", "t": 3600 }
+  ],
+  "durationMs": 4000,
+  "expected": { "consistency": 0 }
+}

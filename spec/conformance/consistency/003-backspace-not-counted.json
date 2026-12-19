@@ -1,0 +1,9 @@
+{
+  "name": "Backspace isn't a typed key",
+  "events": [
+    { "key": "a", "t": 0 }, { "key": "Backspace", "t": 100 }, { "key": "a", "t": 200 }, { "key": "b", "t": 300 },
+    { "key": "c", "t": 1000 }, { "key": "d", "t": 1200 }, { "key": "e", "t": 1400 }
+  ],
+  "durationMs": 2000,
+  "expected": { "consistency": 100 }
+}

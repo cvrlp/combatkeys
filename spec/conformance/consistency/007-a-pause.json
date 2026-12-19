@@ -1,0 +1,9 @@
+{
+  "name": "a second with no keys counts as zero",
+  "events": [
+    { "key": "s", "t": 0 }, { "key": "t", "t": 250 }, { "key": "e", "t": 500 }, { "key": "a", "t": 750 },
+    { "key": "d", "t": 2000 }, { "key": "y", "t": 2250 }, { "key": "t", "t": 2500 }, { "key": "y", "t": 2750 }
+  ],
+  "durationMs": 3000,
+  "expected": { "consistency": 29.29 }
+}

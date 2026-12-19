@@ -1,0 +1,11 @@
+{
+  "name": "the same number of keys every second is perfectly steady",
+  "events": [
+    { "key": "s", "t": 0 }, { "key": "t", "t": 200 }, { "key": "e", "t": 400 }, { "key": "a", "t": 600 },
+    { "key": "d", "t": 800 }, { "key": "y", "t": 1000 }, { "key": "t", "t": 1200 }, { "key": "y", "t": 1400 },
+    { "key": "p", "t": 1600 }, { "key": "i", "t": 1800 }, { "key": "n", "t": 2000 }, { "key": "g", "t": 2200 },
+    { "key": "s", "t": 2400 }, { "key": "a", "t": 2600 }, { "key": "m", "t": 2800 }
+  ],
+  "durationMs": 3000,
+  "expected": { "consistency": 100 }
+}

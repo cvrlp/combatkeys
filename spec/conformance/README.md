@@ -45,3 +45,22 @@ Each file: replay `events` with `applyWordsKey` starting from `createWordsState(
 
 - `limitMs` is 0 for a test without a time limit. Then `timeUp` changes nothing.
 - `typed` has one entry for each word reached so far. The last entry is the word being typed.
+
+## Consistency
+
+`consistency/` holds the cases for how steady the typing speed was, from 0 to 100. It's a number beside WPM and accuracy, not a typing rule, so these cases have no `rulesVersion`.
+
+Each file: call `consistency(events, durationMs)` and compare it with `expected`, within `0.01`.
+
+```json
+{
+  "name": "string",
+  "events": [{ "key": "h", "t": 0 }],
+  "durationMs": 2000,
+  "expected": { "consistency": 100 }
+}
+```
+
+- Count the keys other than Backspace in each full second. Consistency is `100 × (1 − standard deviation / average)` of those counts, never below 0.
+- The last part-second is left out.
+- Under 2 full seconds it's 100. With no typed keys in any full second it's 0.

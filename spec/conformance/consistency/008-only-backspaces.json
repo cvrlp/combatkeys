@@ -1,0 +1,8 @@
+{
+  "name": "no typed keys at all is zero",
+  "events": [
+    { "key": "Backspace", "t": 0 }, { "key": "Backspace", "t": 1000 }
+  ],
+  "durationMs": 2000,
+  "expected": { "consistency": 0 }
+}
