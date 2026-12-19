@@ -342,10 +342,13 @@ type RecentForm struct {
 
 // Result defines model for Result.
 type Result struct {
-	Accuracy   float64            `json:"accuracy"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	DurationMs int64              `json:"durationMs"`
-	ID         openapi_types.UUID `json:"id"`
+	Accuracy float64 `json:"accuracy"`
+
+	// Consistency How even the typing speed was from second to second, from 0 to 100. Null for results saved before it was measured.
+	Consistency *float64           `json:"consistency"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	DurationMs  int64              `json:"durationMs"`
+	ID          openapi_types.UUID `json:"id"`
 
 	// Length Seconds for a time test, words for a words test, null for a passage.
 	Length       *int       `json:"length"`

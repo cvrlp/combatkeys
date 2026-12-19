@@ -467,6 +467,11 @@ export interface components {
             rawWpm: number;
             /** Format: double */
             accuracy: number;
+            /**
+             * Format: double
+             * @description How even the typing speed was from second to second, from 0 to 100. Null for results saved before it was measured.
+             */
+            consistency: number | null;
             /** Format: int64 */
             durationMs: number;
             vsGhosts: boolean;

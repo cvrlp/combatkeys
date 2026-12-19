@@ -225,6 +225,7 @@ func toAPIResult(r store.Result) apigen.Result {
 		Wpm:          r.Wpm,
 		RawWpm:       r.RawWpm,
 		Accuracy:     r.Accuracy,
+		Consistency:  r.Consistency,
 		DurationMs:   int64(r.DurationMs),
 		VsGhosts:     r.VsGhosts,
 		CreatedAt:    r.CreatedAt,

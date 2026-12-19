@@ -99,6 +99,7 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		return err
 	}
 
+	consistency, verdict := checks(p.Events, p.Stats.DurationMs)
 	res, err := q.CreateRaceResult(ctx, dbgen.CreateRaceResultParams{
 		PlayerID:     p.PlayerID,
 		TextID:       &r.TextID,
@@ -109,6 +110,8 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		Accuracy:     p.Stats.Accuracy,
 		DurationMs:   int32(p.Stats.DurationMs),
 		VsGhosts:     r.hasGhosts(),
+		Consistency:  &consistency,
+		CheatCheck:   new(string(verdict)),
 	})
 	if err != nil {
 		return err

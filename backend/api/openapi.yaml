@@ -781,7 +781,7 @@ components:
     Result:
       type: object
       additionalProperties: false
-      required: [id, textId, mode, length, rulesVersion, wpm, rawWpm, accuracy, durationMs, vsGhosts, createdAt]
+      required: [id, textId, mode, length, rulesVersion, wpm, rawWpm, accuracy, consistency, durationMs, vsGhosts, createdAt]
       properties:
         id:
           type: string
@@ -808,6 +808,13 @@ components:
         accuracy:
           type: number
           format: double
+        consistency:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            How even the typing speed was from second to second, from 0 to 100.
+            Null for results saved before it was measured.
         durationMs:
           type: integer
           format: int64

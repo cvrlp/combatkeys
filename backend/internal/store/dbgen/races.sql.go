@@ -90,9 +90,9 @@ func (q *Queries) CreateRaceParticipant(ctx context.Context, arg CreateRaceParti
 }
 
 const createRaceResult = `-- name: CreateRaceResult :one
-INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts)
-VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, consistency, cheat_check)
+VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 `
 
 type CreateRaceResultParams struct {
@@ -105,6 +105,8 @@ type CreateRaceResultParams struct {
 	Accuracy     float64
 	DurationMs   int32
 	VsGhosts     bool
+	Consistency  *float64
+	CheatCheck   *string
 }
 
 func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultParams) (Result, error) {
@@ -118,6 +120,8 @@ func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultPara
 		arg.Accuracy,
 		arg.DurationMs,
 		arg.VsGhosts,
+		arg.Consistency,
+		arg.CheatCheck,
 	)
 	var i Result
 	err := row.Scan(
@@ -135,6 +139,8 @@ func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultPara
 		&i.CreatedAt,
 		&i.RaceID,
 		&i.TestLength,
+		&i.Consistency,
+		&i.CheatCheck,
 	)
 	return i, err
 }

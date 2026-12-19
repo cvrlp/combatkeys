@@ -45,10 +45,10 @@ func (q *Queries) CreateKeystrokes(ctx context.Context, arg CreateKeystrokesPara
 }
 
 const createResult = `-- name: CreateResult :one
-INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key, consistency, cheat_check)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (player_id, idempotency_key) DO NOTHING
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 `
 
 type CreateResultParams struct {
@@ -62,6 +62,8 @@ type CreateResultParams struct {
 	Accuracy       float64
 	DurationMs     int32
 	IdempotencyKey *string
+	Consistency    *float64
+	CheatCheck     *string
 }
 
 func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Result, error) {
@@ -76,6 +78,8 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		arg.Accuracy,
 		arg.DurationMs,
 		arg.IdempotencyKey,
+		arg.Consistency,
+		arg.CheatCheck,
 	)
 	var i Result
 	err := row.Scan(
@@ -93,6 +97,8 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		&i.CreatedAt,
 		&i.RaceID,
 		&i.TestLength,
+		&i.Consistency,
+		&i.CheatCheck,
 	)
 	return i, err
 }
@@ -111,7 +117,7 @@ func (q *Queries) KeystrokesByResult(ctx context.Context, resultID uuid.UUID) ([
 }
 
 const lastTypingTest = `-- name: LastTypingTest :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 FROM results
 WHERE player_id = $1
   AND mode IN ('solo', 'time', 'words')
@@ -143,6 +149,8 @@ func (q *Queries) LastTypingTest(ctx context.Context, arg LastTypingTestParams) 
 		&i.CreatedAt,
 		&i.RaceID,
 		&i.TestLength,
+		&i.Consistency,
+		&i.CheatCheck,
 	)
 	return i, err
 }
@@ -170,7 +178,7 @@ func (q *Queries) MoveResult(ctx context.Context, arg MoveResultParams) error {
 }
 
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 FROM results
 WHERE player_id = $1
   AND idempotency_key = $2
@@ -199,12 +207,14 @@ func (q *Queries) ResultByIdempotencyKey(ctx context.Context, arg ResultByIdempo
 		&i.CreatedAt,
 		&i.RaceID,
 		&i.TestLength,
+		&i.Consistency,
+		&i.CheatCheck,
 	)
 	return i, err
 }
 
 const resultsByPlayer = `-- name: ResultsByPlayer :many
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 FROM results
 WHERE player_id = $1
   AND ($2::text IS NULL OR mode = $2::text)
@@ -255,7 +265,68 @@ func (q *Queries) ResultsByPlayer(ctx context.Context, arg ResultsByPlayerParams
 			&i.CreatedAt,
 			&i.RaceID,
 			&i.TestLength,
+			&i.Consistency,
+			&i.CheatCheck,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setChecks = `-- name: SetChecks :execrows
+UPDATE results
+SET consistency = checked.consistency,
+    cheat_check = checked.verdict
+FROM (SELECT unnest($1::uuid[])             AS id,
+             unnest($2::float8[]) AS consistency,
+             unnest($3::text[])        AS verdict) AS checked
+WHERE results.id = checked.id
+`
+
+type SetChecksParams struct {
+	Ids           []uuid.UUID
+	Consistencies []float64
+	Verdicts      []string
+}
+
+func (q *Queries) SetChecks(ctx context.Context, arg SetChecksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setChecks, arg.Ids, arg.Consistencies, arg.Verdicts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const uncheckedResults = `-- name: UncheckedResults :many
+SELECT results.id, results.duration_ms, keystrokes.events
+FROM results
+JOIN keystrokes ON keystrokes.result_id = results.id
+WHERE results.cheat_check IS NULL
+ORDER BY results.id
+LIMIT $1
+`
+
+type UncheckedResultsRow struct {
+	ID         uuid.UUID
+	DurationMs int32
+	Events     []byte
+}
+
+func (q *Queries) UncheckedResults(ctx context.Context, maxResults int32) ([]UncheckedResultsRow, error) {
+	rows, err := q.db.Query(ctx, uncheckedResults, maxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UncheckedResultsRow
+	for rows.Next() {
+		var i UncheckedResultsRow
+		if err := rows.Scan(&i.ID, &i.DurationMs, &i.Events); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

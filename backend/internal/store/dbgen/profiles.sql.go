@@ -40,7 +40,7 @@ func (q *Queries) AccountByName(ctx context.Context, name string) (Player, error
 }
 
 const bestResults = `-- name: BestResults :many
-SELECT DISTINCT ON (mode, test_length) id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length
+SELECT DISTINCT ON (mode, test_length) id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
 FROM results
 WHERE player_id = $1
   AND mode IN ('time', 'words')
@@ -71,6 +71,8 @@ func (q *Queries) BestResults(ctx context.Context, playerID uuid.UUID) ([]Result
 			&i.CreatedAt,
 			&i.RaceID,
 			&i.TestLength,
+			&i.Consistency,
+			&i.CheatCheck,
 		); err != nil {
 			return nil, err
 		}

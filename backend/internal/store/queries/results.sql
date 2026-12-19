@@ -1,6 +1,6 @@
 -- name: CreateResult :one
-INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key, consistency, cheat_check)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (player_id, idempotency_key) DO NOTHING
 RETURNING *;
 
@@ -33,6 +33,23 @@ LIMIT sqlc.arg(max_results);
 SELECT events
 FROM keystrokes
 WHERE result_id = $1;
+
+-- name: UncheckedResults :many
+SELECT results.id, results.duration_ms, keystrokes.events
+FROM results
+JOIN keystrokes ON keystrokes.result_id = results.id
+WHERE results.cheat_check IS NULL
+ORDER BY results.id
+LIMIT sqlc.arg(max_results);
+
+-- name: SetChecks :execrows
+UPDATE results
+SET consistency = checked.consistency,
+    cheat_check = checked.verdict
+FROM (SELECT unnest(sqlc.arg(ids)::uuid[])             AS id,
+             unnest(sqlc.arg(consistencies)::float8[]) AS consistency,
+             unnest(sqlc.arg(verdicts)::text[])        AS verdict) AS checked
+WHERE results.id = checked.id;
 
 -- name: LastTypingTest :one
 SELECT *

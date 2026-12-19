@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -125,6 +126,42 @@ func TestSubmitResult(t *testing.T) {
 	if len(list.Results) != 2 || list.Results[0].ID != second.ID || list.Results[1].ID != got.ID {
 		t.Errorf("history %+v, want %s then %s", list.Results, second.ID, got.ID)
 	}
+}
+
+func TestResultShowsConsistency(t *testing.T) {
+	t.Parallel()
+	srv, st, pool := newTestAPI(t, testConfig)
+	seedText(t, st)
+	client := newGuest(t, srv)
+	events := typePerfectly(sampleText, 200)
+	for i := range events[5:] {
+		events[5+i].T += 1000
+	}
+
+	check := func(name string, res *http.Response, want string) {
+		t.Helper()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(body), `"consistency":`+want) {
+			t.Errorf("%s: %s, want consistency %s", name, body, want)
+		}
+		if strings.Contains(strings.ToLower(string(body)), "cheat") {
+			t.Errorf("%s: %s, want no word of the cheat check", name, body)
+		}
+	}
+	history := func() *http.Response {
+		return doWith(t, client, http.MethodGet, srv.URL+"/v1/me/results", nil, nil)
+	}
+
+	check("the saved result", submit(t, srv, client, "key-1", resultBody(sampleTextID, events)), "42.26")
+	check("the history", history(), "42.26")
+
+	if _, err := pool.Exec(t.Context(), "UPDATE results SET consistency = NULL, cheat_check = NULL"); err != nil {
+		t.Fatal(err)
+	}
+	check("a result from before", history(), "null")
 }
 
 func TestSubmitWordsResult(t *testing.T) {

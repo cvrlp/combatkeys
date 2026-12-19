@@ -42,6 +42,8 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 		words = new(strings.Join(r.Words, " "))
 	}
 
+	consistency, verdict := checks(r.Events, r.Stats.DurationMs)
+
 	var res Result
 	created := false
 	err = s.inTx(ctx, func(q *dbgen.Queries) error {
@@ -57,6 +59,8 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 			Accuracy:       r.Stats.Accuracy,
 			DurationMs:     int32(r.Stats.DurationMs),
 			IdempotencyKey: &r.IdempotencyKey,
+			Consistency:    &consistency,
+			CheatCheck:     new(string(verdict)),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			res, err = q.ResultByIdempotencyKey(ctx, dbgen.ResultByIdempotencyKeyParams{

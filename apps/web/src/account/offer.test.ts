@@ -11,6 +11,7 @@ const result: Result = {
   wpm: 87.4,
   rawWpm: 90,
   accuracy: 0.96,
+  consistency: 81.5,
   durationMs: 15_000,
   vsGhosts: false,
   createdAt: "2026-12-17T10:00:00Z",

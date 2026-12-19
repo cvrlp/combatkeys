@@ -86,6 +86,8 @@ type Result struct {
 	CreatedAt      time.Time
 	RaceID         *uuid.UUID
 	TestLength     *int32
+	Consistency    *float64
+	CheatCheck     *string
 }
 
 type Session struct {
