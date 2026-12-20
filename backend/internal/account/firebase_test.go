@@ -23,7 +23,7 @@ func newEmulatorFirebase(t *testing.T) *Firebase {
 	if os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") == "" {
 		t.Skip("needs the Firebase Auth Emulator: task test:auth")
 	}
-	f, err := NewFirebase(t.Context(), "demo-combatkeys", nil)
+	f, err := NewFirebase(t.Context(), Settings{ProjectID: "demo-combatkeys"})
 	if err != nil {
 		t.Fatalf("NewFirebase: %v", err)
 	}
@@ -126,8 +126,8 @@ func TestSetDisabled(t *testing.T) {
 		t.Errorf("Verify after enabling again = %+v, %v; want the user", got, err)
 	}
 
-	if err := f.SetDisabled(t.Context(), "nobody", true); err == nil {
-		t.Error("SetDisabled for a user that doesn't exist: want an error")
+	if err := f.SetDisabled(t.Context(), "nobody", true); !errors.Is(err, ErrNoUser) {
+		t.Errorf("SetDisabled for a user that doesn't exist = %v, want ErrNoUser", err)
 	}
 }
 
@@ -169,10 +169,10 @@ func TestNewFirebaseWithAServiceAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := NewFirebase(t.Context(), "combatkeys-test", serviceAccount); err != nil {
+	if _, err := NewFirebase(t.Context(), Settings{ProjectID: "combatkeys-test", ServiceAccount: string(serviceAccount)}); err != nil {
 		t.Errorf("NewFirebase with a service account: %v", err)
 	}
-	if _, err := NewFirebase(t.Context(), "combatkeys-test", []byte("not json")); err == nil {
+	if _, err := NewFirebase(t.Context(), Settings{ProjectID: "combatkeys-test", ServiceAccount: "not json"}); err == nil {
 		t.Error("NewFirebase with a broken key: want an error")
 	}
 }
@@ -187,7 +187,7 @@ func TestVerifyReportsAnOutage(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("FIREBASE_AUTH_EMULATOR_HOST", closed)
-	f, err := NewFirebase(t.Context(), "demo-combatkeys", nil)
+	f, err := NewFirebase(t.Context(), Settings{ProjectID: "demo-combatkeys"})
 	if err != nil {
 		t.Fatalf("NewFirebase: %v", err)
 	}

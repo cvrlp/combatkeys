@@ -77,3 +77,14 @@ func (s *Store) SetDetails(ctx context.Context, playerID uuid.UUID, d Details) e
 	}
 	return nil
 }
+
+func (s *Store) ClearDetails(ctx context.Context, username string) error {
+	n, err := s.queries.ClearDetails(ctx, username)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

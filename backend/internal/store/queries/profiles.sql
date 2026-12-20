@@ -37,3 +37,12 @@ SET bio        = NULLIF(sqlc.narg(bio)::text, ''),
     website    = NULLIF(sqlc.narg(website)::text, '')
 WHERE id = sqlc.arg(id)
   AND kind = 'user';
+
+-- name: ClearDetails :execrows
+UPDATE players
+SET bio        = NULL,
+    github     = NULL,
+    x_username = NULL,
+    website    = NULL
+WHERE kind = 'user'
+  AND lower(nickname) = lower(sqlc.arg(name));

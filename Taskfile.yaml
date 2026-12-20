@@ -56,6 +56,12 @@ tasks:
     cmds:
       - go run ./cmd/seed
 
+  admin:
+    desc: "Ban accounts, remove results and more, for example: task admin -- recent 50"
+    dir: backend
+    cmds:
+      - go run ./cmd/admin {{.CLI_ARGS}}
+
   generate:api:
     desc: Generate the Go server code and the TypeScript types from the OpenAPI contract
     dir: backend

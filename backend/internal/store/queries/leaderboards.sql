@@ -46,3 +46,18 @@ SELECT ranked.mode, ranked.test_length::integer AS length, ranked.rank
 FROM ranked
 WHERE ranked.player_id = sqlc.arg(player_id)::uuid
 ORDER BY ranked.mode, ranked.test_length;
+
+-- name: RecentEntries :many
+SELECT players.nickname AS name,
+       sqlc.embed(results)
+FROM results
+JOIN players ON players.id = results.player_id
+WHERE players.kind = 'user'
+  AND results.mode IN ('time', 'words')
+ORDER BY results.created_at DESC, results.id DESC
+LIMIT sqlc.arg(max_entries);
+
+-- name: SetResultRemoved :execrows
+UPDATE results
+SET removed_at = sqlc.narg(removed_at)
+WHERE id = sqlc.arg(id);

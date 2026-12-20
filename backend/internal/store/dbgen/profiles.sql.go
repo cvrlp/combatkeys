@@ -88,6 +88,24 @@ func (q *Queries) BestResults(ctx context.Context, playerID uuid.UUID) ([]Result
 	return items, nil
 }
 
+const clearDetails = `-- name: ClearDetails :execrows
+UPDATE players
+SET bio        = NULL,
+    github     = NULL,
+    x_username = NULL,
+    website    = NULL
+WHERE kind = 'user'
+  AND lower(nickname) = lower($1)
+`
+
+func (q *Queries) ClearDetails(ctx context.Context, name string) (int64, error) {
+	result, err := q.db.Exec(ctx, clearDetails, name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const recentForm = `-- name: RecentForm :one
 SELECT count(*)                           AS tests,
        COALESCE(avg(wpm), 0)::float8      AS wpm,

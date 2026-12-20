@@ -5,6 +5,8 @@ import (
 	"maps"
 	"strings"
 	"testing"
+
+	"github.com/cvrlp/combatkeys/backend/internal/account"
 )
 
 const serviceAccount = `{"type":"service_account","project_id":"combatkeys"}`
@@ -28,13 +30,12 @@ func TestLoadConfig(t *testing.T) {
 
 	cfg, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db"}))
 	want := config{
-		databaseURL:       "postgres://db",
-		addr:              ":8080",
-		webOrigin:         "http://localhost:3000",
-		logLevel:          slog.LevelInfo,
-		firebaseProjectID: "demo-combatkeys",
-		authEmulatorHost:  "127.0.0.1:9099",
-		turnstileSecret:   "1x0000000000000000000000000000000AA",
+		databaseURL:     "postgres://db",
+		addr:            ":8080",
+		webOrigin:       "http://localhost:3000",
+		logLevel:        slog.LevelInfo,
+		firebase:        account.Settings{ProjectID: "demo-combatkeys", EmulatorHost: "127.0.0.1:9099"},
+		turnstileSecret: "1x0000000000000000000000000000000AA",
 	}
 	if err != nil || cfg != want {
 		t.Errorf("defaults: got %+v, %v; want %+v", cfg, err, want)
@@ -51,14 +52,13 @@ func TestLoadConfig(t *testing.T) {
 		"TURNSTILE_SECRET":         "real-secret",
 	}))
 	want = config{
-		databaseURL:            "postgres://db",
-		addr:                   "localhost:9000",
-		webOrigin:              "https://combatkeys.com",
-		cookieDomain:           "combatkeys.com",
-		logLevel:               slog.LevelDebug,
-		firebaseProjectID:      "combatkeys",
-		firebaseServiceAccount: serviceAccount,
-		turnstileSecret:        "real-secret",
+		databaseURL:     "postgres://db",
+		addr:            "localhost:9000",
+		webOrigin:       "https://combatkeys.com",
+		cookieDomain:    "combatkeys.com",
+		logLevel:        slog.LevelDebug,
+		firebase:        account.Settings{ProjectID: "combatkeys", ServiceAccount: serviceAccount},
+		turnstileSecret: "real-secret",
 	}
 	if err != nil || cfg != want {
 		t.Errorf("all set: got %+v, %v; want %+v", cfg, err, want)

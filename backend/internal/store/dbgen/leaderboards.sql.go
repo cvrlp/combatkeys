@@ -155,3 +155,77 @@ func (q *Queries) Places(ctx context.Context, arg PlacesParams) ([]PlacesRow, er
 	}
 	return items, nil
 }
+
+const recentEntries = `-- name: RecentEntries :many
+SELECT players.nickname AS name,
+       results.id, results.player_id, results.text_id, results.mode, results.rules_version, results.wpm, results.raw_wpm, results.accuracy, results.duration_ms, results.vs_ghosts, results.idempotency_key, results.created_at, results.race_id, results.test_length, results.consistency, results.cheat_check, results.removed_at
+FROM results
+JOIN players ON players.id = results.player_id
+WHERE players.kind = 'user'
+  AND results.mode IN ('time', 'words')
+ORDER BY results.created_at DESC, results.id DESC
+LIMIT $1
+`
+
+type RecentEntriesRow struct {
+	Name   string
+	Result Result
+}
+
+func (q *Queries) RecentEntries(ctx context.Context, maxEntries int32) ([]RecentEntriesRow, error) {
+	rows, err := q.db.Query(ctx, recentEntries, maxEntries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentEntriesRow
+	for rows.Next() {
+		var i RecentEntriesRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Result.ID,
+			&i.Result.PlayerID,
+			&i.Result.TextID,
+			&i.Result.Mode,
+			&i.Result.RulesVersion,
+			&i.Result.Wpm,
+			&i.Result.RawWpm,
+			&i.Result.Accuracy,
+			&i.Result.DurationMs,
+			&i.Result.VsGhosts,
+			&i.Result.IdempotencyKey,
+			&i.Result.CreatedAt,
+			&i.Result.RaceID,
+			&i.Result.TestLength,
+			&i.Result.Consistency,
+			&i.Result.CheatCheck,
+			&i.Result.RemovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setResultRemoved = `-- name: SetResultRemoved :execrows
+UPDATE results
+SET removed_at = $1
+WHERE id = $2
+`
+
+type SetResultRemovedParams struct {
+	RemovedAt *time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetResultRemoved(ctx context.Context, arg SetResultRemovedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setResultRemoved, arg.RemovedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

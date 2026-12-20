@@ -42,4 +42,5 @@ Open http://localhost:3000. Use `localhost`, not `127.0.0.1`, so the browser sen
 | `task test` | Runs the TypeScript and Go tests. The Go tests start their own Postgres with testcontainers. |
 | `task e2e` | Brings the database up to date, then runs the Playwright tests against the API, the web app and Postgres. It reuses `task dev` if that's running. |
 | `task generate` | Regenerates the code built from the SQL queries, the OpenAPI contract and the race protocol |
+| `task admin` | Lists the owner's commands, such as `task admin -- ban NAME` and `task admin -- recent 50` |
 | `task db:down` | Stops Postgres. The data stays in a Docker volume. |

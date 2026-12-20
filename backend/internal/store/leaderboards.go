@@ -31,6 +31,11 @@ type Place struct {
 	Rank   int
 }
 
+type RecentEntry struct {
+	Name   string
+	Result Result
+}
+
 func (s *Store) Leaderboard(ctx context.Context, q LeaderboardQuery) ([]LeaderboardEntry, error) {
 	rows, err := s.queries.Leaderboard(ctx, dbgen.LeaderboardParams{
 		Mode:        q.Mode,
@@ -60,4 +65,27 @@ func (s *Store) Places(ctx context.Context, playerID uuid.UUID) ([]Place, error)
 		places[i] = Place{Mode: r.Mode, Length: int(r.Length), Rank: int(r.Rank)}
 	}
 	return places, nil
+}
+
+func (s *Store) RecentEntries(ctx context.Context, limit int) ([]RecentEntry, error) {
+	rows, err := s.queries.RecentEntries(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]RecentEntry, len(rows))
+	for i, r := range rows {
+		entries[i] = RecentEntry{Name: r.Name, Result: r.Result}
+	}
+	return entries, nil
+}
+
+func (s *Store) SetResultRemoved(ctx context.Context, id uuid.UUID, at *time.Time) error {
+	n, err := s.queries.SetResultRemoved(ctx, dbgen.SetResultRemovedParams{ID: id, RemovedAt: at})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

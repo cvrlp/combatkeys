@@ -50,12 +50,12 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	defer pool.Close()
 
-	accounts, err := account.NewFirebase(ctx, cfg.firebaseProjectID, []byte(cfg.firebaseServiceAccount))
+	accounts, err := account.NewFirebase(ctx, cfg.firebase)
 	if err != nil {
 		return err
 	}
-	if cfg.authEmulatorHost != "" {
-		logger.Warn("using the Firebase Auth Emulator, which accepts unsigned sign-in tokens", "host", cfg.authEmulatorHost)
+	if cfg.firebase.EmulatorHost != "" {
+		logger.Warn("using the Firebase Auth Emulator, which accepts unsigned sign-in tokens", "host", cfg.firebase.EmulatorHost)
 	}
 
 	st := store.New(pool)

@@ -20,18 +20,19 @@ type Identity struct {
 var (
 	ErrInvalidToken = errors.New("the sign-in token is invalid, expired or revoked")
 	ErrDisabled     = errors.New("this sign-in has been disabled")
+	ErrNoUser       = errors.New("firebase has no such user")
 )
 
 type Firebase struct {
 	client *auth.Client
 }
 
-func NewFirebase(ctx context.Context, projectID string, serviceAccountJSON []byte) (*Firebase, error) {
+func NewFirebase(ctx context.Context, s Settings) (*Firebase, error) {
 	var opts []option.ClientOption
-	if len(serviceAccountJSON) > 0 {
-		opts = append(opts, option.WithAuthCredentialsJSON(option.ServiceAccount, serviceAccountJSON))
+	if s.ServiceAccount != "" {
+		opts = append(opts, option.WithAuthCredentialsJSON(option.ServiceAccount, []byte(s.ServiceAccount)))
 	}
-	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: projectID}, opts...)
+	app, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: s.ProjectID}, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("start firebase: %w", err)
 	}
@@ -67,7 +68,11 @@ func (f *Firebase) RevokeSessions(ctx context.Context, uid string) error {
 }
 
 func (f *Firebase) SetDisabled(ctx context.Context, uid string, disabled bool) error {
-	if _, err := f.client.UpdateUser(ctx, uid, (&auth.UserToUpdate{}).Disabled(disabled)); err != nil {
+	_, err := f.client.UpdateUser(ctx, uid, (&auth.UserToUpdate{}).Disabled(disabled))
+	switch {
+	case auth.IsUserNotFound(err):
+		return ErrNoUser
+	case err != nil:
 		return fmt.Errorf("set a firebase user's disabled flag: %w", err)
 	}
 	return nil
