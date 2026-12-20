@@ -3,10 +3,12 @@ package store_test
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/rating"
@@ -281,5 +283,173 @@ func TestGuestsCantHaveARating(t *testing.T) {
 		if _, err := pool.Exec(t.Context(), "UPDATE players SET "+change+" WHERE id = $1", guest.ID); err == nil {
 			t.Errorf("a guest was given %s, want it refused", change)
 		}
+	}
+}
+
+func racer(t *testing.T, s *store.Store, pool *pgxpool.Pool, name string, current float64, races, wins int) store.Player {
+	t.Helper()
+	p := signedUp(t, s, "uid-"+name, name)
+	exec(t, pool, "UPDATE players SET race_rating = $2, rated_races = $3, race_wins = $4 WHERE id = $1", p.ID, current, races, wins)
+	return p
+}
+
+func raceLeaderboard(t *testing.T, s *store.Store, offset, limit int) []store.RaceEntry {
+	t.Helper()
+	entries, err := s.RaceLeaderboard(t.Context(), offset, limit)
+	if err != nil {
+		t.Fatalf("RaceLeaderboard: %v", err)
+	}
+	return entries
+}
+
+func wantRaceRows(t *testing.T, s *store.Store, offset, limit int, want ...string) {
+	t.Helper()
+	entries := raceLeaderboard(t, s, offset, limit)
+	got := make([]string, len(entries))
+	for i, e := range entries {
+		got[i] = fmt.Sprintf("#%d %s %g %d/%d", e.Rank, e.Name, e.Rating, e.Wins, e.Races)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("race leaderboard from %d, at most %d: %q, want %q", offset, limit, got, want)
+	}
+}
+
+func wantRaceRank(t *testing.T, s *store.Store, name string, want int) {
+	t.Helper()
+	got := 0
+	if rank := profile(t, s, name).Race.Rank; rank != nil {
+		got = *rank
+	}
+	if got != want {
+		t.Errorf("%s's profile says place %d, want %d (0 is none)", name, got, want)
+	}
+}
+
+func TestRaceLeaderboard(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	racer(t, s, pool, "Ann", 1100.5, 12, 3)
+	racer(t, s, pool, "Bob", 1100.5, 30, 4)
+	racer(t, s, pool, "Cat", 1100.75, 10, 0)
+	racer(t, s, pool, "Dan", 870, 40, 9)
+
+	wantRaceRows(t, s, 0, 10, "#1 Cat 1100.75 0/10", "#2 Bob 1100.5 4/30", "#3 Ann 1100.5 3/12", "#4 Dan 870 9/40")
+	wantRaceRows(t, s, 0, 2, "#1 Cat 1100.75 0/10", "#2 Bob 1100.5 4/30")
+	wantRaceRows(t, s, 2, 2, "#3 Ann 1100.5 3/12", "#4 Dan 870 9/40")
+	wantRaceRows(t, s, 4, 2)
+	for i, name := range []string{"Cat", "Bob", "Ann", "Dan"} {
+		wantRaceRank(t, s, name, i+1)
+	}
+}
+
+func TestRaceLeaderboardTiesGoToMoreWins(t *testing.T) {
+	t.Parallel()
+	s, pool, earlier, later := twoAccounts(t)
+	if slices.Compare(earlier.ID[:], later.ID[:]) > 0 {
+		earlier, later = later, earlier
+	}
+	exec(t, pool, "UPDATE players SET rated_races = 10")
+	exec(t, pool, "UPDATE players SET race_wins = 1 WHERE id = $1", later.ID)
+
+	wantRaceRows(t, s, 0, 10, "#1 "+later.Nickname+" 1000 1/10", "#2 "+earlier.Nickname+" 1000 0/10")
+	wantRaceRank(t, s, later.Nickname, 1)
+	wantRaceRank(t, s, earlier.Nickname, 2)
+}
+
+func TestRaceLeaderboardFullTies(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	names := map[uuid.UUID]string{}
+	var ids []uuid.UUID
+	for _, name := range []string{"Ann", "Bob", "Cat", "Dan"} {
+		p := racer(t, s, pool, name, 1000, 10, 5)
+		names[p.ID] = name
+		ids = append(ids, p.ID)
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	for i, id := range ids {
+		wantRaceRows(t, s, i, 1, fmt.Sprintf("#%d %s 1000 5/10", i+1, names[id]))
+		wantRaceRank(t, s, names[id], i+1)
+	}
+}
+
+func TestRaceLeaderboardNeedsTenRaces(t *testing.T) {
+	t.Parallel()
+	s, pool, ann, ben := twoAccounts(t)
+	for _, p := range []store.Player{ann, ben} {
+		exec(t, pool, "UPDATE players SET rated_races = 8 WHERE id = $1", p.ID)
+	}
+	saveRace(t, s, quickRace(placed(ann, 1), placed(ben, 2)))
+	wantRaceRows(t, s, 0, 10)
+	wantRaceRank(t, s, "Ann", 0)
+	if got := profile(t, s, "Ann").Race; got.Races != 9 || got.Wins != 1 || got.Rating != 1016 {
+		t.Errorf("after 9 races: %+v, want 9 races, 1 win, rating 1016", got)
+	}
+
+	saveRace(t, s, quickRace(placed(ann, 1), leaver(ben)))
+	if entries := raceLeaderboard(t, s, 0, 10); len(entries) != 2 || entries[0].Name != "Ann" || entries[0].Races != 10 {
+		t.Errorf("after 10 races: %+v, want Ann, then Ben", entries)
+	}
+	wantRaceRank(t, s, "Ann", 1)
+	wantRaceRank(t, s, "Ben", 2)
+}
+
+func TestRaceLeaderboardSkipsHiddenAndBanned(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	racer(t, s, pool, "Ann", 1300, 20, 9)
+	hidden := racer(t, s, pool, "Bob", 1200, 20, 8)
+	racer(t, s, pool, "Cat", 1100, 20, 7)
+	setHidden(t, s, hidden.ID, true)
+	ban(t, s, "Ann", raceStart)
+
+	wantRaceRows(t, s, 0, 10, "#1 Cat 1100 7/20")
+	wantRaceRank(t, s, "Cat", 1)
+	wantRaceRank(t, s, "Bob", 0)
+	if got := profile(t, s, "Bob").Race; got.Rating != 1200 || got.Races != 20 || got.Wins != 8 {
+		t.Errorf("a hidden account's record %+v, want 1200 over 20 races with 8 wins", got)
+	}
+
+	setHidden(t, s, hidden.ID, false)
+	wantRaceRows(t, s, 0, 10, "#1 Bob 1200 8/20", "#2 Cat 1100 7/20")
+}
+
+func TestAverageWPMCountsCleanQuickRaces(t *testing.T) {
+	t.Parallel()
+	s, pool, ann, ben := twoAccounts(t)
+	at := func(p store.NewRaceParticipant, wpm float64) store.NewRaceParticipant {
+		p.Stats.WPM = wpm
+		return p
+	}
+	exec(t, pool, "UPDATE players SET rated_races = 10 WHERE kind = 'user'")
+	saveRace(t, s, newRace(at(placed(ann, 1), 200), placed(ben, 2)))
+	saveTest(t, s, ann.ID, "time", 60, 210, 0.97)
+	saveRace(t, s, quickRace(scripted(at(placed(ann, 1), 220)), placed(ben, 2)))
+	removed := quickRace(at(placed(ann, 1), 230), leaver(ben))
+	saveRace(t, s, removed)
+	exec(t, pool, "UPDATE results SET removed_at = now() WHERE race_id = $1", removed.ID)
+
+	average := func(name string) any {
+		t.Helper()
+		for _, e := range raceLeaderboard(t, s, 0, 10) {
+			if e.Name == name {
+				return show(e.AverageWPM)
+			}
+		}
+		t.Fatalf("%s isn't on the race leaderboard", name)
+		return nil
+	}
+	if got := average("Ann"); got != show[float64](nil) {
+		t.Errorf("Ann's average with no clean quick race is %v, want none", got)
+	}
+
+	saveRace(t, s, quickRace(at(placed(ann, 1), 70), leaver(ben)))
+	saveRace(t, s, quickRace(at(placed(ann, 1), 85), leaver(ben)))
+	saveRace(t, s, quickRace(leaver(ann), at(placed(ben, 1), 90)))
+	if got := average("Ann"); got != 77.5 {
+		t.Errorf("Ann's average is %v, want 77.5", got)
+	}
+	if got := average("Ben"); got != 75.0 {
+		t.Errorf("Ben's average is %v, want 75: 60 and 90", got)
 	}
 }

@@ -183,6 +183,33 @@ func (e PlayerKind) Valid() bool {
 	}
 }
 
+// Defines values for RaceTitle.
+const (
+	RaceTitleGodOfTyping RaceTitle = "god_of_typing"
+	RaceTitleKeystarter  RaceTitle = "keystarter"
+	RaceTitleTypemaster  RaceTitle = "typemaster"
+	RaceTitleTypist      RaceTitle = "typist"
+	RaceTitleWordsmith   RaceTitle = "wordsmith"
+)
+
+// Valid indicates whether the value is a known member of the RaceTitle enum.
+func (e RaceTitle) Valid() bool {
+	switch e {
+	case RaceTitleGodOfTyping:
+		return true
+	case RaceTitleKeystarter:
+		return true
+	case RaceTitleTypemaster:
+		return true
+	case RaceTitleTypist:
+		return true
+	case RaceTitleWordsmith:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResultMode.
 const (
 	ResultModeRace  ResultMode = "race"
@@ -366,8 +393,9 @@ type Profile struct {
 	Github *string `json:"github"`
 	Name   string  `json:"name"`
 
-	// Places The account's place on each all-time leaderboard it's on.
-	Places []Place `json:"places"`
+	// Places The account's place on each all-time test leaderboard it's on.
+	Places []Place    `json:"places"`
+	Race   RaceRecord `json:"race"`
 
 	// Recent Averages over the newest 10 passages, time tests and words tests. Null when there are none.
 	Recent *RecentForm `json:"recent"`
@@ -384,6 +412,47 @@ type Profile struct {
 	// X The X username. Link to https://x.com/{x}.
 	X *string `json:"x"`
 }
+
+// RaceLeaderboard defines model for RaceLeaderboard.
+type RaceLeaderboard struct {
+	Entries []RaceLeaderboardEntry `json:"entries"`
+	HasMore bool                   `json:"hasMore"`
+}
+
+// RaceLeaderboardEntry defines model for RaceLeaderboardEntry.
+type RaceLeaderboardEntry struct {
+	// AverageWpm Over every quick race the account finished, leaving out results that failed the cheat check or were removed. Null when none are left.
+	AverageWpm *float64 `json:"averageWpm"`
+	Name       string   `json:"name"`
+
+	// Races Rated races.
+	Races  int `json:"races"`
+	Rank   int `json:"rank"`
+	Rating int `json:"rating"`
+
+	// Title The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.
+	Title RaceTitle `json:"title"`
+	Wins  int       `json:"wins"`
+}
+
+// RaceRecord defines model for RaceRecord.
+type RaceRecord struct {
+	// Races Rated races.
+	Races int `json:"races"`
+
+	// Rank The place on the race leaderboard. Null until 10 rated races, and for a hidden account.
+	Rank *int `json:"rank"`
+
+	// Rating Null until 10 rated races.
+	Rating *int `json:"rating"`
+
+	// Title Null until 10 rated races.
+	Title *RaceTitle `json:"title"`
+	Wins  int        `json:"wins"`
+}
+
+// RaceTitle The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.
+type RaceTitle string
 
 // RecentForm defines model for RecentForm.
 type RecentForm struct {
@@ -492,6 +561,11 @@ type WordTestRef struct {
 	Seed   uint32   `json:"seed"`
 }
 
+// GetRaceLeaderboardParams defines parameters for GetRaceLeaderboard.
+type GetRaceLeaderboardParams struct {
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // GetLeaderboardParams defines parameters for GetLeaderboard.
 type GetLeaderboardParams struct {
 	// Period Today starts at midnight in the Philippines.
@@ -556,6 +630,9 @@ type ServerInterface interface {
 	// CreateAccount Turn the guest into an account
 	// (POST /v1/account)
 	CreateAccount(w http.ResponseWriter, r *http.Request)
+	// GetRaceLeaderboard The accounts with the highest race ratings
+	// (GET /v1/leaderboards/races)
+	GetRaceLeaderboard(w http.ResponseWriter, r *http.Request, params GetRaceLeaderboardParams)
 	// GetLeaderboard The best result of each account for one test length
 	// (GET /v1/leaderboards/{mode}/{length})
 	GetLeaderboard(w http.ResponseWriter, r *http.Request, mode WordMode, length int, params GetLeaderboardParams)
@@ -660,6 +737,39 @@ func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRaceLeaderboard operation middleware
+func (siw *ServerInterfaceWrapper) GetRaceLeaderboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRaceLeaderboardParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRaceLeaderboard(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1310,6 +1420,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/players/{name}", wrapper.GetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/leaderboards/{mode}/{length}", wrapper.GetLeaderboard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/leaderboards/races", wrapper.GetRaceLeaderboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)

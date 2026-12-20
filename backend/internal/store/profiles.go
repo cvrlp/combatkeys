@@ -24,6 +24,7 @@ type Profile struct {
 	Best           []Result
 	Recent         *RecentForm
 	Places         []Place
+	Race           RaceRecord
 }
 
 func (s *Store) Profile(ctx context.Context, name string) (Profile, error) {
@@ -47,6 +48,10 @@ func (s *Store) Profile(ctx context.Context, name string) (Profile, error) {
 	if err != nil {
 		return Profile{}, err
 	}
+	race, err := s.raceRecord(ctx, p)
+	if err != nil {
+		return Profile{}, err
+	}
 	profile := Profile{
 		Player:         p,
 		Details:        Details{Bio: p.Bio, GitHub: p.Github, X: p.XUsername, Website: p.Website},
@@ -54,6 +59,7 @@ func (s *Store) Profile(ctx context.Context, name string) (Profile, error) {
 		SecondsTyping:  int(totals.SecondsTyping),
 		Best:           best,
 		Places:         places,
+		Race:           race,
 	}
 	if recent.Tests > 0 {
 		profile.Recent = &RecentForm{Tests: int(recent.Tests), WPM: recent.Wpm, Accuracy: recent.Accuracy}

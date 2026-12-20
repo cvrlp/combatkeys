@@ -248,6 +248,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/leaderboards/races": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounts with the highest race ratings
+         * @description 50 to a page, by rating, then wins. Accounts appear after 10 rated races, unless they hide themselves. Quick races against other accounts are rated.
+         */
+        get: operations["getRaceLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/texts/random": {
         parameters: {
             query?: never;
@@ -526,9 +546,26 @@ export interface components {
             best: components["schemas"]["Result"][];
             /** @description Averages over the newest 10 passages, time tests and words tests. Null when there are none. */
             recent: components["schemas"]["RecentForm"] | null;
-            /** @description The account's place on each all-time leaderboard it's on. */
+            /** @description The account's place on each all-time test leaderboard it's on. */
             places: components["schemas"]["Place"][];
+            race: components["schemas"]["RaceRecord"];
         };
+        RaceRecord: {
+            /** @description Rated races. */
+            races: number;
+            wins: number;
+            /** @description Null until 10 rated races. */
+            rating: number | null;
+            /** @description Null until 10 rated races. */
+            title: components["schemas"]["RaceTitle"] | null;
+            /** @description The place on the race leaderboard. Null until 10 rated races, and for a hidden account. */
+            rank: number | null;
+        };
+        /**
+         * @description The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.
+         * @enum {string}
+         */
+        RaceTitle: "keystarter" | "typist" | "wordsmith" | "typemaster" | "god_of_typing";
         Place: {
             mode: components["schemas"]["WordMode"];
             length: number;
@@ -556,6 +593,24 @@ export interface components {
             consistency: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        RaceLeaderboard: {
+            entries: components["schemas"]["RaceLeaderboardEntry"][];
+            hasMore: boolean;
+        };
+        RaceLeaderboardEntry: {
+            rank: number;
+            name: string;
+            title: components["schemas"]["RaceTitle"];
+            rating: number;
+            /** @description Rated races. */
+            races: number;
+            wins: number;
+            /**
+             * Format: double
+             * @description Over every quick race the account finished, leaving out results that failed the cheat check or were removed. Null when none are left.
+             */
+            averageWpm: number | null;
         };
         RecentForm: {
             /** @description How many tests the averages cover, from 1 to 10. */
@@ -960,6 +1015,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Leaderboard"];
+                };
+            };
+            400: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getRaceLeaderboard: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The race leaderboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceLeaderboard"];
                 };
             };
             400: components["responses"]["Error"];

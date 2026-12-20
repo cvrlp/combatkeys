@@ -353,6 +353,35 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/leaderboards/races:
+    get:
+      operationId: getRaceLeaderboard
+      summary: The accounts with the highest race ratings
+      description: >
+        50 to a page, by rating, then wins. Accounts appear after 10 rated
+        races, unless they hide themselves. Quick races against other accounts
+        are rated.
+      security: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 1
+      responses:
+        "200":
+          description: The race leaderboard.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceLeaderboard"
+        "400":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/texts/random:
     get:
       operationId: getRandomText
@@ -901,7 +930,7 @@ components:
     Profile:
       type: object
       additionalProperties: false
-      required: [name, createdAt, bio, github, x, website, testsCompleted, secondsTyping, best, recent, places]
+      required: [name, createdAt, bio, github, x, website, testsCompleted, secondsTyping, best, recent, places, race]
       properties:
         name:
           type: string
@@ -946,9 +975,44 @@ components:
         places:
           type: array
           description: >
-            The account's place on each all-time leaderboard it's on.
+            The account's place on each all-time test leaderboard it's on.
           items:
             $ref: "#/components/schemas/Place"
+        race:
+          $ref: "#/components/schemas/RaceRecord"
+
+    RaceRecord:
+      type: object
+      additionalProperties: false
+      required: [races, wins, rating, title, rank]
+      properties:
+        races:
+          type: integer
+          description: Rated races.
+        wins:
+          type: integer
+        rating:
+          type: integer
+          nullable: true
+          description: Null until 10 rated races.
+        title:
+          nullable: true
+          description: Null until 10 rated races.
+          allOf:
+            - $ref: "#/components/schemas/RaceTitle"
+        rank:
+          type: integer
+          nullable: true
+          description: >
+            The place on the race leaderboard. Null until 10 rated races, and
+            for a hidden account.
+
+    RaceTitle:
+      type: string
+      description: >
+        The name of the rating's band: under 900, from 900, from 1050, from
+        1250, and from 1500.
+      enum: [keystarter, typist, wordsmith, typemaster, god_of_typing]
 
     Place:
       type: object
@@ -1003,6 +1067,44 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    RaceLeaderboard:
+      type: object
+      additionalProperties: false
+      required: [entries, hasMore]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/RaceLeaderboardEntry"
+        hasMore:
+          type: boolean
+
+    RaceLeaderboardEntry:
+      type: object
+      additionalProperties: false
+      required: [rank, name, title, rating, races, wins, averageWpm]
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        title:
+          $ref: "#/components/schemas/RaceTitle"
+        rating:
+          type: integer
+        races:
+          type: integer
+          description: Rated races.
+        wins:
+          type: integer
+        averageWpm:
+          type: number
+          format: double
+          nullable: true
+          description: >
+            Over every quick race the account finished, leaving out results that
+            failed the cheat check or were removed. Null when none are left.
 
     RecentForm:
       type: object

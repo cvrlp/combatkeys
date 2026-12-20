@@ -46,6 +46,105 @@ func (q *Queries) LockRatings(ctx context.Context, ids []uuid.UUID) ([]LockRatin
 	return items, nil
 }
 
+const raceLeaderboard = `-- name: RaceLeaderboard :many
+WITH listed AS (
+    SELECT id, nickname, race_rating, rated_races, race_wins,
+           row_number() OVER (ORDER BY race_rating DESC, race_wins DESC, id) AS rank
+    FROM players
+    WHERE kind = 'user'
+      AND banned_at IS NULL
+      AND NOT hidden_from_leaderboards
+      AND rated_races >= $1
+    ORDER BY rank
+    LIMIT $3 OFFSET $2
+)
+SELECT listed.rank, listed.nickname AS name, listed.race_rating, listed.rated_races, listed.race_wins,
+       COALESCE(clean.races, 0)               AS clean_races,
+       COALESCE(clean.average_wpm, 0)::float8 AS average_wpm
+FROM listed
+LEFT JOIN (
+    SELECT results.player_id, count(*) AS races, avg(results.wpm) AS average_wpm
+    FROM results
+    JOIN races ON races.id = results.race_id
+    WHERE results.player_id IN (SELECT id FROM listed)
+      AND races.kind = 'public'
+      AND results.cheat_check = 'passed'
+      AND results.removed_at IS NULL
+    GROUP BY results.player_id
+) AS clean ON clean.player_id = listed.id
+ORDER BY listed.rank
+`
+
+type RaceLeaderboardParams struct {
+	MinRaces   int32
+	Skip       int32
+	MaxEntries int32
+}
+
+type RaceLeaderboardRow struct {
+	Rank       int64
+	Name       string
+	RaceRating float64
+	RatedRaces int32
+	RaceWins   int32
+	CleanRaces int64
+	AverageWpm float64
+}
+
+func (q *Queries) RaceLeaderboard(ctx context.Context, arg RaceLeaderboardParams) ([]RaceLeaderboardRow, error) {
+	rows, err := q.db.Query(ctx, raceLeaderboard, arg.MinRaces, arg.Skip, arg.MaxEntries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RaceLeaderboardRow
+	for rows.Next() {
+		var i RaceLeaderboardRow
+		if err := rows.Scan(
+			&i.Rank,
+			&i.Name,
+			&i.RaceRating,
+			&i.RatedRaces,
+			&i.RaceWins,
+			&i.CleanRaces,
+			&i.AverageWpm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const raceRank = `-- name: RaceRank :one
+WITH listed AS (
+    SELECT id, row_number() OVER (ORDER BY race_rating DESC, race_wins DESC, id) AS rank
+    FROM players
+    WHERE kind = 'user'
+      AND banned_at IS NULL
+      AND NOT hidden_from_leaderboards
+      AND rated_races >= $2
+)
+SELECT rank
+FROM listed
+WHERE id = $1
+`
+
+type RaceRankParams struct {
+	PlayerID uuid.UUID
+	MinRaces int32
+}
+
+func (q *Queries) RaceRank(ctx context.Context, arg RaceRankParams) (int64, error) {
+	row := q.db.QueryRow(ctx, raceRank, arg.PlayerID, arg.MinRaces)
+	var rank int64
+	err := row.Scan(&rank)
+	return rank, err
+}
+
 const recordRatingChange = `-- name: RecordRatingChange :exec
 UPDATE race_participants
 SET rating_before = $1::float8,

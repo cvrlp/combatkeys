@@ -11,8 +11,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
+	"github.com/cvrlp/combatkeys/backend/internal/engine"
+	"github.com/cvrlp/combatkeys/backend/internal/rating"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -194,5 +197,155 @@ func TestProfilePlaces(t *testing.T) {
 	}
 	if len(got.Best) != 3 {
 		t.Errorf("%d best results, want 3: the profile still shows the failed one", len(got.Best))
+	}
+}
+
+func setRaces(t *testing.T, pool *pgxpool.Pool, id uuid.UUID, current float64, races, wins int) {
+	t.Helper()
+	_, err := pool.Exec(t.Context(), "UPDATE players SET race_rating = $2, rated_races = $3, race_wins = $4 WHERE id = $1", id, current, races, wins)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func raceLeaderboard(t *testing.T, srv *httptest.Server, query string) apigen.RaceLeaderboard {
+	t.Helper()
+	res := do(t, srv, http.MethodGet, "/v1/leaderboards/races"+query, nil, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("GET /v1/leaderboards/races%s: status %d, want 200", query, res.StatusCode)
+	}
+	return decode[apigen.RaceLeaderboard](t, res)
+}
+
+func wantRaceRows(t *testing.T, srv *httptest.Server, query string, want ...string) {
+	t.Helper()
+	list := raceLeaderboard(t, srv, query)
+	got := make([]string, len(list.Entries))
+	for i, e := range list.Entries {
+		average := "none"
+		if e.AverageWpm != nil {
+			average = fmt.Sprint(*e.AverageWpm)
+		}
+		got[i] = fmt.Sprintf("#%d %s %s %d %d/%d %s", e.Rank, e.Name, e.Title, e.Rating, e.Wins, e.Races, average)
+	}
+	if list.Entries == nil || list.HasMore || !slices.Equal(got, want) {
+		t.Errorf("races%s: %q, more %v, null %v; want %q and no more", query, got, list.HasMore, list.Entries == nil, want)
+	}
+}
+
+func TestGetRaceLeaderboard(t *testing.T) {
+	t.Parallel()
+	srv, st, pool := newTestAPI(t, withAccounts(newFakeAccounts("ann", "bob", "cat")))
+	seedText(t, st)
+	ann := me(t, srv, newAccount(t, srv, "ann", "Ann")).ID
+	bob := me(t, srv, newAccount(t, srv, "bob", "Bob")).ID
+	cat := me(t, srv, newAccount(t, srv, "cat", "Cat")).ID
+	wantRaceRows(t, srv, "")
+
+	now := time.Now()
+	finished := func(id uuid.UUID, position int, wpm float64) store.NewRaceParticipant {
+		return store.NewRaceParticipant{
+			PlayerID: id,
+			Position: position,
+			Stats:    engine.Stats{WPM: wpm, RawWPM: wpm, Accuracy: 1, DurationMs: 30_000, Progress: 1},
+			Events:   typePerfectly("ab", 100),
+		}
+	}
+	err := st.SaveRace(t.Context(), store.NewRace{
+		ID: uuid.New(), RoomCode: "K7M2QX", Kind: "public", TextID: sampleTextID, RulesVersion: engine.RulesVersion,
+		StartedAt: now, FinishedAt: now.Add(time.Minute),
+		Participants: []store.NewRaceParticipant{finished(ann, 1, 81.5), finished(cat, 2, 60)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setRaces(t, pool, ann, 1049.6, 12, 5)
+	setRaces(t, pool, bob, 1500, 10, 9)
+	setRaces(t, pool, cat, 1900, 9, 9)
+
+	want := []string{"#1 Bob god_of_typing 1500 9/10 none", "#2 Ann wordsmith 1050 5/12 81.5"}
+	wantRaceRows(t, srv, "", want...)
+	wantRaceRows(t, srv, "?page=1", want...)
+	wantRaceRows(t, srv, "?page=2")
+	wantRaceRows(t, srv, "?page=100")
+
+	body, err := io.ReadAll(do(t, srv, http.MethodGet, "/v1/leaderboards/races", nil, nil).Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(body); strings.Contains(text, ann.String()) || strings.Contains(text, "1049") {
+		t.Errorf("%s, want no player ID and no decimals in the rating", body)
+	}
+	for _, query := range []string{"?page=0", "?page=101", "?page=-1", "?page=x"} {
+		wantError(t, do(t, srv, http.MethodGet, "/v1/leaderboards/races"+query, nil, nil), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
+	}
+}
+
+func TestRaceLeaderboardHasMore(t *testing.T) {
+	t.Parallel()
+	srv, _, pool := newTestAPI(t, testConfig)
+	addRacers := func(from, to int) {
+		t.Helper()
+		_, err := pool.Exec(t.Context(), `
+			INSERT INTO players (nickname, kind, firebase_uid, signed_up_at, race_rating, rated_races)
+			SELECT 'racer' || n, 'user', 'uid-' || n, now(), 1400 - n, 10 FROM generate_series($1::int, $2::int) AS n`, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	addRacers(1, 50)
+	if list := raceLeaderboard(t, srv, ""); len(list.Entries) != 50 || list.HasMore {
+		t.Errorf("50 accounts: %d rows, more %v; want 50 and no more", len(list.Entries), list.HasMore)
+	}
+	addRacers(51, 51)
+	if list := raceLeaderboard(t, srv, ""); len(list.Entries) != 50 || !list.HasMore || list.Entries[49].Rank != 50 {
+		t.Errorf("51 accounts: %d rows, more %v; want 50 and more", len(list.Entries), list.HasMore)
+	}
+	wantRaceRows(t, srv, "?page=2", "#51 racer51 typemaster 1349 0/10 none")
+}
+
+func TestProfileRace(t *testing.T) {
+	t.Parallel()
+	srv, _, pool := newTestAPI(t, withAccounts(newFakeAccounts("ann", "bob")))
+	annClient := newAccount(t, srv, "ann", "Ann")
+	ann := me(t, srv, annClient).ID
+	bob := me(t, srv, newAccount(t, srv, "bob", "Bob")).ID
+	setRaces(t, pool, bob, 1300, 20, 12)
+	wantRecord := func(want string) {
+		t.Helper()
+		r := decode[apigen.Profile](t, profileOf(t, srv, "Ann")).Race
+		got := fmt.Sprintf("%d/%d %v %v %v", r.Wins, r.Races, orNone(r.Rating), orNone(r.Title), orNone(r.Rank))
+		if got != want {
+			t.Errorf("Ann's race record is %q, want %q", got, want)
+		}
+	}
+
+	wantRecord("0/0 none none none")
+	setRaces(t, pool, ann, 1049.6, 9, 4)
+	wantRecord("4/9 none none none")
+	setRaces(t, pool, ann, 1049.6, 10, 4)
+	wantRecord("4/10 1050 wordsmith 2")
+	wantRaceRows(t, srv, "", "#1 Bob typemaster 1300 12/20 none", "#2 Ann wordsmith 1050 4/10 none")
+
+	if res := renameAs(t, srv, annClient, `{"hiddenFromLeaderboards":true}`); res.StatusCode != http.StatusOK {
+		t.Fatalf("hide: status %d, want 200", res.StatusCode)
+	}
+	wantRecord("4/10 1050 wordsmith none")
+}
+
+func orNone[T any](v *T) any {
+	if v == nil {
+		return "none"
+	}
+	return *v
+}
+
+func TestEveryTitleIsInTheContract(t *testing.T) {
+	t.Parallel()
+	for _, title := range []rating.Title{rating.Keystarter, rating.Typist, rating.Wordsmith, rating.Typemaster, rating.GodOfTyping} {
+		if !apigen.RaceTitle(title).Valid() {
+			t.Errorf("the API contract doesn't list %q", title)
+		}
 	}
 }

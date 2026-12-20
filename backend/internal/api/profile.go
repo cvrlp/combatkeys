@@ -30,6 +30,7 @@ func (s *server) GetProfile(w http.ResponseWriter, r *http.Request, name string)
 		Best:           toAPIResults(profile.Best),
 		Recent:         toAPIRecent(profile.Recent),
 		Places:         toAPIPlaces(profile.Places),
+		Race:           toAPIRaceRecord(profile.Race),
 	})
 }
 
