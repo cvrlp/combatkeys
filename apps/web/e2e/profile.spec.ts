@@ -44,7 +44,7 @@ test("anyone can see an account's best test, whatever case the name is typed in"
   page,
 }) => {
   const { username } = await signedInAccount(page);
-  await saveTest(page, { mode: "time", length: 15 });
+  await saveTest(page.request, { mode: "time", length: 15 });
   await page.context().clearCookies();
 
   for (const name of [username, username.toUpperCase()]) {
@@ -74,8 +74,8 @@ test("best results show leaderboard places, and a dash for an unknown consistenc
   page,
 }) => {
   await signedInAccount(page);
-  await saveTest(page, { mode: "time", length: 15 });
-  await saveTest(page, { mode: "words", length: 10 });
+  await saveTest(page.request, { mode: "time", length: 15 });
+  await saveTest(page.request, { mode: "words", length: 10 });
   await page.route(/\/v1\/players\/[^/]+$/, async (route) => {
     const response = await route.fetch();
     const profile = await response.json();
@@ -98,7 +98,7 @@ test("dates show in the visitor's time zone", async ({ browser, baseURL }) => {
   const viewer = await browser.newContext({ baseURL });
   const page = await viewer.newPage();
   const { username } = await signedInAccount(page);
-  await saveTest(page, { mode: "words", length: 10 });
+  await saveTest(page.request, { mode: "words", length: 10 });
   const profile = await (await page.request.get(`${API}/v1/players/${username}`)).json();
   await viewer.close();
 

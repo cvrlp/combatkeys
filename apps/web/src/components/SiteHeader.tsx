@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AccountLink } from "@/account/AccountLink";
 import { CreateRoomButton } from "./CreateRoomButton";
 import { Icon } from "./Icon";
@@ -24,6 +25,9 @@ export function SiteHeader() {
           <Icon name="flag" className="size-5" />
         </NavLink>
         <CreateRoomButton className={NAV_ICON} />
+        <Link href="/leaderboards" aria-label="Leaderboards" title="Leaderboards" className={NAV_ICON}>
+          <Icon name="crown" className="size-5" />
+        </Link>
       </nav>
       <AccountLink />
     </header>

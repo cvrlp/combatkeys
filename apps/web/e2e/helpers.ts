@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
-import { expect, request, type Page, type WebSocketRoute } from "@playwright/test";
+import {
+  expect,
+  request,
+  type APIRequestContext,
+  type Page,
+  type WebSocketRoute,
+} from "@playwright/test";
 import { ServerMessageSchema } from "../src/race/gen/combatkeys/race/v1/race_pb";
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
 export const AUTH_EMULATOR = "http://127.0.0.1:9099";
 export const PASSWORD = "Abcdef1!";
 const DUMMY_CAPTCHA_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+const PERSON_GAPS_MS = [45, 80, 60, 120, 55, 95, 70];
+const LONGEST_TEST_MS = 600_000;
 
 export async function openTypingTest(page: Page, mode = "passage") {
   await page.context().addCookies([{ name: "mode", value: mode, domain: "localhost", path: "/" }]);
@@ -181,7 +189,7 @@ export async function existingAccount() {
     data: { username, captchaToken: DUMMY_CAPTCHA_TOKEN },
   });
   await expect(created).toBeOK();
-  return { email, username };
+  return { email, username, request: browser };
 }
 
 export async function guestTest(page: Page) {
@@ -215,26 +223,54 @@ export async function expectNoProfile(page: Page, name: string) {
   await expect(page.getByText("There's no profile with this name.")).toBeVisible();
 }
 
-export async function saveTest(page: Page, wordTest?: { mode: "time" | "words"; length: number }) {
-  let typed: string;
-  let test: object;
-  if (wordTest) {
-    const words = await page.request.get(`${API}/v1/words`, { params: wordTest });
-    const { mode, length, seed, words: list } = await words.json();
-    typed = list.join(" ");
-    test = { wordTest: { mode, length, seed } };
-  } else {
-    const text = await (await page.request.get(`${API}/v1/texts/random`)).json();
-    typed = text.body;
-    test = { textId: text.id };
-  }
-  const limit = wordTest?.mode === "time" ? wordTest.length * 1000 : Infinity;
-  const events = [...typed].map((key, i) => ({ key, t: i * 150 })).filter(({ t }) => t < limit);
-  const saved = await page.request.post(`${API}/v1/results`, {
+function typedByAPerson(text: string, gaps: readonly number[]) {
+  let t = 0;
+  return [...text].map((key, i) => {
+    if (i > 0) t += gaps[(i - 1) % gaps.length];
+    return { key, t };
+  });
+}
+
+async function saveEvents(browser: APIRequestContext, test: object, events: object[]) {
+  const saved = await browser.post(`${API}/v1/results`, {
     headers: { "Idempotency-Key": randomUUID() },
     data: { ...test, events },
   });
   await expect(saved).toBeOK();
+}
+
+async function randomPassage(browser: APIRequestContext) {
+  const text = await (await browser.get(`${API}/v1/texts/random`)).json();
+  return { typed: text.body as string, test: { textId: text.id } };
+}
+
+export async function saveTest(
+  browser: APIRequestContext,
+  wordTest?: { mode: "time" | "words"; length: number },
+  gaps: readonly number[] = PERSON_GAPS_MS,
+) {
+  if (!wordTest) {
+    const { typed, test } = await randomPassage(browser);
+    await saveEvents(browser, test, typedByAPerson(typed, gaps));
+    return;
+  }
+  const words = await browser.get(`${API}/v1/words`, { params: wordTest });
+  const { mode, length, seed, words: list } = await words.json();
+  const limit = mode === "time" ? length * 1000 : Infinity;
+  const events = typedByAPerson(list.join(" "), gaps).filter(({ t }) => t < limit);
+  await saveEvents(browser, { wordTest: { mode, length, seed } }, events);
+}
+
+export async function typeForHalfAnHour(browser: APIRequestContext) {
+  for (let typedMs = 0; typedMs < 30 * 60_000; typedMs += LONGEST_TEST_MS) {
+    const { typed, test } = await randomPassage(browser);
+    const last = typed.length - 1;
+    const events = [...typed].map((key, i) => ({
+      key,
+      t: Math.round((i * LONGEST_TEST_MS) / last),
+    }));
+    await saveEvents(browser, test, events);
+  }
 }
 
 export async function emailLinks(

@@ -11,6 +11,8 @@
   --theme-sub: #404040;
   --theme-sub-alt: #121212;
   --theme-text: #d3c2c3;
+  --theme-silver: #bebebe;
+  --theme-bronze: #a5633f;
   --theme-error: #9d7b7d;
   --theme-error-extra: #a78587;
   --fade: 150ms;
@@ -40,6 +42,8 @@
   --color-untyped: color-mix(in srgb, var(--theme-text) 46%, var(--theme-bg));
   --color-muted: color-mix(in srgb, var(--theme-text) 63%, var(--theme-bg));
   --color-fg: var(--theme-text);
+  --color-silver: var(--theme-silver);
+  --color-bronze: var(--theme-bronze);
   --color-error: var(--theme-error);
   --color-error-dim: var(--theme-error-extra);
   --font-sans: var(--theme-font), ui-sans-serif, system-ui, sans-serif;

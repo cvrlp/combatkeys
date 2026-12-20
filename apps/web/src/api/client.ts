@@ -9,6 +9,8 @@ export type Room = components["schemas"]["Room"];
 export type NewResult = components["schemas"]["NewResult"];
 export type Profile = components["schemas"]["Profile"];
 export type Place = components["schemas"]["Place"];
+export type Leaderboard = components["schemas"]["Leaderboard"];
+export type LeaderboardEntry = components["schemas"]["LeaderboardEntry"];
 export type Details = components["schemas"]["Details"];
 export type Api = Client<paths>;
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 const SHAPES = {
-  crown: <path d="M4 8l4 4 4-7 4 7 4-4-1.5 10h-13z" />,
+  crown: <path d="M3 8l4.5 4.5 4.5-8 4.5 8L21 8l-1.7 11.5H4.7z" />,
   eye: (
     <>
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />

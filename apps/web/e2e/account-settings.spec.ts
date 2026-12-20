@@ -59,9 +59,9 @@ test("a guest is sent to sign in, and the history shows only the chosen test", a
   await page.goto("/account/settings");
   await page.waitForURL(/\/sign-in\?next=%2Faccount%2Fsettings$/);
   await accountInBrowser(page);
-  for (let i = 0; i < 20; i++) await saveTest(page);
-  await saveTest(page, { mode: "words", length: 10 });
-  await saveTest(page, { mode: "words", length: 25 });
+  for (let i = 0; i < 20; i++) await saveTest(page.request);
+  await saveTest(page.request, { mode: "words", length: 10 });
+  await saveTest(page.request, { mode: "words", length: 25 });
 
   await page.goto("/account");
   await expect(page.getByTestId("profile-header")).toContainText("22");

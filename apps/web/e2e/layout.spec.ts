@@ -71,7 +71,7 @@ test("the navbar icons are equally tall, level and spaced like Monkeytype's", as
   );
   const home = await banner.getByRole("link", { name: "combatkeys" }).boundingBox();
   if (!home) throw new Error("no layout");
-  expect(icons).toHaveLength(3);
+  expect(icons).toHaveLength(4);
   icons.forEach((icon, i) => {
     expect(icon.height).toBeCloseTo(icons[0].height, 1);
     expect(icon.middle).toBeCloseTo(icons[0].middle, 1);

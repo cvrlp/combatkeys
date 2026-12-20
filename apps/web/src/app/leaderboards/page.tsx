@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createApi } from "@/api/client";
+import { Page } from "@/components/Page";
+import { fetchLeaderboard } from "@/leaderboards/fetchLeaderboard";
+import { LeaderboardPicker } from "@/leaderboards/LeaderboardPicker";
+import { LeaderboardTable } from "@/leaderboards/LeaderboardTable";
+import {
+  leaderboardHref,
+  nextPage,
+  parseQuery,
+  previousPage,
+  type LeaderboardQuery,
+} from "@/leaderboards/query";
+
+export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Leaderboards · CombatKeys",
+};
+
+function PageLink({ query, children }: { query: LeaderboardQuery; children: string }) {
+  return (
+    <Link
+      href={leaderboardHref(query)}
+      className="inline-flex h-10 min-w-32 items-center justify-center rounded-lg bg-raised px-6 text-sm text-accent transition-colors hover:bg-accent hover:text-surface"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export default async function LeaderboardsPage({ searchParams }: PageProps<"/leaderboards">) {
+  const query = parseQuery(await searchParams);
+  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
+  const { entries, hasMore } = await fetchLeaderboard(api, query);
+  if (entries.length === 0 && query.page > 1) redirect(leaderboardHref({ ...query, page: 1 }));
+  const previous = previousPage(query);
+  const next = nextPage(query, hasMore);
+  return (
+    <Page>
+      <div className="flex w-full max-w-300 flex-1 flex-col gap-6 py-10">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6 border-b border-line/60 pb-6">
+          <div className="max-w-110 flex-[1_1_320px]">
+            <h1 className="text-4xl text-accent">leaderboards</h1>
+            <p className="mt-2 text-sm leading-normal text-muted">
+              Accounts appear after 30 minutes of typing. Today starts at midnight Philippine time.
+            </p>
+          </div>
+          <LeaderboardPicker query={query} />
+        </div>
+        {entries.length > 0 ? (
+          <LeaderboardTable entries={entries} />
+        ) : (
+          <p className="py-10 text-center text-sm text-muted">Nobody is on this list yet.</p>
+        )}
+        {(previous || next) && (
+          <nav aria-label="Pages" className="flex justify-center gap-2">
+            {previous && <PageLink query={previous}>Previous</PageLink>}
+            {next && <PageLink query={next}>Next</PageLink>}
+          </nav>
+        )}
+      </div>
+    </Page>
+  );
+}
