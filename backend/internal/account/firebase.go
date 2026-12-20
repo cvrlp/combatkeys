@@ -66,6 +66,13 @@ func (f *Firebase) RevokeSessions(ctx context.Context, uid string) error {
 	return nil
 }
 
+func (f *Firebase) SetDisabled(ctx context.Context, uid string, disabled bool) error {
+	if _, err := f.client.UpdateUser(ctx, uid, (&auth.UserToUpdate{}).Disabled(disabled)); err != nil {
+		return fmt.Errorf("set a firebase user's disabled flag: %w", err)
+	}
+	return nil
+}
+
 func (f *Firebase) DeleteUser(ctx context.Context, uid string) error {
 	if err := f.client.DeleteUser(ctx, uid); err != nil && !auth.IsUserNotFound(err) {
 		return fmt.Errorf("delete firebase user: %w", err)

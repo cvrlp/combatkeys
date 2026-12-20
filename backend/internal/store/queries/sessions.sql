@@ -7,7 +7,8 @@ SELECT players.*
 FROM sessions
 JOIN players ON players.id = sessions.player_id
 WHERE sessions.token_hash = sqlc.arg(token_hash)
-  AND sessions.expires_at > sqlc.arg(now);
+  AND sessions.expires_at > sqlc.arg(now)
+  AND players.banned_at IS NULL;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions

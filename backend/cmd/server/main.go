@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -31,7 +32,10 @@ func main() {
 	}
 }
 
-const drainTimeout = 3 * time.Minute
+const (
+	drainTimeout     = 3 * time.Minute
+	listenRetryDelay = time.Second
+)
 
 func run(ctx context.Context, getenv func(string) string, stdout io.Writer) error {
 	cfg, err := loadConfig(getenv)
@@ -69,6 +73,12 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
+	listenCtx, stopListening := context.WithCancel(context.WithoutCancel(ctx))
+	var listening sync.WaitGroup
+	listening.Go(func() { followSignOuts(listenCtx, st, games, logger) })
+	defer listening.Wait()
+	defer stopListening()
+
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
 	logger.Info("listening", "addr", cfg.addr)
@@ -92,4 +102,19 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+func followSignOuts(ctx context.Context, st *store.Store, games *game.Service, logger *slog.Logger) {
+	for {
+		err := st.ListenSignOuts(ctx, games.SignOut)
+		if err == nil {
+			return
+		}
+		logger.Error("stopped hearing about bans; trying again", "err", err)
+		select {
+		case <-time.After(listenRetryDelay):
+		case <-ctx.Done():
+			return
+		}
+	}
 }

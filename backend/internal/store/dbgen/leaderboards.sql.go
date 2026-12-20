@@ -30,6 +30,7 @@ FROM best
 JOIN results ON results.id = best.id
 JOIN players ON players.id = best.player_id
 WHERE players.kind = 'user'
+  AND players.banned_at IS NULL
   AND NOT players.hidden_from_leaderboards
   AND (SELECT sum(typed.duration_ms) FROM results AS typed WHERE typed.player_id = players.id) >= $1::bigint
 ORDER BY rank
@@ -114,6 +115,7 @@ ranked AS (
     FROM best
     JOIN players ON players.id = best.player_id
     WHERE players.kind = 'user'
+      AND players.banned_at IS NULL
       AND NOT players.hidden_from_leaderboards
       AND (SELECT sum(typed.duration_ms) FROM results AS typed WHERE typed.player_id = players.id) >= $2::bigint
 )

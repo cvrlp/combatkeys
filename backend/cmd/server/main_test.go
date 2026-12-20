@@ -14,11 +14,13 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cvrlp/combatkeys/backend/internal/content"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
+	"github.com/cvrlp/combatkeys/backend/internal/player"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -130,6 +132,125 @@ func TestRunLetsARaceFinishBeforeStopping(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM races").Scan(&races); err != nil || races != 1 {
 		t.Errorf("%d races saved (%v), want 1", races, err)
 	}
+}
+
+func TestRunSignsOutABannedRacerWhileStopping(t *testing.T) {
+	t.Parallel()
+	pool := storetest.NewDB(t)
+	st := store.New(pool)
+	texts, err := content.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SyncTexts(t.Context(), texts); err != nil {
+		t.Fatal(err)
+	}
+	addr := freeAddr(t)
+	env := envFrom(accountEnv, map[string]string{"DATABASE_URL": pool.Config().ConnString(), "ADDR": addr})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, env, io.Discard) }()
+	base := "http://" + addr
+	waitForOK(t, base+"/readyz")
+
+	first := waitForListener(t, pool, 0)
+	if _, err := pool.Exec(t.Context(), "SELECT pg_terminate_backend($1)", first); err != nil {
+		t.Fatal(err)
+	}
+	waitForListener(t, pool, first)
+
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest := &http.Client{Jar: jar}
+	post(t, guest, base+"/v1/session", http.StatusCreated)
+	var room struct{ Code string }
+	if err := json.NewDecoder(post(t, guest, base+"/v1/rooms", http.StatusCreated).Body).Decode(&room); err != nil {
+		t.Fatal(err)
+	}
+	enter := func(client *http.Client, header http.Header) *websocket.Conn {
+		t.Helper()
+		header.Set("Origin", "http://localhost:3000")
+		conn, _, err := websocket.Dial(t.Context(), "ws://"+addr+"/v1/ws", &websocket.DialOptions{HTTPClient: client, HTTPHeader: header})
+		if err != nil {
+			t.Fatalf("open the socket: %v", err)
+		}
+		t.Cleanup(func() { _ = conn.CloseNow() })
+		send(t, conn, &racepb.ClientMessage{Body: &racepb.ClientMessage_Hello{Hello: &racepb.Hello{}}})
+		send(t, conn, &racepb.ClientMessage{Body: &racepb.ClientMessage_JoinRoom{JoinRoom: &racepb.JoinRoom{Code: room.Code}}})
+		return conn
+	}
+	members := func(n int) func(*racepb.ServerMessage) bool {
+		return func(m *racepb.ServerMessage) bool {
+			return m.GetRoomState() != nil && len(m.GetRoomState().GetMembers()) == n
+		}
+	}
+	guestConn := enter(guest, http.Header{})
+	annConn := enter(http.DefaultClient, http.Header{"Cookie": {player.SessionCookie + "=" + signedUp(t, st, "Ann")}})
+	waitFor(t, guestConn, members(2))
+	send(t, guestConn, &racepb.ClientMessage{Body: &racepb.ClientMessage_Ready{Ready: &racepb.Ready{}}})
+	waitFor(t, annConn, func(m *racepb.ServerMessage) bool { return m.GetCountdown() != nil })
+
+	cancel()
+	waitForStatus(t, base+"/readyz", http.StatusServiceUnavailable)
+	if _, err := st.BanAccount(t.Context(), "Ann", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, annConn, func(m *racepb.ServerMessage) bool {
+		return m.GetError().GetCode() == racepb.ErrorCode_ERROR_CODE_SIGNED_OUT
+	})
+	waitFor(t, guestConn, func(m *racepb.ServerMessage) bool {
+		return m.GetRoomState().GetPhase() == racepb.RacePhase_RACE_PHASE_RACING
+	})
+	send(t, guestConn, &racepb.ClientMessage{Body: &racepb.ClientMessage_Leave{Leave: &racepb.Leave{}}})
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("run: %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("run did not return after the race")
+	}
+	var racers int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM race_participants").Scan(&racers); err != nil || racers != 2 {
+		t.Errorf("the race was saved with %d racers (%v), want both", racers, err)
+	}
+}
+
+func signedUp(t *testing.T, st *store.Store, name string) (token string) {
+	t.Helper()
+	_, guestHash := player.NewSessionToken()
+	token, hash := player.NewSessionToken()
+	expires := time.Now().Add(time.Hour)
+	p, err := st.CreateGuest(t.Context(), name, guestHash, expires)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = st.CreateAccount(t.Context(), p.ID, store.NewAccount{FirebaseUID: "uid-" + name, Username: name, TokenHash: hash, ExpiresAt: expires, SignedUpAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func waitForListener(t *testing.T, pool *pgxpool.Pool, gone int32) int32 {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		var pid int32
+		err := pool.QueryRow(t.Context(), "SELECT COALESCE(max(pid), 0) FROM pg_stat_activity WHERE datname = current_database() AND query ILIKE 'listen %' AND state = 'idle' AND pid <> $1", gone).Scan(&pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pid != 0 {
+			return pid
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the server never listened for sign-outs")
+	return 0
 }
 
 func post(t *testing.T, client *http.Client, url string, want int) *http.Response {

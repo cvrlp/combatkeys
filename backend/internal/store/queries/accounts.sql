@@ -39,3 +39,20 @@ SET nickname        = sqlc.arg(username),
 WHERE id = sqlc.arg(id)
   AND kind = 'user'
 RETURNING *;
+
+-- name: BanAccount :one
+UPDATE players
+SET banned_at = COALESCE(banned_at, sqlc.arg(now)::timestamptz)
+WHERE kind = 'user'
+  AND lower(nickname) = lower(sqlc.arg(name))
+RETURNING *;
+
+-- name: UnbanAccount :one
+UPDATE players
+SET banned_at = NULL
+WHERE kind = 'user'
+  AND lower(nickname) = lower(sqlc.arg(name))
+RETURNING *;
+
+-- name: Notify :exec
+SELECT pg_notify(sqlc.arg(channel)::text, sqlc.arg(payload)::text);

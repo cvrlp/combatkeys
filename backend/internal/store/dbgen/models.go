@@ -50,6 +50,7 @@ type Player struct {
 	XUsername              *string
 	Website                *string
 	HiddenFromLeaderboards bool
+	BannedAt               *time.Time
 }
 
 type Race struct {

@@ -142,7 +142,7 @@ func TestSignInRefuses(t *testing.T) {
 	}{
 		{"no token", "", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
 		{"unknown token", "nobody", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
-		{"disabled Firebase user", "disabled", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
+		{"disabled Firebase user", "disabled", http.StatusForbidden, apigen.ErrorCodeAccountBanned},
 		{"Firebase is down", "outage", http.StatusInternalServerError, apigen.ErrorCodeInternal},
 		{"no account for this Firebase user", "bob", http.StatusNotFound, apigen.ErrorCodeNoAccount},
 	} {
@@ -158,6 +158,37 @@ func TestSignInRefuses(t *testing.T) {
 				t.Errorf("after the refusal the browser is %v, want the same guest %v", now.ID, guest.ID)
 			}
 		})
+	}
+}
+
+func TestSignInBanned(t *testing.T) {
+	t.Parallel()
+	srv, st, _ := newTestAPI(t, withAccounts(newFakeAccounts("ann")))
+	ann := newAccount(t, srv, "ann", "Ann")
+	id := me(t, srv, ann).ID
+	if _, err := st.BanAccount(t.Context(), "Ann", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	wantError(t, doWith(t, ann, http.MethodGet, srv.URL+"/v1/me", nil, nil), http.StatusUnauthorized, apigen.ErrorCodeNoSession)
+	wantError(t, profileOf(t, srv, "Ann"), http.StatusNotFound, apigen.ErrorCodePlayerNotFound)
+	browser := newGuest(t, srv)
+	guest := me(t, srv, browser)
+	res := signIn(t, srv, browser, "ann")
+	wantError(t, res, http.StatusForbidden, apigen.ErrorCodeAccountBanned)
+	if len(res.Cookies()) != 0 {
+		t.Errorf("the refused sign-in set cookies: %v", res.Header.Values("Set-Cookie"))
+	}
+	if now := me(t, srv, browser); now.ID != guest.ID {
+		t.Errorf("after the refusal the browser is %v, want the same guest %v", now.ID, guest.ID)
+	}
+
+	if _, err := st.UnbanAccount(t.Context(), "Ann"); err != nil {
+		t.Fatal(err)
+	}
+	signedInAs(t, srv, browser, "ann")
+	if now := me(t, srv, browser); now.ID != id {
+		t.Errorf("after the unban the browser is %v, want Ann %v", now.ID, id)
 	}
 }
 

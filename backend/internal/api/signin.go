@@ -31,6 +31,10 @@ func (s *server) SignIn(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if account.BannedAt != nil {
+		writeAccountBanned(w)
+		return
+	}
 	offer, err := s.guestResultToOffer(r)
 	if err != nil {
 		s.internalError(w, r, err)

@@ -16,8 +16,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"firebase.google.com/go/v4/auth"
 )
 
 func newEmulatorFirebase(t *testing.T) *Firebase {
@@ -109,16 +107,27 @@ func TestRevokedSessionsAreRefused(t *testing.T) {
 	}
 }
 
-func TestADisabledUserIsRefused(t *testing.T) {
+func TestSetDisabled(t *testing.T) {
 	t.Parallel()
 	f := newEmulatorFirebase(t)
 	user := signUp(t)
 
-	if _, err := f.client.UpdateUser(t.Context(), user.uid, (&auth.UserToUpdate{}).Disabled(true)); err != nil {
-		t.Fatalf("disable the user: %v", err)
+	if err := f.SetDisabled(t.Context(), user.uid, true); err != nil {
+		t.Fatalf("SetDisabled true: %v", err)
 	}
 	if _, err := f.Verify(t.Context(), user.idToken); !errors.Is(err, ErrDisabled) {
 		t.Errorf("Verify a disabled user = %v, want ErrDisabled", err)
+	}
+
+	if err := f.SetDisabled(t.Context(), user.uid, false); err != nil {
+		t.Fatalf("SetDisabled false: %v", err)
+	}
+	if got, err := f.Verify(t.Context(), user.idToken); err != nil || got.UID != user.uid {
+		t.Errorf("Verify after enabling again = %+v, %v; want the user", got, err)
+	}
+
+	if err := f.SetDisabled(t.Context(), "nobody", true); err == nil {
+		t.Error("SetDisabled for a user that doesn't exist: want an error")
 	}
 }
 

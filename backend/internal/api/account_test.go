@@ -130,7 +130,7 @@ func TestCreateAccountRefuses(t *testing.T) {
 		{"no token", nil, "", "Bob", "pass", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
 		{"empty token", nil, "Bearer ", "Bob", "pass", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
 		{"not a bearer token", nil, "Basic bob", "Bob", "pass", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
-		{"disabled Firebase user", nil, "Bearer disabled", "Bob", "pass", http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken},
+		{"disabled Firebase user", nil, "Bearer disabled", "Bob", "pass", http.StatusForbidden, apigen.ErrorCodeAccountBanned},
 		{"Firebase is down", nil, "Bearer outage", "Bob", "pass", http.StatusInternalServerError, apigen.ErrorCodeInternal},
 		{"name taken", nil, "Bearer bob", "ANN", "pass", http.StatusConflict, apigen.ErrorCodeNameTaken},
 		{"the Firebase user has an account", nil, "Bearer ann", "Annie", "pass", http.StatusConflict, apigen.ErrorCodeAccountExists},

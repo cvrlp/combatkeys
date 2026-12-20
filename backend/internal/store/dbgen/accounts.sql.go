@@ -13,7 +13,7 @@ import (
 )
 
 const accountByFirebaseUID = `-- name: AccountByFirebaseUID :one
-SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
 FROM players
 WHERE firebase_uid = $1
 `
@@ -36,6 +36,43 @@ func (q *Queries) AccountByFirebaseUID(ctx context.Context, firebaseUid *string)
 		&i.XUsername,
 		&i.Website,
 		&i.HiddenFromLeaderboards,
+		&i.BannedAt,
+	)
+	return i, err
+}
+
+const banAccount = `-- name: BanAccount :one
+UPDATE players
+SET banned_at = COALESCE(banned_at, $1::timestamptz)
+WHERE kind = 'user'
+  AND lower(nickname) = lower($2)
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
+`
+
+type BanAccountParams struct {
+	Now  time.Time
+	Name string
+}
+
+func (q *Queries) BanAccount(ctx context.Context, arg BanAccountParams) (Player, error) {
+	row := q.db.QueryRow(ctx, banAccount, arg.Now, arg.Name)
+	var i Player
+	err := row.Scan(
+		&i.ID,
+		&i.Nickname,
+		&i.Kind,
+		&i.GhostConsent,
+		&i.GhostConsentAt,
+		&i.CreatedAt,
+		&i.FirebaseUID,
+		&i.NameChangedAt,
+		&i.SignedUpAt,
+		&i.Bio,
+		&i.Github,
+		&i.XUsername,
+		&i.Website,
+		&i.HiddenFromLeaderboards,
+		&i.BannedAt,
 	)
 	return i, err
 }
@@ -73,7 +110,7 @@ SET kind         = 'user',
     signed_up_at = $3
 WHERE id = $4
   AND kind = 'guest'
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
 `
 
 type MakeAccountParams struct {
@@ -106,6 +143,7 @@ func (q *Queries) MakeAccount(ctx context.Context, arg MakeAccountParams) (Playe
 		&i.XUsername,
 		&i.Website,
 		&i.HiddenFromLeaderboards,
+		&i.BannedAt,
 	)
 	return i, err
 }
@@ -126,13 +164,27 @@ func (q *Queries) NameTaken(ctx context.Context, name string) (bool, error) {
 	return exists, err
 }
 
+const notify = `-- name: Notify :exec
+SELECT pg_notify($1::text, $2::text)
+`
+
+type NotifyParams struct {
+	Channel string
+	Payload string
+}
+
+func (q *Queries) Notify(ctx context.Context, arg NotifyParams) error {
+	_, err := q.db.Exec(ctx, notify, arg.Channel, arg.Payload)
+	return err
+}
+
 const renameAccount = `-- name: RenameAccount :one
 UPDATE players
 SET nickname        = $1,
     name_changed_at = $2
 WHERE id = $3
   AND kind = 'user'
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
 `
 
 type RenameAccountParams struct {
@@ -159,6 +211,38 @@ func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) (P
 		&i.XUsername,
 		&i.Website,
 		&i.HiddenFromLeaderboards,
+		&i.BannedAt,
+	)
+	return i, err
+}
+
+const unbanAccount = `-- name: UnbanAccount :one
+UPDATE players
+SET banned_at = NULL
+WHERE kind = 'user'
+  AND lower(nickname) = lower($1)
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
+`
+
+func (q *Queries) UnbanAccount(ctx context.Context, name string) (Player, error) {
+	row := q.db.QueryRow(ctx, unbanAccount, name)
+	var i Player
+	err := row.Scan(
+		&i.ID,
+		&i.Nickname,
+		&i.Kind,
+		&i.GhostConsent,
+		&i.GhostConsentAt,
+		&i.CreatedAt,
+		&i.FirebaseUID,
+		&i.NameChangedAt,
+		&i.SignedUpAt,
+		&i.Bio,
+		&i.Github,
+		&i.XUsername,
+		&i.Website,
+		&i.HiddenFromLeaderboards,
+		&i.BannedAt,
 	)
 	return i, err
 }

@@ -101,6 +101,10 @@ func validUsername(w http.ResponseWriter, name string) bool {
 	return err == nil
 }
 
+func writeAccountBanned(w http.ResponseWriter) {
+	writeError(w, http.StatusForbidden, apigen.ErrorCodeAccountBanned, "this account has been banned")
+}
+
 func (s *server) verifyFirebase(w http.ResponseWriter, r *http.Request) (account.Identity, bool) {
 	token, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !found || token == "" {
@@ -109,7 +113,10 @@ func (s *server) verifyFirebase(w http.ResponseWriter, r *http.Request) (account
 	}
 	id, err := s.cfg.Accounts.Verify(r.Context(), token)
 	switch {
-	case errors.Is(err, account.ErrInvalidToken), errors.Is(err, account.ErrDisabled):
+	case errors.Is(err, account.ErrDisabled):
+		writeAccountBanned(w)
+		return account.Identity{}, false
+	case errors.Is(err, account.ErrInvalidToken):
 		writeError(w, http.StatusUnauthorized, apigen.ErrorCodeInvalidFirebaseToken, "the Firebase ID token is invalid, expired or revoked")
 		return account.Identity{}, false
 	case err != nil:

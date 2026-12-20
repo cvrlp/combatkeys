@@ -2,6 +2,7 @@
 SELECT *
 FROM players
 WHERE kind = 'user'
+  AND banned_at IS NULL
   AND lower(nickname) = lower(sqlc.arg(name));
 
 -- name: ResultTotals :one

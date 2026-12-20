@@ -18,6 +18,7 @@ import (
 // Defines values for ErrorCode.
 const (
 	ErrorCodeAbandoned             ErrorCode = "abandoned"
+	ErrorCodeAccountBanned         ErrorCode = "account_banned"
 	ErrorCodeAccountExists         ErrorCode = "account_exists"
 	ErrorCodeAlreadySignedIn       ErrorCode = "already_signed_in"
 	ErrorCodeBioNotAllowed         ErrorCode = "bio_not_allowed"
@@ -62,6 +63,8 @@ const (
 func (e ErrorCode) Valid() bool {
 	switch e {
 	case ErrorCodeAbandoned:
+		return true
+	case ErrorCodeAccountBanned:
 		return true
 	case ErrorCodeAccountExists:
 		return true
