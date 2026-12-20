@@ -12,7 +12,7 @@ import (
 )
 
 const accountByName = `-- name: AccountByName :one
-SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at, race_rating, rated_races, race_wins
 FROM players
 WHERE kind = 'user'
   AND banned_at IS NULL
@@ -38,6 +38,9 @@ func (q *Queries) AccountByName(ctx context.Context, name string) (Player, error
 		&i.Website,
 		&i.HiddenFromLeaderboards,
 		&i.BannedAt,
+		&i.RaceRating,
+		&i.RatedRaces,
+		&i.RaceWins,
 	)
 	return i, err
 }

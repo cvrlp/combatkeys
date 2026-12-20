@@ -14,7 +14,7 @@ import (
 const createPlayer = `-- name: CreatePlayer :one
 INSERT INTO players (nickname)
 VALUES ($1)
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at, race_rating, rated_races, race_wins
 `
 
 func (q *Queries) CreatePlayer(ctx context.Context, nickname string) (Player, error) {
@@ -36,6 +36,9 @@ func (q *Queries) CreatePlayer(ctx context.Context, nickname string) (Player, er
 		&i.Website,
 		&i.HiddenFromLeaderboards,
 		&i.BannedAt,
+		&i.RaceRating,
+		&i.RatedRaces,
+		&i.RaceWins,
 	)
 	return i, err
 }
@@ -60,7 +63,7 @@ SET nickname                 = COALESCE($1, nickname),
     ghost_consent_at         = CASE WHEN $2::boolean IS NULL THEN ghost_consent_at ELSE now() END,
     hidden_from_leaderboards = COALESCE($3, hidden_from_leaderboards)
 WHERE id = $4
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards, banned_at, race_rating, rated_races, race_wins
 `
 
 type UpdatePlayerParams struct {
@@ -94,6 +97,9 @@ func (q *Queries) UpdatePlayer(ctx context.Context, arg UpdatePlayerParams) (Pla
 		&i.Website,
 		&i.HiddenFromLeaderboards,
 		&i.BannedAt,
+		&i.RaceRating,
+		&i.RatedRaces,
+		&i.RaceWins,
 	)
 	return i, err
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/cvrlp/combatkeys/backend/internal/cheat"
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
 )
@@ -35,21 +36,42 @@ func (r NewRace) hasGhosts() bool {
 	return slices.ContainsFunc(r.Participants, func(p NewRaceParticipant) bool { return p.Ghost })
 }
 
-func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
-	events := make([][]byte, len(r.Participants))
-	for i, p := range r.Participants {
+type checkedParticipant struct {
+	NewRaceParticipant
+	encoded     []byte
+	consistency float64
+	verdict     cheat.Verdict
+}
+
+func checkParticipants(participants []NewRaceParticipant) ([]checkedParticipant, error) {
+	checked := make([]checkedParticipant, len(participants))
+	for i, p := range participants {
+		checked[i].NewRaceParticipant = p
 		if p.Ghost || p.Position == 0 {
 			continue
 		}
-		data, err := encodeEvents(p.Events)
+		encoded, err := encodeEvents(p.Events)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		events[i] = data
+		checked[i].encoded = encoded
+		checked[i].consistency, checked[i].verdict = checks(p.Events, p.Stats.DurationMs)
+	}
+	return checked, nil
+}
+
+func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
+	participants, err := checkParticipants(r.Participants)
+	if err != nil {
+		return err
 	}
 
 	return s.inTx(ctx, func(q *dbgen.Queries) error {
-		err := q.CreateRace(ctx, dbgen.CreateRaceParams{
+		ratings, err := lockRatings(ctx, q, r)
+		if err != nil {
+			return err
+		}
+		err = q.CreateRace(ctx, dbgen.CreateRaceParams{
 			ID:         r.ID,
 			RoomCode:   r.RoomCode,
 			Kind:       r.Kind,
@@ -60,16 +82,16 @@ func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
 		if err != nil {
 			return err
 		}
-		for i, p := range r.Participants {
-			if err := saveParticipant(ctx, q, r, p, events[i]); err != nil {
+		for _, p := range participants {
+			if err := saveParticipant(ctx, q, r, p); err != nil {
 				return err
 			}
 		}
-		return nil
+		return rateRace(ctx, q, r.ID, participants, ratings)
 	})
 }
 
-func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRaceParticipant, events []byte) error {
+func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p checkedParticipant) error {
 	position := int32(p.Position)
 	finishedAt := r.StartedAt.Add(time.Duration(p.Stats.DurationMs) * time.Millisecond)
 	if p.Ghost {
@@ -99,7 +121,6 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		return err
 	}
 
-	consistency, verdict := checks(p.Events, p.Stats.DurationMs)
 	res, err := q.CreateRaceResult(ctx, dbgen.CreateRaceResultParams{
 		PlayerID:     p.PlayerID,
 		TextID:       &r.TextID,
@@ -110,15 +131,15 @@ func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p NewRace
 		Accuracy:     p.Stats.Accuracy,
 		DurationMs:   int32(p.Stats.DurationMs),
 		VsGhosts:     r.hasGhosts(),
-		Consistency:  &consistency,
-		CheatCheck:   new(string(verdict)),
+		Consistency:  &p.consistency,
+		CheatCheck:   new(string(p.verdict)),
 	})
 	if err != nil {
 		return err
 	}
 	err = q.CreateKeystrokes(ctx, dbgen.CreateKeystrokesParams{
 		ResultID:   res.ID,
-		Events:     events,
+		Events:     p.encoded,
 		EventCount: int32(len(p.Events)),
 	})
 	if err != nil {

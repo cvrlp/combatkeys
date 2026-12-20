@@ -51,6 +51,9 @@ type Player struct {
 	Website                *string
 	HiddenFromLeaderboards bool
 	BannedAt               *time.Time
+	RaceRating             float64
+	RatedRaces             int32
+	RaceWins               int32
 }
 
 type Race struct {
@@ -71,6 +74,8 @@ type RaceParticipant struct {
 	DidNotFinish  bool
 	IsGhost       bool
 	GhostResultID *uuid.UUID
+	RatingBefore  *float64
+	RatingAfter   *float64
 }
 
 type Result struct {
