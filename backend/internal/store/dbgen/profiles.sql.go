@@ -12,7 +12,7 @@ import (
 )
 
 const accountByName = `-- name: AccountByName :one
-SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 FROM players
 WHERE kind = 'user'
   AND lower(nickname) = lower($1)
@@ -35,12 +35,13 @@ func (q *Queries) AccountByName(ctx context.Context, name string) (Player, error
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }
 
 const bestResults = `-- name: BestResults :many
-SELECT DISTINCT ON (mode, test_length) id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
+SELECT DISTINCT ON (mode, test_length) id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 FROM results
 WHERE player_id = $1
   AND mode IN ('time', 'words')
@@ -73,6 +74,7 @@ func (q *Queries) BestResults(ctx context.Context, playerID uuid.UUID) ([]Result
 			&i.TestLength,
 			&i.Consistency,
 			&i.CheatCheck,
+			&i.RemovedAt,
 		); err != nil {
 			return nil, err
 		}

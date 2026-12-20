@@ -144,6 +144,24 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for LeaderboardPeriod.
+const (
+	LeaderboardPeriodAll   LeaderboardPeriod = "all"
+	LeaderboardPeriodToday LeaderboardPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the LeaderboardPeriod enum.
+func (e LeaderboardPeriod) Valid() bool {
+	switch e {
+	case LeaderboardPeriodAll:
+		return true
+	case LeaderboardPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlayerKind.
 const (
 	PlayerKindGuest PlayerKind = "guest"
@@ -278,6 +296,26 @@ type Keystroke struct {
 	T   int64  `json:"t"`
 }
 
+// Leaderboard defines model for Leaderboard.
+type Leaderboard struct {
+	Entries []LeaderboardEntry `json:"entries"`
+	HasMore bool               `json:"hasMore"`
+}
+
+// LeaderboardEntry defines model for LeaderboardEntry.
+type LeaderboardEntry struct {
+	Accuracy    float64   `json:"accuracy"`
+	Consistency float64   `json:"consistency"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Name        string    `json:"name"`
+	Rank        int       `json:"rank"`
+	RawWpm      float64   `json:"rawWpm"`
+	Wpm         float64   `json:"wpm"`
+}
+
+// LeaderboardPeriod defines model for LeaderboardPeriod.
+type LeaderboardPeriod string
+
 // NewAccount defines model for NewAccount.
 type NewAccount struct {
 	CaptchaToken string `json:"captchaToken"`
@@ -291,14 +329,24 @@ type NewResult struct {
 	WordTest *WordTestRef `json:"wordTest,omitempty"`
 }
 
+// Place defines model for Place.
+type Place struct {
+	Length int      `json:"length"`
+	Mode   WordMode `json:"mode"`
+	Rank   int      `json:"rank"`
+}
+
 // Player defines model for Player.
 type Player struct {
-	CreatedAt     time.Time          `json:"createdAt"`
-	GhostConsent  *bool              `json:"ghostConsent"`
-	ID            openapi_types.UUID `json:"id"`
-	Kind          PlayerKind         `json:"kind"`
-	NameChangedAt *time.Time         `json:"nameChangedAt"`
-	Nickname      string             `json:"nickname"`
+	CreatedAt    time.Time `json:"createdAt"`
+	GhostConsent *bool     `json:"ghostConsent"`
+
+	// HiddenFromLeaderboards Always false for a guest.
+	HiddenFromLeaderboards bool               `json:"hiddenFromLeaderboards"`
+	ID                     openapi_types.UUID `json:"id"`
+	Kind                   PlayerKind         `json:"kind"`
+	NameChangedAt          *time.Time         `json:"nameChangedAt"`
+	Nickname               string             `json:"nickname"`
 }
 
 // PlayerKind defines model for Player.Kind.
@@ -314,6 +362,9 @@ type Profile struct {
 	// Github The GitHub username. Link to https://github.com/{github}.
 	Github *string `json:"github"`
 	Name   string  `json:"name"`
+
+	// Places The account's place on each all-time leaderboard it's on.
+	Places []Place `json:"places"`
 
 	// Recent Averages over the newest 10 passages, time tests and words tests. Null when there are none.
 	Recent *RecentForm `json:"recent"`
@@ -404,8 +455,11 @@ type TextLicense string
 
 // UpdateMe defines model for UpdateMe.
 type UpdateMe struct {
-	GhostConsent *bool   `json:"ghostConsent,omitempty"`
-	Nickname     *string `json:"nickname,omitempty"`
+	GhostConsent *bool `json:"ghostConsent,omitempty"`
+
+	// HiddenFromLeaderboards Accounts only.
+	HiddenFromLeaderboards *bool   `json:"hiddenFromLeaderboards,omitempty"`
+	Nickname               *string `json:"nickname,omitempty"`
 }
 
 // UsernameCheck defines model for UsernameCheck.
@@ -433,6 +487,13 @@ type WordTestRef struct {
 	Length int      `json:"length"`
 	Mode   WordMode `json:"mode"`
 	Seed   uint32   `json:"seed"`
+}
+
+// GetLeaderboardParams defines parameters for GetLeaderboard.
+type GetLeaderboardParams struct {
+	// Period Today starts at midnight in the Philippines.
+	Period *LeaderboardPeriod `form:"period,omitempty" json:"period,omitempty"`
+	Page   *int               `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // ListMyResultsParams defines parameters for ListMyResults.
@@ -492,13 +553,16 @@ type ServerInterface interface {
 	// CreateAccount Turn the guest into an account
 	// (POST /v1/account)
 	CreateAccount(w http.ResponseWriter, r *http.Request)
+	// GetLeaderboard The best result of each account for one test length
+	// (GET /v1/leaderboards/{mode}/{length})
+	GetLeaderboard(w http.ResponseWriter, r *http.Request, mode WordMode, length int, params GetLeaderboardParams)
 	// DeleteMe Delete the player and all their data
 	// (DELETE /v1/me)
 	DeleteMe(w http.ResponseWriter, r *http.Request)
 	// GetMe The current player
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
-	// UpdateMe Change the nickname or the ghost consent
+	// UpdateMe Change the nickname, the ghost consent or the leaderboard setting
 	// (PATCH /v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
 	// SetDetails Set the account's bio and links
@@ -593,6 +657,70 @@ func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLeaderboard operation middleware
+func (siw *ServerInterfaceWrapper) GetLeaderboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mode" -------------
+	var mode WordMode
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mode", r.PathValue("mode"), &mode, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "length" -------------
+	var length int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "length", r.PathValue("length"), &length, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "length", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLeaderboardParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLeaderboard(w, r, mode, length, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1178,6 +1306,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/sign-out-everywhere", wrapper.SignOutEverywhere)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/players/{name}", wrapper.GetProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/leaderboards/{mode}/{length}", wrapper.GetLeaderboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/texts/random", wrapper.GetRandomText)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/words", wrapper.GetWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/results", wrapper.SubmitResult)

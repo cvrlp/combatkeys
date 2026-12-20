@@ -9,6 +9,7 @@ const guest: Player = {
   createdAt: "2026-12-11T00:00:00Z",
   kind: "guest",
   nameChangedAt: null,
+  hiddenFromLeaderboards: false,
 };
 
 function stubFetch(handler: (request: Request) => Promise<Response>) {

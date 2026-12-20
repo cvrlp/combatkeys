@@ -13,7 +13,7 @@ import (
 )
 
 const accountByFirebaseUID = `-- name: AccountByFirebaseUID :one
-SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+SELECT id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 FROM players
 WHERE firebase_uid = $1
 `
@@ -35,6 +35,7 @@ func (q *Queries) AccountByFirebaseUID(ctx context.Context, firebaseUid *string)
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }
@@ -72,7 +73,7 @@ SET kind         = 'user',
     signed_up_at = $3
 WHERE id = $4
   AND kind = 'guest'
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 `
 
 type MakeAccountParams struct {
@@ -104,6 +105,7 @@ func (q *Queries) MakeAccount(ctx context.Context, arg MakeAccountParams) (Playe
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }
@@ -130,7 +132,7 @@ SET nickname        = $1,
     name_changed_at = $2
 WHERE id = $3
   AND kind = 'user'
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 `
 
 type RenameAccountParams struct {
@@ -156,6 +158,7 @@ func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) (P
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }

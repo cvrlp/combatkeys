@@ -38,8 +38,12 @@ func WordList() []string {
 	return slices.Clone(wordList)
 }
 
+func KnownWordTest(mode string, length int) bool {
+	return slices.Contains(testLengths[mode], length)
+}
+
 func (t WordTest) Words() ([]string, error) {
-	if !slices.Contains(testLengths[t.Mode], t.Length) {
+	if !KnownWordTest(t.Mode, t.Length) {
 		return nil, fmt.Errorf("%w: mode %q with length %d", ErrUnknownTest, t.Mode, t.Length)
 	}
 	count := t.Length

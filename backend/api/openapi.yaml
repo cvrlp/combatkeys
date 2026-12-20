@@ -63,7 +63,7 @@ paths:
           $ref: "#/components/responses/Error"
     patch:
       operationId: updateMe
-      summary: Change the nickname or the ghost consent
+      summary: Change the nickname, the ghost consent or the leaderboard setting
       requestBody:
         required: true
         content:
@@ -76,6 +76,8 @@ paths:
         "400":
           $ref: "#/components/responses/Error"
         "401":
+          $ref: "#/components/responses/Error"
+        "403":
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
@@ -297,6 +299,52 @@ paths:
               schema:
                 $ref: "#/components/schemas/Profile"
         "404":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/leaderboards/{mode}/{length}:
+    get:
+      operationId: getLeaderboard
+      summary: The best result of each account for one test length
+      description: >
+        50 to a page, by WPM, then accuracy, then the earliest. Accounts appear
+        after 30 minutes of typing, unless they hide themselves.
+      security: []
+      parameters:
+        - name: mode
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/WordMode"
+        - name: length
+          in: path
+          required: true
+          description: >
+            Seconds for a time test (15, 30 or 60), or words for a words test
+            (10, 25 or 50).
+          schema:
+            type: integer
+        - name: period
+          in: query
+          description: Today starts at midnight in the Philippines.
+          schema:
+            $ref: "#/components/schemas/LeaderboardPeriod"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 1
+      responses:
+        "200":
+          description: The leaderboard.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Leaderboard"
+        "400":
           $ref: "#/components/responses/Error"
         default:
           $ref: "#/components/responses/Error"
@@ -618,7 +666,7 @@ components:
     Player:
       type: object
       additionalProperties: false
-      required: [id, nickname, kind, ghostConsent, createdAt, nameChangedAt]
+      required: [id, nickname, kind, ghostConsent, createdAt, nameChangedAt, hiddenFromLeaderboards]
       properties:
         id:
           type: string
@@ -638,6 +686,9 @@ components:
           type: string
           format: date-time
           nullable: true
+        hiddenFromLeaderboards:
+          type: boolean
+          description: Always false for a guest.
 
     NewAccount:
       type: object
@@ -692,6 +743,9 @@ components:
           type: string
         ghostConsent:
           type: boolean
+        hiddenFromLeaderboards:
+          type: boolean
+          description: Accounts only.
 
     Text:
       type: object
@@ -842,7 +896,7 @@ components:
     Profile:
       type: object
       additionalProperties: false
-      required: [name, createdAt, bio, github, x, website, testsCompleted, secondsTyping, best, recent]
+      required: [name, createdAt, bio, github, x, website, testsCompleted, secondsTyping, best, recent, places]
       properties:
         name:
           type: string
@@ -884,6 +938,66 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/RecentForm"
+        places:
+          type: array
+          description: >
+            The account's place on each all-time leaderboard it's on.
+          items:
+            $ref: "#/components/schemas/Place"
+
+    Place:
+      type: object
+      additionalProperties: false
+      required: [mode, length, rank]
+      properties:
+        mode:
+          $ref: "#/components/schemas/WordMode"
+        length:
+          type: integer
+        rank:
+          type: integer
+
+    LeaderboardPeriod:
+      type: string
+      enum: [all, today]
+      default: all
+
+    Leaderboard:
+      type: object
+      additionalProperties: false
+      required: [entries, hasMore]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        hasMore:
+          type: boolean
+
+    LeaderboardEntry:
+      type: object
+      additionalProperties: false
+      required: [rank, name, wpm, accuracy, rawWpm, consistency, createdAt]
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        wpm:
+          type: number
+          format: double
+        accuracy:
+          type: number
+          format: double
+        rawWpm:
+          type: number
+          format: double
+        consistency:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
 
     RecentForm:
       type: object

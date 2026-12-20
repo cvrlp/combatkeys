@@ -48,7 +48,7 @@ const createResult = `-- name: CreateResult :one
 INSERT INTO results (player_id, text_id, mode, test_length, rules_version, wpm, raw_wpm, accuracy, duration_ms, idempotency_key, consistency, cheat_check)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (player_id, idempotency_key) DO NOTHING
-RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
+RETURNING id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 `
 
 type CreateResultParams struct {
@@ -99,6 +99,7 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 		&i.TestLength,
 		&i.Consistency,
 		&i.CheatCheck,
+		&i.RemovedAt,
 	)
 	return i, err
 }
@@ -117,7 +118,7 @@ func (q *Queries) KeystrokesByResult(ctx context.Context, resultID uuid.UUID) ([
 }
 
 const lastTypingTest = `-- name: LastTypingTest :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 FROM results
 WHERE player_id = $1
   AND mode IN ('solo', 'time', 'words')
@@ -151,6 +152,7 @@ func (q *Queries) LastTypingTest(ctx context.Context, arg LastTypingTestParams) 
 		&i.TestLength,
 		&i.Consistency,
 		&i.CheatCheck,
+		&i.RemovedAt,
 	)
 	return i, err
 }
@@ -178,7 +180,7 @@ func (q *Queries) MoveResult(ctx context.Context, arg MoveResultParams) error {
 }
 
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 FROM results
 WHERE player_id = $1
   AND idempotency_key = $2
@@ -209,12 +211,13 @@ func (q *Queries) ResultByIdempotencyKey(ctx context.Context, arg ResultByIdempo
 		&i.TestLength,
 		&i.Consistency,
 		&i.CheatCheck,
+		&i.RemovedAt,
 	)
 	return i, err
 }
 
 const resultsByPlayer = `-- name: ResultsByPlayer :many
-SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check
+SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 FROM results
 WHERE player_id = $1
   AND ($2::text IS NULL OR mode = $2::text)
@@ -267,6 +270,7 @@ func (q *Queries) ResultsByPlayer(ctx context.Context, arg ResultsByPlayerParams
 			&i.TestLength,
 			&i.Consistency,
 			&i.CheatCheck,
+			&i.RemovedAt,
 		); err != nil {
 			return nil, err
 		}

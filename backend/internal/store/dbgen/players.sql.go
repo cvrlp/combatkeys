@@ -14,7 +14,7 @@ import (
 const createPlayer = `-- name: CreatePlayer :one
 INSERT INTO players (nickname)
 VALUES ($1)
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 `
 
 func (q *Queries) CreatePlayer(ctx context.Context, nickname string) (Player, error) {
@@ -34,6 +34,7 @@ func (q *Queries) CreatePlayer(ctx context.Context, nickname string) (Player, er
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }
@@ -53,21 +54,28 @@ func (q *Queries) DeletePlayer(ctx context.Context, id uuid.UUID) (int64, error)
 
 const updatePlayer = `-- name: UpdatePlayer :one
 UPDATE players
-SET nickname         = COALESCE($1, nickname),
-    ghost_consent    = COALESCE($2, ghost_consent),
-    ghost_consent_at = CASE WHEN $2::boolean IS NULL THEN ghost_consent_at ELSE now() END
-WHERE id = $3
-RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website
+SET nickname                 = COALESCE($1, nickname),
+    ghost_consent            = COALESCE($2, ghost_consent),
+    ghost_consent_at         = CASE WHEN $2::boolean IS NULL THEN ghost_consent_at ELSE now() END,
+    hidden_from_leaderboards = COALESCE($3, hidden_from_leaderboards)
+WHERE id = $4
+RETURNING id, nickname, kind, ghost_consent, ghost_consent_at, created_at, firebase_uid, name_changed_at, signed_up_at, bio, github, x_username, website, hidden_from_leaderboards
 `
 
 type UpdatePlayerParams struct {
-	Nickname     *string
-	GhostConsent *bool
-	ID           uuid.UUID
+	Nickname               *string
+	GhostConsent           *bool
+	HiddenFromLeaderboards *bool
+	ID                     uuid.UUID
 }
 
 func (q *Queries) UpdatePlayer(ctx context.Context, arg UpdatePlayerParams) (Player, error) {
-	row := q.db.QueryRow(ctx, updatePlayer, arg.Nickname, arg.GhostConsent, arg.ID)
+	row := q.db.QueryRow(ctx, updatePlayer,
+		arg.Nickname,
+		arg.GhostConsent,
+		arg.HiddenFromLeaderboards,
+		arg.ID,
+	)
 	var i Player
 	err := row.Scan(
 		&i.ID,
@@ -83,6 +91,7 @@ func (q *Queries) UpdatePlayer(ctx context.Context, arg UpdatePlayerParams) (Pla
 		&i.Github,
 		&i.XUsername,
 		&i.Website,
+		&i.HiddenFromLeaderboards,
 	)
 	return i, err
 }

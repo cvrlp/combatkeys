@@ -36,19 +36,20 @@ type Keystroke struct {
 }
 
 type Player struct {
-	ID             uuid.UUID
-	Nickname       string
-	Kind           string
-	GhostConsent   *bool
-	GhostConsentAt *time.Time
-	CreatedAt      time.Time
-	FirebaseUID    *string
-	NameChangedAt  *time.Time
-	SignedUpAt     *time.Time
-	Bio            *string
-	Github         *string
-	XUsername      *string
-	Website        *string
+	ID                     uuid.UUID
+	Nickname               string
+	Kind                   string
+	GhostConsent           *bool
+	GhostConsentAt         *time.Time
+	CreatedAt              time.Time
+	FirebaseUID            *string
+	NameChangedAt          *time.Time
+	SignedUpAt             *time.Time
+	Bio                    *string
+	Github                 *string
+	XUsername              *string
+	Website                *string
+	HiddenFromLeaderboards bool
 }
 
 type Race struct {
@@ -88,6 +89,7 @@ type Result struct {
 	TestLength     *int32
 	Consistency    *float64
 	CheatCheck     *string
+	RemovedAt      *time.Time
 }
 
 type Session struct {

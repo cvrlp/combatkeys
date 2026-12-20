@@ -29,11 +29,15 @@ func (s *server) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	if body.HiddenFromLeaderboards != nil && p.Kind != store.KindUser {
+		writeError(w, http.StatusForbidden, apigen.ErrorCodeNotAnAccount, "only an account can do this")
+		return
+	}
 	if body.Nickname != nil && *body.Nickname == p.Nickname {
 		body.Nickname = nil
 	}
 
-	update := store.PlayerUpdate{GhostConsent: body.GhostConsent}
+	update := store.PlayerUpdate{GhostConsent: body.GhostConsent, HiddenFromLeaderboards: body.HiddenFromLeaderboards}
 	if body.Nickname != nil {
 		if p.Kind == store.KindUser {
 			p, ok = s.renameAccount(w, r, p, *body.Nickname)
@@ -127,11 +131,12 @@ func (s *server) DeleteMe(w http.ResponseWriter, r *http.Request) {
 
 func toAPIPlayer(p store.Player) apigen.Player {
 	return apigen.Player{
-		ID:            p.ID,
-		Nickname:      p.Nickname,
-		Kind:          apigen.PlayerKind(p.Kind),
-		GhostConsent:  p.GhostConsent,
-		CreatedAt:     p.CreatedAt,
-		NameChangedAt: p.NameChangedAt,
+		ID:                     p.ID,
+		Nickname:               p.Nickname,
+		Kind:                   apigen.PlayerKind(p.Kind),
+		GhostConsent:           p.GhostConsent,
+		CreatedAt:              p.CreatedAt,
+		NameChangedAt:          p.NameChangedAt,
+		HiddenFromLeaderboards: p.HiddenFromLeaderboards,
 	}
 }

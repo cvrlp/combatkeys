@@ -76,7 +76,7 @@ export interface paths {
         delete: operations["deleteMe"];
         options?: never;
         head?: never;
-        /** Change the nickname or the ghost consent */
+        /** Change the nickname, the ghost consent or the leaderboard setting */
         patch: operations["updateMe"];
         trace?: never;
     };
@@ -220,6 +220,26 @@ export interface paths {
         };
         /** An account's public profile */
         get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/leaderboards/{mode}/{length}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The best result of each account for one test length
+         * @description 50 to a page, by WPM, then accuracy, then the earliest. Accounts appear after 30 minutes of typing, unless they hide themselves.
+         */
+        get: operations["getLeaderboard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -396,6 +416,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             nameChangedAt: string | null;
+            /** @description Always false for a guest. */
+            hiddenFromLeaderboards: boolean;
         };
         NewAccount: {
             username: string;
@@ -417,6 +439,8 @@ export interface components {
         UpdateMe: {
             nickname?: string;
             ghostConsent?: boolean;
+            /** @description Accounts only. */
+            hiddenFromLeaderboards?: boolean;
         };
         Text: {
             id: string;
@@ -502,6 +526,36 @@ export interface components {
             best: components["schemas"]["Result"][];
             /** @description Averages over the newest 10 passages, time tests and words tests. Null when there are none. */
             recent: components["schemas"]["RecentForm"] | null;
+            /** @description The account's place on each all-time leaderboard it's on. */
+            places: components["schemas"]["Place"][];
+        };
+        Place: {
+            mode: components["schemas"]["WordMode"];
+            length: number;
+            rank: number;
+        };
+        /**
+         * @default all
+         * @enum {string}
+         */
+        LeaderboardPeriod: "all" | "today";
+        Leaderboard: {
+            entries: components["schemas"]["LeaderboardEntry"][];
+            hasMore: boolean;
+        };
+        LeaderboardEntry: {
+            rank: number;
+            name: string;
+            /** Format: double */
+            wpm: number;
+            /** Format: double */
+            accuracy: number;
+            /** Format: double */
+            rawWpm: number;
+            /** Format: double */
+            consistency: number;
+            /** Format: date-time */
+            createdAt: string;
         };
         RecentForm: {
             /** @description How many tests the averages cover, from 1 to 10. */
@@ -680,6 +734,7 @@ export interface operations {
             200: components["responses"]["Player"];
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
@@ -876,6 +931,36 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getLeaderboard: {
+        parameters: {
+            query?: {
+                /** @description Today starts at midnight in the Philippines. */
+                period?: components["schemas"]["LeaderboardPeriod"];
+                page?: number;
+            };
+            header?: never;
+            path: {
+                mode: components["schemas"]["WordMode"];
+                /** @description Seconds for a time test (15, 30 or 60), or words for a words test (10, 25 or 50). */
+                length: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The leaderboard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaderboard"];
+                };
+            };
+            400: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

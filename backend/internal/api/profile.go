@@ -29,6 +29,7 @@ func (s *server) GetProfile(w http.ResponseWriter, r *http.Request, name string)
 		SecondsTyping:  profile.SecondsTyping,
 		Best:           toAPIResults(profile.Best),
 		Recent:         toAPIRecent(profile.Recent),
+		Places:         toAPIPlaces(profile.Places),
 	})
 }
 

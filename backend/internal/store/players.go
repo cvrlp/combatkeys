@@ -12,8 +12,9 @@ import (
 type Player = dbgen.Player
 
 type PlayerUpdate struct {
-	Nickname     *string
-	GhostConsent *bool
+	Nickname               *string
+	GhostConsent           *bool
+	HiddenFromLeaderboards *bool
 }
 
 func (s *Store) CreateGuest(ctx context.Context, nickname string, tokenHash []byte, expiresAt time.Time) (Player, error) {
@@ -42,9 +43,10 @@ func (s *Store) PlayerBySession(ctx context.Context, tokenHash []byte, now time.
 
 func (s *Store) UpdatePlayer(ctx context.Context, id uuid.UUID, u PlayerUpdate) (Player, error) {
 	p, err := s.queries.UpdatePlayer(ctx, dbgen.UpdatePlayerParams{
-		ID:           id,
-		Nickname:     u.Nickname,
-		GhostConsent: u.GhostConsent,
+		ID:                     id,
+		Nickname:               u.Nickname,
+		GhostConsent:           u.GhostConsent,
+		HiddenFromLeaderboards: u.HiddenFromLeaderboards,
 	})
 	return p, notFound(err)
 }

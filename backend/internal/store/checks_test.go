@@ -185,3 +185,16 @@ func TestRescoreNamesAResultItCannotRead(t *testing.T) {
 		t.Errorf("Rescore = %d, %v; want 0 and an error naming %s", n, err, res.ID)
 	}
 }
+
+func TestDatabaseRefusesHalfCheckedResults(t *testing.T) {
+	t.Parallel()
+	s, pool := newStore(t)
+	saveResult(t, s, newWordsResult(newPlayer(t, s).ID, "time", 60))
+
+	for _, column := range []string{"consistency", "cheat_check"} {
+		_, err := pool.Exec(t.Context(), "UPDATE results SET "+column+" = NULL")
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.ConstraintName != "results_checked_together" {
+			t.Errorf("without %s: %v, want it refused by results_checked_together", column, err)
+		}
+	}
+}
