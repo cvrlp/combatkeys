@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, longDate, nextNameChange, shortDate } from "./format";
+import { consistencyText, formatDuration, longDate, nextNameChange, shortDate } from "./format";
 
 describe("formatDuration", () => {
   it.each([
@@ -13,6 +13,18 @@ describe("formatDuration", () => {
     [11_520, "3 h 12 min"],
   ])("writes %i seconds as %s", (seconds, written) => {
     expect(formatDuration(seconds)).toBe(written);
+  });
+});
+
+describe("consistencyText", () => {
+  it.each([
+    [86.6, "87%"],
+    [86.4, "86%"],
+    [100, "100%"],
+    [0, "0%"],
+    [null, "–"],
+  ])("writes %s as %s", (value, written) => {
+    expect(consistencyText(value)).toBe(written);
   });
 });
 

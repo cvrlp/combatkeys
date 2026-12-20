@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, type Result } from "@/api/client";
 import type { components } from "@/api/schema";
 import { HEAD_ROW, ROW, TABLE } from "./BestResults";
-import { dateAndTime, percent } from "./format";
+import { consistencyText, dateAndTime, percent } from "./format";
 import { FAILURE, SECONDARY } from "./form";
 import { testName } from "./offer";
 import { SETTINGS } from "./wording";
@@ -153,6 +153,7 @@ export function History() {
                 <th scope="col">wpm</th>
                 <th scope="col">raw</th>
                 <th scope="col">accuracy</th>
+                <th scope="col">consistency</th>
                 <th scope="col">test</th>
                 <th scope="col">time</th>
                 <th scope="col">date</th>
@@ -164,6 +165,7 @@ export function History() {
                   <td className="text-accent">{Math.round(result.wpm)}</td>
                   <td>{Math.round(result.rawWpm)}</td>
                   <td>{percent(result.accuracy)}</td>
+                  <td>{consistencyText(result.consistency)}</td>
                   <td>{testName(result)}</td>
                   <td>{Math.round(result.durationMs / 1000)} s</td>
                   <td className="text-muted">{dateAndTime(result.createdAt)}</td>

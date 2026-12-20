@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   API,
   existingAccount,
+  expectNoProfile,
   newUsername,
   openTypingTest,
   saveTest,
@@ -25,8 +26,7 @@ async function signedInAccount(page: Page) {
 }
 
 async function expectNotFound(page: Page, name: string) {
-  await page.goto(`/u/${encodeURIComponent(name)}`);
-  await expect(page.getByText("There's no profile with this name.")).toBeVisible();
+  await expectNoProfile(page, name);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.getByRole("link", { name: "Back to the typing test" })).toHaveAttribute(
     "href",
@@ -54,9 +54,44 @@ test("anyone can see an account's best test, whatever case the name is typed in"
     await expect(header(page)).toContainText("tests completed1");
     await expect(header(page)).toContainText("wpm, last test");
     await expect(header(page)).toContainText("accuracy, last test100%");
-    await expect(best(page).getByRole("row", { name: /^time 15 \d+ 100%/ })).toBeVisible();
+    await expect(best(page).getByRole("columnheader")).toHaveText([
+      "test",
+      "wpm",
+      "accuracy",
+      "raw",
+      "consistency",
+      "place",
+      "date",
+    ]);
+    await expect(
+      best(page).getByRole("row", { name: /^time 15 \d+ 100% \d+ \d+% – \d+ [A-Z][a-z]+ \d{4}$/ }),
+    ).toBeVisible();
     await expect(best(page).getByRole("row", { name: "time 30 –" })).toBeVisible();
   }
+});
+
+test("best results show leaderboard places, and a dash for an unknown consistency", async ({
+  page,
+}) => {
+  await signedInAccount(page);
+  await saveTest(page, { mode: "time", length: 15 });
+  await saveTest(page, { mode: "words", length: 10 });
+  await page.route(/\/v1\/players\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    const profile = await response.json();
+    profile.places = [
+      { mode: "words", length: 15, rank: 8 },
+      { mode: "time", length: 15, rank: 12 },
+    ];
+    for (const result of profile.best) if (result.mode === "words") result.consistency = null;
+    await route.fulfill({ response, json: profile });
+  });
+  await page.goto("/account");
+
+  const row = (name: RegExp) => best(page).getByRole("row", { name });
+  await expect(row(/^time 15 /).getByRole("cell").nth(4)).toHaveText("#12");
+  await expect(row(/^words 10 /).getByRole("cell").nth(3)).toHaveText("–");
+  await expect(row(/^words 10 /).getByRole("cell").nth(4)).toHaveText("–");
 });
 
 test("dates show in the visitor's time zone", async ({ browser, baseURL }) => {

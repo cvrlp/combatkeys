@@ -9,6 +9,24 @@ test("typing the passage perfectly shows 100% accuracy", async ({ page }) => {
   await expect(page.getByTestId("result-wpm")).toBeVisible();
 });
 
+test("consistency shows once the test is finished, the same as the saved one", async ({ page }) => {
+  const { text } = await openTypingTest(page, "words-10");
+  await page.keyboard.type(text.slice(0, -1), { delay: 50 });
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("result-wpm")).toBeVisible();
+  await expect(page.getByTestId("result-consistency")).toHaveCount(0);
+
+  const answer = page.waitForResponse(
+    (response) => response.url().endsWith("/v1/results") && response.request().method() === "POST",
+  );
+  await page.keyboard.type(text.slice(-1));
+  const saved = await (await answer).json();
+  expect(saved.consistency).toBeLessThan(99);
+  await expect(page.getByTestId("result-consistency")).toHaveText(
+    `${Math.round(saved.consistency)}%`,
+  );
+});
+
 test("a mistake blocks progress until it's fixed", async ({ page }) => {
   const { area, text } = await openTypingTest(page);
   await page.keyboard.type(text[0] === "#" ? "%" : "#");

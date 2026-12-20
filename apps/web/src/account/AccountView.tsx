@@ -143,7 +143,7 @@ export function AccountView() {
           <h2 id={`${id}-best`} className={HEADING}>
             best results
           </h2>
-          <BestResults best={profile.best} />
+          <BestResults best={profile.best} places={profile.places} />
         </section>
       )}
       <History />

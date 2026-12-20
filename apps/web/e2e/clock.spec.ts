@@ -61,6 +61,9 @@ test("the readouts fit the narrowest window", async ({ page }) => {
   await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
 
   const right = (box: { x: number; width: number } | null) => box!.x + box!.width;
-  const last = page.getByTestId("instruments").locator("dd").last();
-  expect(right(await last.boundingBox())).toBeLessThanOrEqual(right(await area.boundingBox()));
+  const readouts = await page.getByTestId("instruments").locator("dd").all();
+  expect(readouts).toHaveLength(5);
+  for (const readout of readouts) {
+    expect(right(await readout.boundingBox())).toBeLessThanOrEqual(right(await area.boundingBox()));
+  }
 });

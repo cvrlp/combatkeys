@@ -45,6 +45,7 @@ const FAILURES: Record<string, string | null> = {
   "auth/account-exists-with-different-credential": SETTINGS.otherAccount,
   "auth/email-already-in-use": MESSAGES.emailTaken,
   "auth/requires-recent-login": SETTINGS.signInAgain,
+  "auth/user-disabled": MESSAGES.banned,
 };
 
 function providerFor(provider: Provider) {
@@ -145,6 +146,7 @@ async function endAccount(path: Ending): Promise<string | null> {
   }
   if (error?.code === "sign_in_too_old") return SETTINGS.signInAgain;
   if (error?.code === "wrong_account") return SETTINGS.otherAccount;
+  if (error?.code === "account_banned") return MESSAGES.banned;
   return SETTINGS.saveFailed;
 }
 

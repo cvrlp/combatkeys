@@ -1,6 +1,8 @@
 "use client";
 
+import { consistency } from "@combatkeys/engine";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { consistencyText } from "@/account/format";
 import { Readout } from "@/components/Readout";
 import { api } from "@/api/client";
 import { getPlayer } from "@/player/session";
@@ -101,7 +103,7 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
         <dl
           data-testid="instruments"
           data-finished={finished}
-          className={`${FADE} flex gap-4 sm:gap-16 ${started ? "" : "invisible opacity-0"}`}
+          className={`${FADE} flex flex-wrap gap-x-4 gap-y-3 sm:gap-x-16 ${started ? "" : "invisible opacity-0"}`}
         >
           <Readout label="time" value={shownSeconds(run, seconds)} testId="result-time" />
           <Readout label="wpm" value={Math.round(stats.wpm)} testId="result-wpm" />
@@ -111,7 +113,14 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
             testId="result-accuracy"
           />
           {finished ? (
-            <Readout label="raw" value={Math.round(stats.rawWpm)} />
+            <>
+              <Readout label="raw" value={Math.round(stats.rawWpm)} />
+              <Readout
+                label="consistency"
+                value={consistencyText(consistency(run.events, stats.durationMs))}
+                testId="result-consistency"
+              />
+            </>
           ) : (
             <ProgressReadout run={run} progress={stats.progress} />
           )}

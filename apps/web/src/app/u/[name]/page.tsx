@@ -34,7 +34,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[name]">) {
           <h2 id="best-results" className={HEADING}>
             best results
           </h2>
-          <BestResults best={profile.best} />
+          <BestResults best={profile.best} places={profile.places} />
         </section>
       </div>
     </Page>

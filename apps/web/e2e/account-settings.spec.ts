@@ -8,6 +8,7 @@ import {
   newUsername,
   saveTest,
   signInAs,
+  trySignIn,
 } from "./helpers";
 
 test.describe.configure({ mode: "parallel" });
@@ -34,15 +35,6 @@ async function confirmSignIn(page: Page, password = PASSWORD) {
   await dialog.getByLabel(/^password for /).fill(password);
   await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-}
-
-async function trySignIn(page: Page, email: string, password: string) {
-  await page.goto("/sign-in");
-  const form = page.getByRole("region", { name: "sign in" });
-  await form.getByLabel("email").fill(email);
-  await form.getByLabel("password", { exact: true }).fill(password);
-  await form.getByRole("button", { name: "Sign in", exact: true }).click();
-  return form;
 }
 
 test("a rename works once, then waits 30 days", async ({ page }) => {
@@ -83,6 +75,16 @@ test("a guest is sent to sign in, and the history shows only the chosen test", a
   const rows = history.locator("tbody tr");
   const loadMore = history.getByRole("button", { name: "Load more" });
   await expect(rows).toHaveCount(20);
+  await expect(history.getByRole("columnheader")).toHaveText([
+    "wpm",
+    "raw",
+    "accuracy",
+    "consistency",
+    "test",
+    "time",
+    "date",
+  ]);
+  await expect(rows.first().getByRole("cell").nth(3)).toHaveText(/^\d+%$/);
   await loadMore.click();
   await expect(rows).toHaveCount(22);
   await expect(loadMore).toHaveCount(0);
@@ -258,6 +260,61 @@ test("a bio and links show on the account page, a blocked word is refused, and a
   await page.goto("/account");
   await expect(about.getByRole("link", { name: "github.com/mightystriker" })).toBeVisible();
   await expect(about.getByRole("link", { name: "mightystriker.dev/about" })).toHaveCount(0);
+});
+
+test("hiding from the leaderboards is remembered, and says so when it can't be saved", async ({
+  page,
+}) => {
+  await accountInBrowser(page);
+  await page.goto("/account/settings");
+  const leaderboards = section(page, "leaderboards");
+  const hide = leaderboards.getByRole("switch", { name: "Hide me from leaderboards" });
+  await expect(hide).toHaveAccessibleDescription("Your profile and results stay visible.");
+  await expect(hide).not.toBeChecked();
+
+  await hide.click();
+  await expect(hide).toBeChecked();
+  await page.reload();
+  await expect(hide).toBeChecked();
+
+  await page.route(/\/v1\/me$/, (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.continue(),
+  );
+  await hide.click();
+  await expect(leaderboards.getByRole("alert")).toHaveText("Couldn't save. Try again.");
+  await expect(hide).toBeChecked();
+  await page.unroute(/\/v1\/me$/);
+
+  await hide.click();
+  await expect(hide).not.toBeChecked();
+  await expect(leaderboards.getByRole("alert")).toHaveCount(0);
+  await page.reload();
+  await expect(hide).not.toBeChecked();
+});
+
+test("the leaderboards switch ignores clicks while it's saving", async ({ page }) => {
+  await accountInBrowser(page);
+  await page.goto("/account/settings");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saves = 0;
+  await page.route(/\/v1\/me$/, async (route) => {
+    if (route.request().method() === "PATCH") {
+      saves += 1;
+      await held;
+    }
+    await route.continue();
+  });
+  const hide = page.getByRole("switch", { name: "Hide me from leaderboards" });
+
+  await hide.click();
+  await hide.click({ force: true });
+  release();
+
+  await expect(hide).toBeChecked();
+  expect(saves).toBe(1);
 });
 
 test.describe(() => {

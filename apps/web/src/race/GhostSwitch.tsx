@@ -1,4 +1,5 @@
 import { Icon } from "@/components/Icon";
+import { SwitchTrack } from "@/components/SwitchTrack";
 
 interface GhostSwitchProps {
   on: boolean;
@@ -16,9 +17,7 @@ export function GhostSwitch({ on, onChange }: GhostSwitchProps) {
     >
       <Icon name="ghost" />
       ghosts
-      <span className="h-4 w-7 rounded-full bg-line p-0.5 transition-colors group-aria-checked:bg-accent">
-        <span className="block size-3 rounded-full bg-surface transition-transform group-aria-checked:translate-x-3" />
-      </span>
+      <SwitchTrack />
     </button>
   );
 }

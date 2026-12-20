@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { DangerZone } from "./DangerZone";
 import { DetailsSetting } from "./DetailsSetting";
+import { LeaderboardSetting } from "./LeaderboardSetting";
 import { NameSetting } from "./NameSetting";
 import { useFreshSignIn } from "./Reauthenticate";
 import { SignInMethods } from "./SignInMethods";
@@ -33,6 +34,7 @@ export function SettingsView() {
       <NameSetting key={player.nickname} player={player} />
       <DetailsSetting name={player.nickname} />
       <SignInMethods ask={fresh.ask} />
+      <LeaderboardSetting player={player} />
       <DangerZone ask={fresh.ask} />
       {fresh.dialog}
     </div>

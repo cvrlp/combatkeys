@@ -31,6 +31,7 @@ const FIREBASE_MESSAGES: Record<string, string | null> = {
   "auth/user-not-found": MESSAGES.wrongSignIn,
   "auth/account-exists-with-different-credential": MESSAGES.otherMethod,
   "auth/email-already-in-use": MESSAGES.emailTaken,
+  "auth/user-disabled": MESSAGES.banned,
   "auth/popup-closed-by-user": null,
   "auth/cancelled-popup-request": null,
 };
@@ -61,6 +62,7 @@ export async function startSession(user: User): Promise<SignInOutcome> {
     return { kind: "signed-in", guestResult: data.guestResult };
   }
   if (error.code === "no_account") return { kind: "needs-username" };
+  if (error.code === "account_banned") return { kind: "error", message: MESSAGES.banned };
   return { kind: "error", message: MESSAGES.failed };
 }
 
@@ -78,6 +80,7 @@ async function createAccount(user: User, username: string, captchaToken: string)
     return { kind: "signed-in", guestResult: null };
   }
   if (error.code === "account_exists") return startSession(user);
+  if (error.code === "account_banned") return { kind: "error", message: MESSAGES.banned };
   if (response.status >= 500) return { kind: "error", message: MESSAGES.failed };
   return { kind: "refused", message: ACCOUNT_REFUSALS[error.code] ?? MESSAGES.failed };
 }

@@ -51,3 +51,9 @@ export function dateAndTime(date: Date | string): string {
 export function percent(fraction: number): string {
   return `${Math.floor(fraction * 100)}%`;
 }
+
+export const NOTHING = "–";
+
+export function consistencyText(value: number | null): string {
+  return value === null ? NOTHING : `${Math.round(value)}%`;
+}

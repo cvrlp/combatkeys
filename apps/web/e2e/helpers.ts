@@ -196,13 +196,23 @@ export async function guestTest(page: Page) {
   return saved.json();
 }
 
-export async function signInAs(page: Page, email: string, password = PASSWORD) {
+export async function trySignIn(page: Page, email: string, password = PASSWORD) {
   await page.goto("/sign-in?next=/account");
   const form = page.getByRole("region", { name: "sign in" });
   await form.getByLabel("email").fill(email);
   await form.getByLabel("password", { exact: true }).fill(password);
   await form.getByRole("button", { name: "Sign in", exact: true }).click();
+  return form;
+}
+
+export async function signInAs(page: Page, email: string, password = PASSWORD) {
+  await trySignIn(page, email, password);
   await page.waitForURL("/account");
+}
+
+export async function expectNoProfile(page: Page, name: string) {
+  await page.goto(`/u/${encodeURIComponent(name)}`);
+  await expect(page.getByText("There's no profile with this name.")).toBeVisible();
 }
 
 export async function saveTest(page: Page, wordTest?: { mode: "time" | "words"; length: number }) {
