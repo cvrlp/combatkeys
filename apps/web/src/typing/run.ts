@@ -42,12 +42,12 @@ export function startTestRun(test: Test): TestRun {
   return { ...recording, kind: "words", test, state: createWordsState(test.words, limitMs) };
 }
 
-export function pressKey(run: TestRun, key: string, now: number): TestRun {
+export function pressKey(run: TestRun, key: string, pressedAt: number): TestRun {
   if (run.state.finished) return run;
   if (run.startedAt === null && cannotStart(run, key)) return run;
 
-  const startedAt = run.startedAt ?? now;
-  const event = { key, t: Math.round(now - startedAt) };
+  const startedAt = run.startedAt ?? pressedAt;
+  const event = { key, t: Math.round(pressedAt - startedAt) };
   if (limitOf(run) > 0 && event.t >= limitOf(run)) return runOutOfTime(run);
 
   const recording: Recording = { events: [...run.events, event], startedAt };

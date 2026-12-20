@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { estimateClockOffset, localNow } from "./clock";
+import { estimateClockOffset, localKeyTime, localNow } from "./clock";
 
 describe("estimateClockOffset", () => {
   it("uses the sample with the shortest round trip", () => {
@@ -36,5 +36,22 @@ describe("localNow", () => {
 
     expect(passed).toBeGreaterThanOrEqual(0);
     expect(passed).toBeLessThan(1000);
+  });
+});
+
+describe("localKeyTime", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["a key handled at once", 5000, 5000],
+    ["a key that waited a little", 4100, 4100],
+    ["a key that waited exactly a second", 4000, 4000],
+    ["a key that waited longer than a second", 1500, 4000],
+  ])("dates %s", (_, pressedAt, dated) => {
+    vi.spyOn(performance, "now").mockReturnValue(5000);
+
+    expect(localKeyTime(pressedAt)).toBe(performance.timeOrigin + dated);
   });
 });

@@ -16,7 +16,7 @@ interface RaceTrackProps {
   startsAt: number;
   state: EngineState;
   reconnecting: boolean;
-  onKey: (key: string) => void;
+  onKey: (key: string, pressedAt: number) => void;
 }
 
 export function RaceTrack({ race, me, startsAt, state, reconnecting, onKey }: RaceTrackProps) {
@@ -35,7 +35,7 @@ export function RaceTrack({ race, me, startsAt, state, reconnecting, onKey }: Ra
     if (key === null) return;
     e.preventDefault();
     hidePage();
-    onKey(key);
+    onKey(key, e.timeStamp);
   });
 
   useEffect(() => {

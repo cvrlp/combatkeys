@@ -1,3 +1,5 @@
+const MAX_KEY_AGE_MS = 1000;
+
 export interface ClockSample {
   sentAt: number;
   serverTime: number;
@@ -12,6 +14,10 @@ export function estimateClockOffset(samples: readonly ClockSample[]): number {
 
 export function localNow(): number {
   return performance.timeOrigin + performance.now();
+}
+
+export function localKeyTime(pressedAt: number): number {
+  return performance.timeOrigin + Math.max(pressedAt, performance.now() - MAX_KEY_AGE_MS);
 }
 
 function roundTrip(sample: ClockSample): number {

@@ -76,7 +76,7 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
     if (key === null) return;
     e.preventDefault();
     if (changing) return;
-    onKey(key);
+    onKey(key, e.timeStamp);
     hidePage();
   });
 

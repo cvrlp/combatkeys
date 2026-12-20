@@ -1,7 +1,7 @@
 import { applyKey, createState, type EngineState } from "@combatkeys/engine";
 import { useEffect, useRef, useState } from "react";
 import { PUBLIC_API_URL } from "@/api/client";
-import { localNow } from "./clock";
+import { localKeyTime } from "./clock";
 import { connectToRoom, type RaceConnection } from "./connection";
 import { initialRaceView, reduceRace, type RaceView } from "./raceState";
 
@@ -18,7 +18,7 @@ export interface RaceRoomState {
   connection: Session["connection"];
   serverToLocal: (serverTime: number) => number;
   start: (withGhosts: boolean) => void;
-  pressKey: (key: string) => void;
+  pressKey: (key: string, pressedAt: number) => void;
 }
 
 const initialSession: Session = { connection: "connecting", me: null, clockOffset: 0 };
@@ -60,11 +60,11 @@ export function useRaceRoom(code: string): RaceRoomState {
     return serverTime - session.clockOffset;
   }
 
-  function pressKey(key: string) {
+  function pressKey(key: string, pressedAt: number) {
     if (!view.race || !typed || typed.finished) return;
-    const now = Math.round(localNow() - serverToLocal(view.race.startAt));
-    if (now < 0) return;
-    const keystroke = { key, t: Math.max(now, typed.durationMs) };
+    const t = Math.round(localKeyTime(pressedAt) - serverToLocal(view.race.startAt));
+    if (t < 0) return;
+    const keystroke = { key, t: Math.max(t, typed.durationMs) };
     setTyped((state) => state && applyKey(state, keystroke));
     connection.current?.sendKeystroke(keystroke);
   }

@@ -8,7 +8,7 @@ export interface TypingTest {
   run: TestRun;
   stats: Stats;
   seconds: number;
-  onKey: (key: string) => void;
+  onKey: (key: string, pressedAt: number) => void;
   reset: (nextTest: Test) => void;
 }
 
@@ -25,9 +25,8 @@ export function useTypingTest(test: Test, changing: boolean): TypingTest {
     return () => clearTimeout(timer);
   }, [changing, runningSince, limitMs]);
 
-  function onKey(key: string) {
-    const now = performance.now();
-    setRun((current) => pressKey(current, key, now));
+  function onKey(key: string, pressedAt: number) {
+    setRun((current) => pressKey(current, key, pressedAt));
   }
 
   function reset(nextTest: Test) {
