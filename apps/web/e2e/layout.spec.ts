@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSidewaysScroll, openTypingTest } from "./helpers";
+import { existingAccount, expectNoSidewaysScroll, openTypingTest, signInAs } from "./helpers";
 
 test("every page has a home link in the header and key hints in the footer", async ({ page }) => {
   await page.goto("/");
@@ -39,6 +39,20 @@ test("the page column is 1536px wide on a big screen", async ({ page }) => {
   await page.goto("/");
   const header = await page.locator("header").boundingBox();
   expect(header?.width).toBe(1536);
+});
+
+test("the leaderboards, a profile and the account page are as wide as the header", async ({
+  page,
+}) => {
+  const { email, username } = await existingAccount();
+  await signInAs(page, email);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const path of ["/leaderboards", `/u/${username}`, "/account"]) {
+    await page.goto(path);
+    const content = page.getByRole("main").locator("> div");
+    await expect(content).toBeVisible();
+    expect((await content.boundingBox())?.width, path).toBe(1536 - 2 * 24);
+  }
 });
 
 test("the passage sits a little above the middle of the screen", async ({ page }) => {

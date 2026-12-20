@@ -40,7 +40,7 @@ export default async function LeaderboardsPage({ searchParams }: PageProps<"/lea
   const next = nextPage(query, hasMore);
   return (
     <Page>
-      <div className="flex w-full max-w-300 flex-1 flex-col gap-6 py-10">
+      <div className="flex w-full flex-1 flex-col gap-6 py-10">
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6 border-b border-line/60 pb-6">
           <div className="max-w-110 flex-[1_1_320px]">
             <h1 className="text-4xl text-accent">leaderboards</h1>

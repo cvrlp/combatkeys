@@ -28,7 +28,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[name]">) {
   const profile = await fetchProfile(name);
   return (
     <Page title="Player profile">
-      <div className="flex w-full max-w-300 flex-col gap-10 py-10">
+      <div className="flex w-full flex-col gap-10 py-10">
         <ProfileHeader profile={profile} />
         <section aria-labelledby="best-results" className="flex flex-col gap-4">
           <h2 id="best-results" className={HEADING}>
