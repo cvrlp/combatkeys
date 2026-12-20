@@ -250,7 +250,7 @@ func (rc *race) results(ranked []*racer) *racepb.RaceResults {
 	return &racepb.RaceResults{RaceId: rc.id.String(), Placings: placings}
 }
 
-func (rc *race) record(roomCode, kind string, ranked []*racer, finishedAt time.Time) store.NewRace {
+func (rc *race) record(roomCode, kind string, ranked []*racer) store.NewRace {
 	participants := make([]store.NewRaceParticipant, len(ranked))
 	for i, p := range ranked {
 		participants[i] = store.NewRaceParticipant{PlayerID: p.PlayerID}
@@ -272,7 +272,7 @@ func (rc *race) record(roomCode, kind string, ranked []*racer, finishedAt time.T
 		TextID:       rc.text.ID,
 		RulesVersion: engine.RulesVersion,
 		StartedAt:    rc.startAt,
-		FinishedAt:   finishedAt,
+		FinishedAt:   rc.startAt.Add(time.Since(rc.startAt)),
 		Participants: participants,
 	}
 }

@@ -519,7 +519,7 @@ func (r *Room) finishRace() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if err := r.store.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked, time.Now())); err != nil {
+	if err := r.store.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked)); err != nil {
 		r.log.Error("could not save the race", "race", r.race.id, "err", err)
 	}
 	r.log.Info("race finished", "race", r.race.id, "participants", len(ranked), "finishers", len(r.race.finishers))
