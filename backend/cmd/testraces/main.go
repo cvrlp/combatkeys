@@ -26,7 +26,7 @@ const (
 	exitFailed = 1
 	exitUsage  = 2
 
-	slowdownMs = 10
+	slowerPercent = 10
 )
 
 const usage = `usage: testraces [-races N] NAME NAME...
@@ -138,7 +138,7 @@ func newRace(text store.Text, ids []uuid.UUID, finishedAt time.Time) (store.NewR
 	}
 	var longest int64
 	for i, id := range ids {
-		events := typed(text.Body, int64(i)*slowdownMs)
+		events := typed(text.Body, int64(100+i*slowerPercent))
 		state, err := engine.Replay(text.Body, events)
 		if err != nil {
 			return store.NewRace{}, err
@@ -156,12 +156,12 @@ func newRace(text store.Text, ids []uuid.UUID, finishedAt time.Time) (store.NewR
 	return race, nil
 }
 
-func typed(body string, slowdown int64) []engine.Keystroke {
+func typed(body string, pacePercent int64) []engine.Keystroke {
 	events := make([]engine.Keystroke, len(body))
 	var t int64
 	for i := range len(body) {
 		if i > 0 {
-			t += personGaps[i%len(personGaps)] + slowdown
+			t += personGaps[i%len(personGaps)] * pacePercent / 100
 		}
 		events[i] = engine.Keystroke{Key: body[i : i+1], T: t}
 	}

@@ -92,6 +92,22 @@ func TestSavesRaces(t *testing.T) {
 	}
 }
 
+func TestRatesEveryoneInABigRace(t *testing.T) {
+	t.Parallel()
+	names := []string{"Ann", "Ben", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jon"}
+	st, pool := newAccounts(t, names...)
+	if got := runIn(t, pool, "demo-combatkeys", append([]string{"-races", "1"}, names...)...); got.code != 0 {
+		t.Fatalf("testraces = %+v, want exit 0", got)
+	}
+	for i, name := range names {
+		wins := 0
+		if i == 0 {
+			wins = 1
+		}
+		wantRecord(t, st, name, 1, wins)
+	}
+}
+
 func TestSavesTenRacesUnlessToldOtherwise(t *testing.T) {
 	t.Parallel()
 	st, pool := newAccounts(t, "Ann", "Ben")
