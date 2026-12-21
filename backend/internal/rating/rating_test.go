@@ -105,3 +105,25 @@ func TestTitles(t *testing.T) {
 		}
 	}
 }
+
+func TestNextTitle(t *testing.T) {
+	for _, tt := range []struct {
+		rating float64
+		want   rating.Goal
+	}{
+		{-12, rating.Goal{Title: rating.Typist, From: 750, Rating: 900}},
+		{899.4, rating.Goal{Title: rating.Typist, From: 750, Rating: 900}},
+		{899.5, rating.Goal{Title: rating.Wordsmith, From: 900, Rating: 1050}},
+		{1187, rating.Goal{Title: rating.Typemaster, From: 1050, Rating: 1250}},
+		{1499.4, rating.Goal{Title: rating.GodOfTyping, From: 1250, Rating: 1500}},
+	} {
+		if got, ok := rating.NextTitle(tt.rating); !ok || got != tt.want {
+			t.Errorf("NextTitle(%v) = %+v, %v; want %+v", tt.rating, got, ok, tt.want)
+		}
+	}
+	for _, top := range []float64{1499.5, 2400} {
+		if got, ok := rating.NextTitle(top); ok {
+			t.Errorf("NextTitle(%v) = %+v, want none above the top title", top, got)
+		}
+	}
+}

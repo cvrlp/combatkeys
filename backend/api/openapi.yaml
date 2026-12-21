@@ -984,7 +984,7 @@ components:
     RaceRecord:
       type: object
       additionalProperties: false
-      required: [races, wins, rating, title, rank]
+      required: [races, wins, rating, title, next, rank]
       properties:
         races:
           type: integer
@@ -1000,12 +1000,33 @@ components:
           description: Null until 10 rated races.
           allOf:
             - $ref: "#/components/schemas/RaceTitle"
+        next:
+          nullable: true
+          description: Null until 10 rated races, and with the highest title.
+          allOf:
+            - $ref: "#/components/schemas/NextRaceTitle"
         rank:
           type: integer
           nullable: true
           description: >
             The place on the race leaderboard. Null until 10 rated races, and
             for a hidden account.
+
+    NextRaceTitle:
+      type: object
+      additionalProperties: false
+      required: [title, from, rating]
+      properties:
+        title:
+          $ref: "#/components/schemas/RaceTitle"
+        from:
+          type: integer
+          description: >
+            The rating a progress bar to the next title starts at. The lowest
+            title has no lower limit, so a rating can be under it.
+        rating:
+          type: integer
+          description: The rating that earns the title.
 
     RaceTitle:
       type: string

@@ -558,8 +558,17 @@ export interface components {
             rating: number | null;
             /** @description Null until 10 rated races. */
             title: components["schemas"]["RaceTitle"] | null;
+            /** @description Null until 10 rated races, and with the highest title. */
+            next: components["schemas"]["NextRaceTitle"] | null;
             /** @description The place on the race leaderboard. Null until 10 rated races, and for a hidden account. */
             rank: number | null;
+        };
+        NextRaceTitle: {
+            title: components["schemas"]["RaceTitle"];
+            /** @description The rating a progress bar to the next title starts at. The lowest title has no lower limit, so a rating can be under it. */
+            from: number;
+            /** @description The rating that earns the title. */
+            rating: number;
         };
         /**
          * @description The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.

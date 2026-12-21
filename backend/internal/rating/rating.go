@@ -56,20 +56,44 @@ const (
 	GodOfTyping Title = "god_of_typing"
 )
 
+var bands = []struct {
+	title Title
+	from  int
+}{
+	{Keystarter, 750},
+	{Typist, 900},
+	{Wordsmith, 1050},
+	{Typemaster, 1250},
+	{GodOfTyping, 1500},
+}
+
+type Goal struct {
+	Title  Title
+	From   int
+	Rating int
+}
+
 func Shown(rating float64) int {
 	return int(math.Round(rating))
 }
 
 func TitleOf(rating float64) Title {
-	switch shown := Shown(rating); {
-	case shown >= 1500:
-		return GodOfTyping
-	case shown >= 1250:
-		return Typemaster
-	case shown >= 1050:
-		return Wordsmith
-	case shown >= 900:
-		return Typist
+	return bands[bandOf(rating)].title
+}
+
+func NextTitle(rating float64) (Goal, bool) {
+	band := bandOf(rating)
+	if band == len(bands)-1 {
+		return Goal{}, false
 	}
-	return Keystarter
+	next := bands[band+1]
+	return Goal{Title: next.title, From: bands[band].from, Rating: next.from}, true
+}
+
+func bandOf(rating float64) int {
+	band := len(bands) - 1
+	for band > 0 && Shown(rating) < bands[band].from {
+		band--
+	}
+	return band
 }

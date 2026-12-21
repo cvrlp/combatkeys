@@ -315,23 +315,29 @@ func TestProfileRace(t *testing.T) {
 	wantRecord := func(want string) {
 		t.Helper()
 		r := decode[apigen.Profile](t, profileOf(t, srv, "Ann")).Race
-		got := fmt.Sprintf("%d/%d %v %v %v", r.Wins, r.Races, orNone(r.Rating), orNone(r.Title), orNone(r.Rank))
+		next := "none"
+		if r.Next != nil {
+			next = fmt.Sprintf("%s %d-%d", r.Next.Title, r.Next.From, r.Next.Rating)
+		}
+		got := fmt.Sprintf("%d/%d %v %v %v, next %s", r.Wins, r.Races, orNone(r.Rating), orNone(r.Title), orNone(r.Rank), next)
 		if got != want {
 			t.Errorf("Ann's race record is %q, want %q", got, want)
 		}
 	}
 
-	wantRecord("0/0 none none none")
+	wantRecord("0/0 none none none, next none")
 	setRaces(t, pool, ann, 1049.6, 9, 4)
-	wantRecord("4/9 none none none")
+	wantRecord("4/9 none none none, next none")
 	setRaces(t, pool, ann, 1049.6, 10, 4)
-	wantRecord("4/10 1050 wordsmith 2")
+	wantRecord("4/10 1050 wordsmith 2, next typemaster 1050-1250")
 	wantRaceRows(t, srv, "", "#1 Bob typemaster 1300 12/20 none", "#2 Ann wordsmith 1050 4/10 none")
 
 	if res := renameAs(t, srv, annClient, `{"hiddenFromLeaderboards":true}`); res.StatusCode != http.StatusOK {
 		t.Fatalf("hide: status %d, want 200", res.StatusCode)
 	}
-	wantRecord("4/10 1050 wordsmith none")
+	wantRecord("4/10 1050 wordsmith none, next typemaster 1050-1250")
+	setRaces(t, pool, ann, 1500, 10, 4)
+	wantRecord("4/10 1500 god_of_typing none, next none")
 }
 
 func orNone[T any](v *T) any {

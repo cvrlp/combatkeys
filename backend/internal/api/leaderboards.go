@@ -142,7 +142,16 @@ func toAPIRaceRecord(r store.RaceRecord) apigen.RaceRecord {
 	if r.Races >= rating.PlacementRaces {
 		record.Rating = new(rating.Shown(r.Rating))
 		record.Title = new(apigen.RaceTitle(rating.TitleOf(r.Rating)))
+		record.Next = toAPINextTitle(r.Rating)
 		record.Rank = r.Rank
 	}
 	return record
+}
+
+func toAPINextTitle(current float64) *apigen.NextRaceTitle {
+	next, ok := rating.NextTitle(current)
+	if !ok {
+		return nil
+	}
+	return &apigen.NextRaceTitle{Title: apigen.RaceTitle(next.Title), From: next.From, Rating: next.Rating}
 }

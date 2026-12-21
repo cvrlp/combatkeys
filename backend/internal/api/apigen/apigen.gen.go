@@ -359,6 +359,18 @@ type NewResult struct {
 	WordTest *WordTestRef `json:"wordTest,omitempty"`
 }
 
+// NextRaceTitle defines model for NextRaceTitle.
+type NextRaceTitle struct {
+	// From The rating a progress bar to the next title starts at. The lowest title has no lower limit, so a rating can be under it.
+	From int `json:"from"`
+
+	// Rating The rating that earns the title.
+	Rating int `json:"rating"`
+
+	// Title The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.
+	Title RaceTitle `json:"title"`
+}
+
 // Place defines model for Place.
 type Place struct {
 	Length int      `json:"length"`
@@ -437,6 +449,9 @@ type RaceLeaderboardEntry struct {
 
 // RaceRecord defines model for RaceRecord.
 type RaceRecord struct {
+	// Next Null until 10 rated races, and with the highest title.
+	Next *NextRaceTitle `json:"next"`
+
 	// Races Rated races.
 	Races int `json:"races"`
 
