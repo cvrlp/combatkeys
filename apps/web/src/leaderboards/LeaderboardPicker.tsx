@@ -19,7 +19,7 @@ interface OptionProps {
 function Option({ query, chosen, label, children }: OptionProps) {
   return (
     <Link
-      href={leaderboardHref({ ...query, page: 1 })}
+      href={leaderboardHref(query)}
       scroll={false}
       aria-label={label}
       aria-current={chosen ? "true" : undefined}
@@ -31,16 +31,23 @@ function Option({ query, chosen, label, children }: OptionProps) {
 }
 
 export function LeaderboardPicker({ query }: { query: LeaderboardQuery }) {
+  const test = query.list === "test" ? query : null;
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-3">
-      <Picker label="Which test" className="flex gap-6">
+    <div className="relative flex flex-wrap gap-x-6 gap-y-3">
+      <Picker label="Which list" className="contents">
         {(["time", "words"] as const).map((kind) => (
           <PickerGroup key={kind} label={kind}>
             {WORD_MODES.filter((mode) => mode.kind === kind).map((mode) => (
               <Option
                 key={mode.length}
-                query={{ ...query, mode: kind, length: mode.length }}
-                chosen={query.mode === kind && query.length === mode.length}
+                query={{
+                  list: "test",
+                  mode: kind,
+                  length: mode.length,
+                  period: test?.period ?? "all",
+                  page: 1,
+                }}
+                chosen={test?.mode === kind && test.length === mode.length}
                 label={fullName(mode)}
               >
                 {mode.length}
@@ -48,16 +55,27 @@ export function LeaderboardPicker({ query }: { query: LeaderboardQuery }) {
             ))}
           </PickerGroup>
         ))}
-      </Picker>
-      <Picker label="Which period" className="flex">
-        <PickerGroup label="period">
-          {PERIODS.map(({ period, label }) => (
-            <Option key={period} query={{ ...query, period }} chosen={query.period === period}>
-              {label}
-            </Option>
-          ))}
+        <PickerGroup label="races">
+          <Option query={{ list: "races", page: 1 }} chosen={query.list === "races"}>
+            rating
+          </Option>
         </PickerGroup>
       </Picker>
+      {test && (
+        <Picker label="Which period" className="flex">
+          <PickerGroup label="period">
+            {PERIODS.map(({ period, label }) => (
+              <Option
+                key={period}
+                query={{ ...test, period, page: 1 }}
+                chosen={test.period === period}
+              >
+                {label}
+              </Option>
+            ))}
+          </PickerGroup>
+        </Picker>
+      )}
     </div>
   );
 }

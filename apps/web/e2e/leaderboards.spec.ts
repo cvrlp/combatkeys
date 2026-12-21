@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { runTestRaces } from "./backend";
 import {
   API,
   existingAccount,
@@ -21,6 +22,7 @@ type Account = Awaited<ReturnType<typeof existingAccount>>;
 let champion: Account;
 let runnerUp: Account;
 let others: Account[] = [];
+let racers: Account[] = [];
 
 test.setTimeout(60_000);
 
@@ -41,10 +43,12 @@ test.beforeAll(async () => {
     const more = Array.from({ length: 10 }, () => placedAccount(SLOW_GAPS_MS));
     others = others.concat(await Promise.all(more));
   }
+  racers = await Promise.all(Array.from({ length: 6 }, () => existingAccount()));
+  await runTestRaces(30, ...racers.map(({ username }) => username));
 });
 
 test.afterAll(async () => {
-  for (const { request } of [champion, runnerUp, ...others]) {
+  for (const { request } of [champion, runnerUp, ...others, ...racers]) {
     const hidden = await request.patch(`${API}/v1/me`, { data: { hiddenFromLeaderboards: true } });
     await expect(hidden).toBeOK();
   }
@@ -202,4 +206,105 @@ test("the list fits the narrowest window", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await expectNoSidewaysScroll(page);
   await expect(page.getByRole("columnheader", { name: "wpm" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the race list shows ranks and records, with crowns and the viewer's row in gold", async ({
+  page,
+}) => {
+  const [winner, second, third, fourth] = racers;
+  await signInAs(page, second.email);
+  await page.goto("/leaderboards?mode=races");
+  await expect(page.getByRole("main")).toContainText(
+    "Accounts appear after 10 rated races. Quick races against other accounts are rated.",
+  );
+  await expect(page.getByRole("columnheader")).toHaveText([
+    "#",
+    "name",
+    "rank",
+    "rating",
+    "races",
+    "wins",
+    "average wpm",
+  ]);
+  await expect(page.getByRole("row").getByRole("link")).toContainText(
+    [winner, second, third, fourth].map(({ username }) => username),
+  );
+
+  const places = page.getByRole("row").locator("td:first-child");
+  for (const [i, metal] of [GOLD, SILVER, BRONZE].entries()) {
+    await expect(places.nth(i).locator("svg")).toHaveCSS("color", metal);
+  }
+  await expect(places.nth(3)).toHaveText("4");
+
+  const answer = await page.request.get(`${API}/v1/players/${winner.username}`);
+  const { race } = await answer.json();
+  expect(race).toMatchObject({ rank: 1, title: "typemaster" });
+  await expect(row(page, winner.username).getByRole("cell")).toHaveText([
+    "1",
+    "Typemaster",
+    String(race.rating),
+    "30",
+    "30",
+    /^\d+$/,
+  ]);
+
+  await expect(row(page, second.username)).toContainText(`${second.username} (you)`);
+  const wins = (account: Account) => row(page, account.username).getByRole("cell").nth(4);
+  await expect(wins(second)).toHaveCSS("color", GOLD);
+  await expect(wins(third)).not.toHaveCSS("color", GOLD);
+});
+
+test("the races choice has no period, and picking a test brings all time back", async ({ page }) => {
+  await page.goto("/leaderboards?mode=words&length=10&period=today");
+  await list(page, "rating").click();
+  await expect(page).toHaveURL("/leaderboards?mode=races");
+  await expect(list(page, "rating")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("main").locator('[aria-current="true"]')).toHaveCount(1);
+  await expect(page.getByRole("group", { name: "Which period" })).toHaveCount(0);
+  const across = (el: Element) => {
+    const { left, right } = el.getBoundingClientRect();
+    return [Math.round(left), Math.round(right)];
+  };
+  const chosen = await list(page, "rating").evaluate(across);
+  await expect.poll(() => page.getByTestId("picker-mark").evaluate(across)).toEqual(chosen);
+
+  await list(page, "15 seconds").click();
+  await expect(page).toHaveURL("/leaderboards?mode=time&length=15&period=all");
+  await expect(list(page, "all time")).toHaveAttribute("aria-current", "true");
+});
+
+test("a race page past the end goes back to the first", async ({ page }) => {
+  await page.goto("/leaderboards?mode=races&page=100");
+  await expect(page).toHaveURL("/leaderboards?mode=races");
+  await expect(row(page, racers[0].username)).toBeVisible();
+});
+
+test("a hidden account leaves the race list, and the ones below move up", async ({ page }) => {
+  const [, , , , hidden, last] = racers;
+  const place = (account: Account) => row(page, account.username).getByRole("cell").first();
+  const hide = (hiddenFromLeaderboards: boolean) =>
+    hidden.request.patch(`${API}/v1/me`, { data: { hiddenFromLeaderboards } });
+  await page.goto("/leaderboards?mode=races");
+  const before = Number(await place(last).textContent());
+
+  await expect(await hide(true)).toBeOK();
+  await page.reload();
+  await expect(row(page, last.username)).toBeVisible();
+  await expect(row(page, hidden.username)).toHaveCount(0);
+  expect(Number(await place(last).textContent())).toBeLessThan(before);
+  await expect(await hide(false)).toBeOK();
+});
+
+test("on a phone the race list puts the rank under the name", async ({ page }) => {
+  const winner = racers[0].username;
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/leaderboards?mode=races");
+    const rank = row(page, winner).getByText("Typemaster").filter({ visible: true });
+    await expect(rank).toHaveCount(1);
+    await expect(page.getByRole("columnheader", { name: "rank" })).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
+  }
+  await page.setViewportSize({ width: 390, height: 740 });
+  await expect(page.getByRole("columnheader", { name: "rating" })).toBeInViewport({ ratio: 1 });
 });

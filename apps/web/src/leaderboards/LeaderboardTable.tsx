@@ -1,29 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { HEAD_ROW, ROW, TABLE } from "@/account/BestResults";
 import { consistencyText, percent } from "@/account/format";
 import { LocalDate } from "@/account/LocalDate";
 import type { LeaderboardEntry } from "@/api/client";
-import { Icon } from "@/components/Icon";
-import { useKnownPlayer } from "@/player/useKnownPlayer";
-
-const CROWNS = ["text-accent", "text-silver", "text-bronze"];
-
-function Rank({ rank }: { rank: number }) {
-  const metal = CROWNS[rank - 1];
-  if (!metal) return rank;
-  return (
-    <>
-      <Icon name="crown" className={`-my-0.5 inline size-5 ${metal}`} />
-      <span className="sr-only">{rank}</span>
-    </>
-  );
-}
+import { AccountLink, PlaceCell, useMyUsername } from "./cells";
 
 export function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {
-  const player = useKnownPlayer();
-  const me = player?.kind === "user" ? player.nickname : null;
+  const me = useMyUsername();
   return (
     <div className="overflow-x-auto">
       <table className={TABLE}>
@@ -57,17 +41,9 @@ export function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {
             const mine = entry.name === me;
             return (
               <tr key={entry.rank} className={`${ROW} ${mine ? "text-accent" : ""}`}>
-                <td className="text-center">
-                  <Rank rank={entry.rank} />
-                </td>
+                <PlaceCell rank={entry.rank} />
                 <th scope="row" className="text-left font-normal">
-                  <Link
-                    href={`/u/${encodeURIComponent(entry.name)}`}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {entry.name}
-                  </Link>
-                  {mine && <span className="text-muted"> (you)</span>}
+                  <AccountLink name={entry.name} mine={mine} />
                 </th>
                 <td className="text-accent">{Math.round(entry.wpm)}</td>
                 <td>{percent(entry.accuracy)}</td>

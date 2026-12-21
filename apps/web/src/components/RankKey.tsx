@@ -29,6 +29,26 @@ const LOOKS: Record<RaceTitle, Look> = {
 
 const FRAME = "0 -8 80 80";
 
+export function SmallRankKey({ title, className }: { title: RaceTitle; className?: string }) {
+  const look = LOOKS[title];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+    >
+      <rect x="3" y="3" width="18" height="18" rx="4.5" strokeWidth="2" className={look.top} />
+      <path
+        d="M8.8 9l-3 3 3 3M12 8.5v7M18.2 9l-3 3 3 3"
+        strokeWidth="1.7"
+        className={`fill-none ${look.mark}`}
+      />
+    </svg>
+  );
+}
+
 function KeyEdge({ className }: { className: string }) {
   return <rect x="16" y="8" width="48" height="48" rx="11" className={className} />;
 }

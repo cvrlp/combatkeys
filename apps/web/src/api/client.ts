@@ -13,6 +13,8 @@ export type NextRaceTitle = components["schemas"]["NextRaceTitle"];
 export type Place = components["schemas"]["Place"];
 export type Leaderboard = components["schemas"]["Leaderboard"];
 export type LeaderboardEntry = components["schemas"]["LeaderboardEntry"];
+export type RaceLeaderboard = components["schemas"]["RaceLeaderboard"];
+export type RaceLeaderboardEntry = components["schemas"]["RaceLeaderboardEntry"];
 export type Details = components["schemas"]["Details"];
 export type Api = Client<paths>;
 
