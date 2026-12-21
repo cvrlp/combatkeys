@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { runTestRaces } from "./backend";
 import {
   API,
   existingAccount,
   expectNoProfile,
+  expectNoSidewaysScroll,
   newUsername,
   openTypingTest,
   saveTest,
@@ -17,6 +19,10 @@ function header(page: Page) {
 
 function best(page: Page) {
   return page.getByRole("region", { name: "best results" });
+}
+
+function races(page: Page) {
+  return page.getByRole("region", { name: "races" });
 }
 
 async function signedInAccount(page: Page) {
@@ -185,4 +191,66 @@ test("a profile shows its bio and links, and leaves out what it doesn't have", a
   await expect(header(page).locator("p")).toHaveCount(1);
   await expect(header(page)).not.toContainText("last");
   await expect(header(page)).toContainText("tests completed0");
+});
+
+test("a profile counts ten races, then shows the rank and the way to the next one", async ({
+  page,
+}) => {
+  const { username } = await signedInAccount(page);
+  const { username: rival } = await existingAccount();
+  await page.goto(`/u/${username}`);
+  await expect(races(page)).toContainText("no rank yet");
+  await expect(races(page)).toContainText("10 more rated races to get a rank");
+
+  await runTestRaces(9, username, rival);
+  for (const path of [`/u/${username}`, "/account"]) {
+    await page.goto(path);
+    await expect(races(page)).toContainText("no rank yet");
+    await expect(races(page)).toContainText("1 more rated race to get a rank");
+    await expect(races(page).getByRole("term")).toHaveText(["races", "wins"]);
+    await expect(races(page).getByRole("definition")).toHaveText(["9", "9"]);
+    await expect(races(page)).not.toContainText("rating");
+  }
+
+  await runTestRaces(1, username, rival);
+  const { race } = await (await page.request.get(`${API}/v1/players/${username}`)).json();
+  expect(race.title).toBe("wordsmith");
+  for (const path of [`/u/${username}`, "/account"]) {
+    await page.goto(path);
+    await expect(races(page)).toContainText("Wordsmith");
+    await expect(races(page)).toContainText(`${race.rating} rating`);
+    await expect(races(page)).toContainText(`${1250 - race.rating} points to Typemaster`);
+    await expect(races(page).getByRole("term")).toHaveText(["place", "races", "wins"]);
+    await expect(races(page).getByRole("definition")).toHaveText([`#${race.rank}`, "10", "10"]);
+  }
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expectNoSidewaysScroll(page);
+
+  const hidden = await page.request.patch(`${API}/v1/me`, { data: { hiddenFromLeaderboards: true } });
+  await expect(hidden).toBeOK();
+  await page.goto(`/u/${username}`);
+  await expect(races(page)).toContainText("Wordsmith");
+  await expect(races(page).getByRole("definition")).toHaveText(["–", "10", "10"]);
+});
+
+test("the highest rank has nothing above it", async ({ page }) => {
+  await signedInAccount(page);
+  await page.route(/\/v1\/players\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    const profile = await response.json();
+    profile.race = {
+      races: 212,
+      wins: 121,
+      rating: 1534,
+      title: "god_of_typing",
+      next: null,
+      rank: 1,
+    };
+    await route.fulfill({ response, json: profile });
+  });
+  await page.goto("/account");
+  await expect(races(page)).toContainText("God of Typing");
+  await expect(races(page)).toContainText("the highest rank");
+  await expect(races(page)).not.toContainText("points to");
 });

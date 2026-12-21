@@ -10,6 +10,7 @@ import {
   API,
   attribute,
   breakableConnection,
+  existingAccount,
   expectNoSidewaysScroll,
   finishRace,
   ghostMarks,
@@ -18,6 +19,7 @@ import {
   pretendServer,
   seedRecordings,
   type ServerBody,
+  signInAs,
   waitForStart,
 } from "./helpers";
 
@@ -53,6 +55,14 @@ async function expectWaiting(page: Page, people: number) {
   await expect(page.getByTestId("ghosts-join-in")).toHaveText(/^[1-5]s$/);
   await expect(members(page)).toHaveCount(4);
   await expect(page.getByRole("cell", { name: "open", exact: true })).toHaveCount(4 - people);
+}
+
+async function typeLikeAPerson(page: Page) {
+  const text = await attribute(page, "data-text");
+  for (const [i, key] of [...text].entries()) {
+    await page.keyboard.type(key, { delay: 0 });
+    await page.waitForTimeout(i % 3 === 0 ? 70 : 25);
+  }
 }
 
 test("a lone visitor races three ghosts, and Esc starts another race", async ({ page }) => {
@@ -135,6 +145,35 @@ test("two visitors race each other and meet again, even if one clock is 30 s fas
   await flag(rival).click();
   await expectWaiting(page, 2);
   await expectWaiting(rival, 2);
+});
+
+test("a race between two accounts counts for both, and the first one wins", async ({
+  page,
+  rival,
+}) => {
+  const [first, second] = [await existingAccount(), await existingAccount()];
+  await signInAs(page, first.email);
+  await signInAs(rival, second.email);
+  await enterQuickRace(page);
+  await enterQuickRace(rival);
+  await expectWaiting(page, 2);
+
+  await waitForStart(page, rival);
+  await typeLikeAPerson(page);
+  await typeLikeAPerson(rival);
+  await expect(page.getByTestId("race-results")).toBeVisible();
+
+  const races = page.getByRole("region", { name: "races" });
+  for (const [{ username }, wins] of [
+    [first, "1"],
+    [second, "0"],
+  ] as const) {
+    await expect(async () => {
+      await page.goto(`/u/${username}`);
+      await expect(races).toContainText("9 more rated races to get a rank", { timeout: 1000 });
+    }).toPass();
+    await expect(races.getByRole("definition")).toHaveText(["1", wins]);
+  }
 });
 
 test("a visitor whose race started without them gets another one", async ({ page, rival }) => {

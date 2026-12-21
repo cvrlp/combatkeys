@@ -13,9 +13,17 @@ export const BACKEND_ENV = {
   TURNSTILE_SECRET: process.env.TURNSTILE_SECRET ?? "1x0000000000000000000000000000000AA",
 };
 
-export async function runAdmin(...args: string[]) {
-  await promisify(execFile)("go", ["run", "./cmd/admin", ...args], {
+async function runGo(command: string, args: string[]) {
+  await promisify(execFile)("go", ["run", command, ...args], {
     cwd: BACKEND_DIR,
     env: { ...process.env, ...BACKEND_ENV },
   });
+}
+
+export async function runAdmin(...args: string[]) {
+  await runGo("./cmd/admin", args);
+}
+
+export async function runTestRaces(races: number, ...names: string[]) {
+  await runGo("./cmd/testraces", ["-races", String(races), ...names]);
 }
