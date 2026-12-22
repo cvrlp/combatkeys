@@ -18,7 +18,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
-const image = "postgres:18-alpine"
+const image = "postgres:17-alpine"
 
 const templateDB = "combatkeys"
 
