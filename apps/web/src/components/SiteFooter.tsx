@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { KeyHints } from "./KeyHints";
 
@@ -7,9 +8,14 @@ export function SiteFooter() {
       <Suspense>
         <KeyHints />
       </Suspense>
-      <a href="https://github.com/cvrlp/combatkeys" className="ml-auto hover:text-fg">
-        github
-      </a>
+      <div className="ml-auto flex gap-4">
+        <Link href="/privacy" className="hover:text-fg">
+          privacy
+        </Link>
+        <a href="https://github.com/cvrlp/combatkeys" className="hover:text-fg">
+          github
+        </a>
+      </div>
     </footer>
   );
 }
