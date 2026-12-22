@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -184,6 +185,40 @@ func forward(t *testing.T, from, to string) {
 			go func() { _, _ = io.Copy(in, out); _ = in.Close() }()
 		}
 	}()
+}
+
+func TestRunServesTheSiteFromTheSameAddress(t *testing.T) {
+	t.Parallel()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, "%s for a visitor: %t", r.URL.Path, r.Header.Get("X-Visitor") != "")
+	}))
+	defer site.Close()
+	addr := freeAddr(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, envFrom(accountEnv, map[string]string{
+			"DATABASE_URL":         storetest.NewDB(t).Config().ConnString(),
+			"ADDR":                 addr,
+			"SITE_URL":             site.URL,
+			"FIREBASE_AUTH_ORIGIN": site.URL,
+		}), io.Discard)
+	}()
+	waitForOK(t, "http://"+addr+"/readyz")
+
+	res, err := http.Get("http://" + addr + "/privacy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	page, err := io.ReadAll(res.Body)
+	if err != nil || string(page) != "/privacy for a visitor: true" {
+		t.Errorf("got %q, %v; want the site's page", page, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("run: %v", err)
+	}
 }
 
 func TestRunStopsWhenItCannotListen(t *testing.T) {

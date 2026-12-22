@@ -98,3 +98,34 @@ func TestLoadConfigRefusesUnsafeAccountSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigForTheFrontDoor(t *testing.T) {
+	t.Parallel()
+	const site, firebase = "https://combatkeys.vercel.app", "https://combatkeys.firebaseapp.com"
+	load := func(site, firebase string) (config, error) {
+		return loadConfig(envFrom(accountEnv, map[string]string{
+			"DATABASE_URL": "postgres://db", "SITE_URL": site, "FIREBASE_AUTH_ORIGIN": firebase,
+		}))
+	}
+
+	cfg, err := load(site, firebase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.siteURL.String() != site || cfg.firebaseAuthOrigin.String() != firebase {
+		t.Errorf("got %v and %v, want %s and %s", cfg.siteURL, cfg.firebaseAuthOrigin, site, firebase)
+	}
+
+	for name, test := range map[string]struct{ site, firebase, mention string }{
+		"another kind of address": {"ftp://combatkeys.vercel.app", firebase, "SITE_URL"},
+		"a name without https":    {"combatkeys.vercel.app", firebase, "SITE_URL"},
+		"no name":                 {"https://", firebase, "SITE_URL"},
+		"not an address":          {"https://combat keys", firebase, "SITE_URL"},
+		"no Firebase":             {site, "", "FIREBASE_AUTH_ORIGIN"},
+		"Firebase without https":  {site, "combatkeys.firebaseapp.com", "FIREBASE_AUTH_ORIGIN"},
+	} {
+		if _, err := load(test.site, test.firebase); err == nil || !strings.Contains(err.Error(), test.mention) {
+			t.Errorf("%s: loadConfig = %v, want an error that names %s", name, err, test.mention)
+		}
+	}
+}

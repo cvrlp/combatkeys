@@ -18,6 +18,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/captcha"
+	"github.com/cvrlp/combatkeys/backend/internal/frontdoor"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/retention"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
@@ -81,6 +82,14 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		Accounts:     accounts,
 		Captcha:      captcha.NewTurnstile(cfg.turnstileSecret),
 	}, logger)
+	if cfg.siteURL != nil {
+		handler = frontdoor.New(handler, frontdoor.Config{
+			Site:         cfg.siteURL,
+			FirebaseAuth: cfg.firebaseAuthOrigin,
+			Visitor:      func(*http.Request) string { return "unsigned" },
+		}, logger)
+		logger.Info("serving the site too", "site", cfg.siteURL.String())
+	}
 	srv := &http.Server{
 		Addr:              cfg.addr,
 		Handler:           handler,

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 
 	"github.com/getsentry/sentry-go"
 
@@ -12,15 +13,17 @@ import (
 )
 
 type config struct {
-	databaseURL     string
-	addr            string
-	webOrigin       string
-	cookieDomain    string
-	logLevel        slog.Level
-	firebase        account.Settings
-	turnstileSecret string
-	sentryDSN       string
-	release         string
+	databaseURL        string
+	addr               string
+	webOrigin          string
+	cookieDomain       string
+	siteURL            *url.URL
+	firebaseAuthOrigin *url.URL
+	logLevel           slog.Level
+	firebase           account.Settings
+	turnstileSecret    string
+	sentryDSN          string
+	release            string
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -46,10 +49,29 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if cfg.turnstileSecret == "" {
 		return config{}, errors.New("TURNSTILE_SECRET is not set")
 	}
+	if site := getenv("SITE_URL"); site != "" {
+		if cfg.siteURL, err = parseOrigin("SITE_URL", site); err != nil {
+			return config{}, err
+		}
+		if cfg.firebaseAuthOrigin, err = parseOrigin("FIREBASE_AUTH_ORIGIN", getenv("FIREBASE_AUTH_ORIGIN")); err != nil {
+			return config{}, err
+		}
+	}
 	if cfg.sentryDSN != "" {
 		if _, err := sentry.NewDsn(cfg.sentryDSN); err != nil {
 			return config{}, fmt.Errorf("SENTRY_DSN: %w", err)
 		}
 	}
 	return cfg, nil
+}
+
+func parseOrigin(name, value string) (*url.URL, error) {
+	u, err := url.Parse(value)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("%s must be an address like https://example.com, not %q", name, value)
+	}
+	return u, nil
 }
