@@ -193,12 +193,13 @@ func TestRunServesTheSiteFromTheSameAddress(t *testing.T) {
 		_, _ = fmt.Fprintf(w, "%s for a visitor: %t", r.URL.Path, r.Header.Get("X-Visitor") != "")
 	}))
 	defer site.Close()
+	pool := storetest.NewDB(t)
 	addr := freeAddr(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
 		done <- run(ctx, envFrom(accountEnv, map[string]string{
-			"DATABASE_URL":         storetest.NewDB(t).Config().ConnString(),
+			"DATABASE_URL":         pool.Config().ConnString(),
 			"ADDR":                 addr,
 			"SITE_URL":             site.URL,
 			"FIREBASE_AUTH_ORIGIN": site.URL,
