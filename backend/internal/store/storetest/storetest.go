@@ -3,15 +3,14 @@ package storetest
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
@@ -33,6 +32,16 @@ var (
 
 func NewDB(t testing.TB) *pgxpool.Pool {
 	t.Helper()
+	return newDB(t, templateDB)
+}
+
+func NewEmptyDB(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	return newDB(t, "template0")
+}
+
+func newDB(t testing.TB, template string) *pgxpool.Pool {
+	t.Helper()
 	setupOnce.Do(func() { setupErr = setup(context.Background()) })
 	if setupErr != nil {
 		t.Fatalf("storetest: %v", setupErr)
@@ -42,7 +51,7 @@ func NewDB(t testing.TB) *pgxpool.Pool {
 	name := "test_" + strings.ToLower(rand.Text())
 
 	createMu.Lock()
-	_, err := admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+templateDB)
+	_, err := admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+template)
 	createMu.Unlock()
 	if err != nil {
 		t.Fatalf("storetest: create database: %v", err)
@@ -88,24 +97,13 @@ func setup(ctx context.Context) error {
 	return err
 }
 
-func migrateTemplate(ctx context.Context) (err error) {
+func migrateTemplate(ctx context.Context) error {
 	pool, err := pgxpool.New(ctx, databaseURL(templateDB))
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-
-	db := stdlib.OpenDBFromPool(pool)
-	defer func() { err = errors.Join(err, db.Close()) }()
-
-	migrator, err := store.NewMigrator(db)
-	if err != nil {
-		return err
-	}
-	if _, err := migrator.Up(ctx); err != nil {
-		return fmt.Errorf("migrate template: %w", err)
-	}
-	return nil
+	return store.Migrate(ctx, pool, slog.New(slog.DiscardHandler))
 }
 
 func databaseURL(name string) string {

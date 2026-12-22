@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -105,6 +106,84 @@ func TestRunDeletesOldKeystrokes(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("run: %v", err)
 	}
+}
+
+func TestRunNeedsTheDatabase(t *testing.T) {
+	t.Parallel()
+	env := envFrom(accountEnv, map[string]string{
+		"DATABASE_URL": "postgres://nobody@" + freeAddr(t) + "/nothing?sslmode=disable",
+		"ADDR":         freeAddr(t),
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	var logs bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, env, &logs) }()
+
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "reach the database") {
+			t.Errorf("err = %v, want one that says it can't reach the database", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("run kept waiting after its context ended")
+	}
+	if strings.Contains(logs.String(), `"msg":"listening"`) {
+		t.Errorf("the server listened without a database:\n%s", logs.String())
+	}
+}
+
+func TestRunWaitsForALateDatabase(t *testing.T) {
+	t.Parallel()
+	db := storetest.NewDB(t).Config().ConnConfig
+	late := freeAddr(t)
+	addr := freeAddr(t)
+	url := fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=disable", db.User, db.Password, late, db.Database)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, envFrom(accountEnv, map[string]string{"DATABASE_URL": url, "ADDR": addr}), io.Discard)
+	}()
+
+	select {
+	case err := <-done:
+		t.Fatalf("run gave up on the database at once: %v", err)
+	case <-time.After(time.Second):
+	}
+	if conn, err := net.Dial("tcp", addr); err == nil {
+		_ = conn.Close()
+		t.Error("the server listened before the database answered")
+	}
+	forward(t, late, fmt.Sprintf("%s:%d", db.Host, db.Port))
+	waitForOK(t, "http://"+addr+"/readyz")
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("run: %v", err)
+	}
+}
+
+func forward(t *testing.T, from, to string) {
+	t.Helper()
+	ln, err := net.Listen("tcp", from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			in, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", to)
+			if err != nil {
+				_ = in.Close()
+				continue
+			}
+			go func() { _, _ = io.Copy(out, in); _ = out.Close() }()
+			go func() { _, _ = io.Copy(in, out); _ = in.Close() }()
+		}
+	}()
 }
 
 func TestRunStopsWhenItCannotListen(t *testing.T) {

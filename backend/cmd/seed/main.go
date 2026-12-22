@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/content"
-	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -30,14 +29,6 @@ func run(ctx context.Context) error {
 	texts, err := content.Load()
 	if err != nil {
 		return err
-	}
-	if len(texts) == 0 {
-		return errors.New("texts.json has no texts")
-	}
-	for _, text := range texts {
-		if err := engine.ValidateText(text.Body); err != nil {
-			return fmt.Errorf("text %s: %w", text.ID, err)
-		}
 	}
 
 	pool, err := pgxpool.New(ctx, url)

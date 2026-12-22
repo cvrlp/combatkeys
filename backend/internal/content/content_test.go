@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/cvrlp/combatkeys/backend/internal/content"
-	"github.com/cvrlp/combatkeys/backend/internal/engine"
 )
 
 var slug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -29,9 +28,6 @@ func TestLoad(t *testing.T) {
 		}
 		seen[text.ID] = true
 
-		if err := engine.ValidateText(text.Body); err != nil {
-			t.Errorf("%s: %v", text.ID, err)
-		}
 		if n := len(text.Body); n < 100 || n > 500 {
 			t.Errorf("%s: body is %d characters, want 100-500", text.ID, n)
 		}

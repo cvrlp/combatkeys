@@ -36,6 +36,8 @@ func main() {
 
 const (
 	drainTimeout     = 3 * time.Minute
+	dbWait           = 30 * time.Second
+	dbRetryDelay     = 500 * time.Millisecond
 	listenRetryDelay = time.Second
 	retentionEvery   = 24 * time.Hour
 )
@@ -59,6 +61,9 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		return fmt.Errorf("open database: %w", err)
 	}
 	defer pool.Close()
+	if err := waitForDatabase(ctx, pool, logger); err != nil {
+		return err
+	}
 
 	accounts, err := account.NewFirebase(ctx, cfg.firebase)
 	if err != nil {
@@ -113,6 +118,23 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+func waitForDatabase(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
+	ctx, cancel := context.WithTimeout(ctx, dbWait)
+	defer cancel()
+	for {
+		err := pool.Ping(ctx)
+		if err == nil {
+			return nil
+		}
+		logger.Warn("the database doesn't answer yet", "err", err)
+		select {
+		case <-time.After(dbRetryDelay):
+		case <-ctx.Done():
+			return fmt.Errorf("reach the database: %w", err)
+		}
+	}
 }
 
 func followSignOuts(ctx context.Context, st *store.Store, games *game.Service, logger *slog.Logger) {
