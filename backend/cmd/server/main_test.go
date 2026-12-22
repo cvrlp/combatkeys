@@ -222,6 +222,83 @@ func TestRunServesTheSiteFromTheSameAddress(t *testing.T) {
 	}
 }
 
+func TestRunLimitsTheVisitorAndNotTheSite(t *testing.T) {
+	t.Parallel()
+	pool := storetest.NewDB(t)
+	addr := freeAddr(t)
+	base := "http://" + addr
+	fetch := func(path, address, visitor string) (int, error) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, nil)
+		if err != nil {
+			return 0, err
+		}
+		req.Header.Set("Fly-Client-IP", address)
+		if visitor != "" {
+			req.Header.Set("X-Visitor", visitor)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, err
+		}
+		return res.StatusCode, res.Body.Close()
+	}
+	const vercel = "76.76.21.21"
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		status, err := fetch("/v1/words?mode=time&length=60", vercel, r.Header.Get("X-Visitor"))
+		if err != nil {
+			t.Error(err)
+			status = http.StatusBadGateway
+		}
+		w.WriteHeader(status)
+	}))
+	defer site.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	var logs bytes.Buffer
+	go func() {
+		done <- run(ctx, envFrom(accountEnv, map[string]string{
+			"DATABASE_URL":         pool.Config().ConnString(),
+			"ADDR":                 addr,
+			"SITE_URL":             site.URL,
+			"FIREBASE_AUTH_ORIGIN": site.URL,
+			"CLIENT_IP_HEADER":     "Fly-Client-IP",
+			"VISITOR_KEY":          strings.Repeat("k", 32),
+		}), &logs)
+	}()
+	waitForOK(t, base+"/readyz")
+
+	for i := range 200 {
+		if status, err := fetch("/", fmt.Sprintf("203.0.113.%d", i), ""); err != nil || status != http.StatusOK {
+			t.Fatalf("visitor %d got %d, %v; want a page", i, status, err)
+		}
+	}
+	refused := 0
+	for range 200 {
+		status, err := fetch("/", "198.51.100.1", "forged")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status == http.StatusTooManyRequests {
+			refused++
+		}
+	}
+	if refused == 0 {
+		t.Error("one visitor loaded 200 pages at once without a refusal")
+	}
+	if status, err := fetch("/", "203.0.113.1", ""); err != nil || status != http.StatusOK {
+		t.Errorf("after one visitor's flood another got %d, %v; want a page", status, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("run: %v", err)
+	}
+	for _, address := range []string{"203.0.113.", "198.51.100.1", vercel} {
+		if strings.Contains(logs.String(), address) {
+			t.Errorf("the log has the address %s", address)
+		}
+	}
+}
+
 func TestRunStopsWhenItCannotListen(t *testing.T) {
 	t.Parallel()
 	taken, err := net.Listen("tcp", "127.0.0.1:0")

@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/visitor"
 )
 
 const (
-	visitorHeader = "X-Visitor"
 	answerTimeout = 30 * time.Second
 	pingAfter     = 15 * time.Second
 )
@@ -42,10 +42,10 @@ func New(api http.Handler, cfg Config, log *slog.Logger) http.Handler {
 	transport.HTTP2 = &http.HTTP2Config{SendPingTimeout: pingAfter}
 
 	site := proxy(cfg.Site, transport, log.With("target", "site"), func(r *httputil.ProxyRequest) {
-		r.Out.Header.Set(visitorHeader, cfg.Visitor(r.In))
+		r.Out.Header.Set(visitor.Header, cfg.Visitor(r.In))
 	})
 	firebase := proxy(cfg.FirebaseAuth, transport, log.With("target", "firebase"), func(r *httputil.ProxyRequest) {
-		r.Out.Header.Del(visitorHeader)
+		r.Out.Header.Del(visitor.Header)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch path := r.URL.Path; {

@@ -422,7 +422,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "account_banned" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "invalid_bio" | "bio_not_allowed" | "invalid_github" | "invalid_x" | "invalid_website" | "link_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "account_banned" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "invalid_bio" | "bio_not_allowed" | "invalid_github" | "invalid_x" | "invalid_website" | "link_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "too_many_requests" | "internal";
             message: string;
         };
         Player: {

@@ -4,13 +4,13 @@ import { cache } from "react";
 import { BestResults } from "@/account/BestResults";
 import { HEADING } from "@/account/form";
 import { ProfileHeader } from "@/account/ProfileHeader";
-import { createApi } from "@/api/client";
+import { serverApi } from "@/api/serverApi";
 import { Page } from "@/components/Page";
 
 export const instant = false;
 
 const fetchProfile = cache(async (name: string) => {
-  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
+  const api = await serverApi();
   const { data, response } = await api.GET("/v1/players/{name}", { params: { path: { name } } });
   if (response.status === 404) notFound();
   if (!data) throw new Error(`GET /v1/players/{name} failed with ${response.status}`);

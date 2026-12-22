@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createApi } from "@/api/client";
+import { serverApi } from "@/api/serverApi";
 import { Page } from "@/components/Page";
 import { PlayerGate } from "@/player/PlayerGate";
 import { RaceRoom } from "@/race/RaceRoom";
@@ -22,7 +22,7 @@ export default async function RacePage({ params }: PageProps<"/r/[code]">) {
 }
 
 async function fetchRoom(code: string) {
-  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
+  const api = await serverApi();
   const { data, response } = await api.GET("/v1/rooms/{code}", { params: { path: { code } } });
   if (response.status === 404) notFound();
   if (!data) throw new Error(`GET /v1/rooms/{code} failed with ${response.status}`);

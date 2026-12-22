@@ -55,6 +55,7 @@ const (
 	ErrorCodeSignInTooOld          ErrorCode = "sign_in_too_old"
 	ErrorCodeTextNotFound          ErrorCode = "text_not_found"
 	ErrorCodeTooManyConnections    ErrorCode = "too_many_connections"
+	ErrorCodeTooManyRequests       ErrorCode = "too_many_requests"
 	ErrorCodeUnsupportedMediaType  ErrorCode = "unsupported_media_type"
 	ErrorCodeWrongAccount          ErrorCode = "wrong_account"
 )
@@ -137,6 +138,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeTextNotFound:
 		return true
 	case ErrorCodeTooManyConnections:
+		return true
+	case ErrorCodeTooManyRequests:
 		return true
 	case ErrorCodeUnsupportedMediaType:
 		return true

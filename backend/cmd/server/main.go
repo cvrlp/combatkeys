@@ -22,6 +22,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/retention"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
+	"github.com/cvrlp/combatkeys/backend/internal/visitor"
 )
 
 func main() {
@@ -76,17 +77,22 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 
 	st := store.New(pool)
 	games := game.NewService(st, game.DefaultConfig(), logger)
-	handler := api.NewHandler(st, games, api.Config{
+	visitors := visitor.New(cfg.clientIPHeader, []byte(cfg.visitorKey))
+	apiConfig := api.Config{
 		WebOrigin:    cfg.webOrigin,
 		CookieDomain: cfg.cookieDomain,
 		Accounts:     accounts,
 		Captcha:      captcha.NewTurnstile(cfg.turnstileSecret),
-	}, logger)
+	}
+	if cfg.clientIPHeader != "" {
+		apiConfig.Visitor = visitors.Address
+	}
+	handler := api.NewHandler(st, games, apiConfig, logger)
 	if cfg.siteURL != nil {
 		handler = frontdoor.New(handler, frontdoor.Config{
 			Site:         cfg.siteURL,
 			FirebaseAuth: cfg.firebaseAuthOrigin,
-			Visitor:      func(*http.Request) string { return "unsigned" },
+			Visitor:      visitors.Sign,
 		}, logger)
 		logger.Info("serving the site too", "site", cfg.siteURL.String())
 	}

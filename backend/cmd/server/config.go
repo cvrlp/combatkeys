@@ -12,6 +12,8 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/account"
 )
 
+const minVisitorKey = 32
+
 type config struct {
 	databaseURL        string
 	addr               string
@@ -19,6 +21,8 @@ type config struct {
 	cookieDomain       string
 	siteURL            *url.URL
 	firebaseAuthOrigin *url.URL
+	clientIPHeader     string
+	visitorKey         string
 	logLevel           slog.Level
 	firebase           account.Settings
 	turnstileSecret    string
@@ -32,6 +36,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		addr:            cmp.Or(getenv("ADDR"), ":8080"),
 		webOrigin:       cmp.Or(getenv("WEB_ORIGIN"), "http://localhost:3000"),
 		cookieDomain:    getenv("COOKIE_DOMAIN"),
+		clientIPHeader:  getenv("CLIENT_IP_HEADER"),
+		visitorKey:      getenv("VISITOR_KEY"),
 		turnstileSecret: getenv("TURNSTILE_SECRET"),
 		sentryDSN:       getenv("SENTRY_DSN"),
 		release:         getenv("FLY_IMAGE_REF"),
@@ -56,6 +62,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 		if cfg.firebaseAuthOrigin, err = parseOrigin("FIREBASE_AUTH_ORIGIN", getenv("FIREBASE_AUTH_ORIGIN")); err != nil {
 			return config{}, err
 		}
+	}
+	if cfg.clientIPHeader != "" && len(cfg.visitorKey) < minVisitorKey {
+		return config{}, fmt.Errorf("VISITOR_KEY must have at least %d characters when CLIENT_IP_HEADER is set", minVisitorKey)
 	}
 	if cfg.sentryDSN != "" {
 		if _, err := sentry.NewDsn(cfg.sentryDSN); err != nil {

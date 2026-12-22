@@ -19,8 +19,8 @@ export type ApiError = components["schemas"]["Error"];
 export type Details = components["schemas"]["Details"];
 export type Api = Client<paths>;
 
-export function createApi(baseUrl: string): Api {
-  return createClient<paths>({ baseUrl, credentials: "include" });
+export function createApi(baseUrl: string, headers: Record<string, string> = {}): Api {
+  return createClient<paths>({ baseUrl, headers, credentials: "include" });
 }
 
 export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";

@@ -2,6 +2,10 @@ openapi: 3.0.3
 info:
   title: CombatKeys API
   version: 0.1.0
+  description: >
+    A visitor who sends too many requests gets 429 with the code
+    too_many_requests, and a Retry-After header with the seconds to wait. Any
+    path under /v1 can answer this way.
 
 paths:
   /healthz:
@@ -693,6 +697,7 @@ components:
             - server_restarting
             - forbidden_origin
             - too_many_connections
+            - too_many_requests
             - internal
         message:
           type: string

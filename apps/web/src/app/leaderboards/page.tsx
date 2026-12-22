@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createApi, type Api } from "@/api/client";
+import type { Api } from "@/api/client";
+import { serverApi } from "@/api/serverApi";
 import { Page } from "@/components/Page";
 import { fetchLeaderboard, fetchRaceLeaderboard } from "@/leaderboards/fetchLeaderboard";
 import { LeaderboardPicker } from "@/leaderboards/LeaderboardPicker";
@@ -48,7 +49,7 @@ function PageLink({ query, children }: { query: LeaderboardQuery; children: stri
 
 export default async function LeaderboardsPage({ searchParams }: PageProps<"/leaderboards">) {
   const query = parseQuery(await searchParams);
-  const api = createApi(process.env.API_URL ?? "http://localhost:8080");
+  const api = await serverApi();
   const { empty, hasMore, table } = await loadList(api, query);
   if (empty && query.page > 1) redirect(leaderboardHref({ ...query, page: 1 }));
   const previous = previousPage(query);

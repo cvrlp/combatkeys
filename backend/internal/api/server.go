@@ -30,6 +30,7 @@ type Config struct {
 	Accounts     Accounts
 	Captcha      Captcha
 	NewNickname  func() string
+	Visitor      func(*http.Request) string
 }
 
 type server struct {

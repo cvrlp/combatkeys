@@ -129,3 +129,26 @@ func TestLoadConfigForTheFrontDoor(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigForLimits(t *testing.T) {
+	t.Parallel()
+	key := strings.Repeat("k", 32)
+	load := func(header, key string) (config, error) {
+		return loadConfig(envFrom(accountEnv, map[string]string{
+			"DATABASE_URL": "postgres://db", "CLIENT_IP_HEADER": header, "VISITOR_KEY": key,
+		}))
+	}
+	cfg, err := load("Fly-Client-IP", key)
+	if err != nil || cfg.clientIPHeader != "Fly-Client-IP" || cfg.visitorKey != key {
+		t.Errorf("got %q, %q, %v; want both settings", cfg.clientIPHeader, cfg.visitorKey, err)
+	}
+	for name, short := range map[string]string{"no key": "", "a short key": "only-31-characters-long-secret."} {
+		_, err := load("Fly-Client-IP", short)
+		if err == nil || !strings.Contains(err.Error(), "VISITOR_KEY") {
+			t.Errorf("%s: loadConfig = %v, want an error that names VISITOR_KEY", name, err)
+		}
+		if err != nil && short != "" && strings.Contains(err.Error(), short) {
+			t.Errorf("%s: the error shows the key: %v", name, err)
+		}
+	}
+}

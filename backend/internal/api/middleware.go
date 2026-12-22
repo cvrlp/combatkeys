@@ -21,6 +21,7 @@ const requestIDKey contextKey = 0
 
 func withMiddleware(h http.Handler, cfg Config, log *slog.Logger) http.Handler {
 	h = bodyRules(h)
+	h = limitVisitors(cfg.Visitor, h)
 	h = cors(cfg.WebOrigin, h)
 	h = recoverPanics(log, h)
 	h = logRequests(log, h)
