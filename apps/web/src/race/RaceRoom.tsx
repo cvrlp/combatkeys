@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Alert } from "@/components/Notice";
 import { ErrorCode } from "./gen/combatkeys/race/v1/race_pb";
 import { RaceLobby } from "./RaceLobby";
-import { RaceScreen, SIGNED_OUT, STANDINGS_STAY, UPDATING } from "./RaceScreen";
+import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
+import { UPDATING } from "./wording";
 
 const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
   [ErrorCode.ROOM_NOT_FOUND]: "This race room doesn't exist or has closed.",

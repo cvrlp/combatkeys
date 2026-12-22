@@ -3,6 +3,7 @@ import { Alert, Connecting, Reconnecting } from "@/components/Notice";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { RaceTrack } from "./RaceTrack";
 import type { RaceRoomState } from "./useRaceRoom";
+import { UPDATING } from "./wording";
 
 const PHASE_NAME: Record<RacePhase, string> = {
   [RacePhase.UNSPECIFIED]: "connecting",
@@ -12,7 +13,6 @@ const PHASE_NAME: Record<RacePhase, string> = {
   [RacePhase.FINISHED]: "finished",
 };
 
-export const UPDATING = "The site is being updated. Try again in a minute.";
 export const SIGNED_OUT = "You were signed out. Reload the page to race as a guest.";
 
 export const STANDINGS_STAY = [ErrorCode.RESTARTING, ErrorCode.ROOM_NOT_FOUND];

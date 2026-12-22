@@ -1,75 +1,93 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, type Room } from "@/api/client";
-import { Button } from "@/components/Button";
 import { Alert, Connecting } from "@/components/Notice";
 import { isTextEntry } from "@/typing/keyboard";
-import { onRestartRequest } from "@/typing/restartRequest";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { forgetRace, keepRace, keptRace } from "./keptRace";
+import { NoRace, useRestartRequest } from "./NoRace";
 import { QuickRaceLobby } from "./QuickRaceLobby";
 import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
 import { useRaceRoom } from "./useRaceRoom";
+import { refusal } from "./wording";
 
 const MAX_TRIES = 3;
+const NOT_FOUND = "Couldn't find a race.";
 
-async function findRace(): Promise<Room | null> {
+type Found = { room: Room } | { problem: string };
+
+async function findRace(): Promise<Found> {
   const kept = keptRace();
-  if (kept) return kept;
+  if (kept) return { room: kept };
   try {
-    const { data } = await api.POST("/v1/quick-race");
-    return data ?? null;
+    const { data, error } = await api.POST("/v1/quick-race");
+    return data ? { room: data } : { problem: refusal(error, NOT_FOUND) };
   } catch {
-    return null;
+    return { problem: NOT_FOUND };
   }
 }
 
+interface SearchState {
+  race: number;
+  tries: number;
+  problem: string | null;
+}
+
+function newSearch(race: number): SearchState {
+  return { race, tries: 1, problem: null };
+}
+
 export function QuickRace() {
-  const [{ race, tries }, setSearch] = useState({ race: 1, tries: 1 });
+  const [{ race, tries, problem }, setSearch] = useState(newSearch(1));
 
   function raceAgain() {
-    setSearch({ race: race + 1, tries: 1 });
+    setSearch(newSearch(race + 1));
   }
 
-  useEffect(() => () => setSearch((last) => ({ race: last.race + 1, tries: 1 })), []);
+  useEffect(() => () => setSearch((last) => newSearch(last.race + 1)), []);
 
-  if (tries > MAX_TRIES) {
+  function missed() {
+    if (tries < MAX_TRIES) setSearch({ race, tries: tries + 1, problem: null });
+    else setSearch({ race, tries, problem: NOT_FOUND });
+  }
+
+  if (problem) {
     return (
       <NoRace action="Try again" onRaceAgain={raceAgain}>
-        Couldn&apos;t find a race.
+        {problem}
       </NoRace>
     );
   }
   return (
     <Search
       key={`${race}-${tries}`}
-      onFailed={() => setSearch({ race, tries: MAX_TRIES + 1 })}
-      onMissed={() => setSearch({ race, tries: tries + 1 })}
+      onFailed={(problem) => setSearch({ race, tries, problem })}
+      onMissed={missed}
       onRaceAgain={raceAgain}
     />
   );
 }
 
 interface SearchProps {
-  onFailed: () => void;
+  onFailed: (problem: string) => void;
   onMissed: () => void;
   onRaceAgain: () => void;
 }
 
 function Search({ onFailed, onMissed, onRaceAgain }: SearchProps) {
   const [found, setFound] = useState<Room | null>(null);
-  const search = useRef<Promise<Room | null>>(null);
+  const search = useRef<Promise<Found>>(null);
 
-  const show = useEffectEvent((room: Room | null) => {
-    if (room) setFound(room);
-    else onFailed();
+  const show = useEffectEvent((answer: Found) => {
+    if ("room" in answer) setFound(answer.room);
+    else onFailed(answer.problem);
   });
   useEffect(() => {
     let wanted = true;
     search.current ??= findRace();
-    void search.current.then((room) => {
-      if (wanted) show(room);
+    void search.current.then((answer) => {
+      if (wanted) show(answer);
     });
     return () => {
       wanted = false;
@@ -149,27 +167,4 @@ function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
       <QuickRaceLobby room={room} places={found.maxPlayers} onRaceAgain={onRaceAgain} />
     </RaceScreen>
   );
-}
-
-interface NoRaceProps {
-  action: string;
-  onRaceAgain: () => void;
-  children: ReactNode;
-}
-
-function NoRace({ action, onRaceAgain, children }: NoRaceProps) {
-  useRestartRequest(onRaceAgain);
-  return (
-    <div className="flex animate-fade-in flex-col items-center gap-4">
-      <Alert>{children}</Alert>
-      <Button look="primary" icon="refresh" onClick={onRaceAgain}>
-        {action}
-      </Button>
-    </div>
-  );
-}
-
-function useRestartRequest(onRequest: () => void) {
-  const listener = useEffectEvent(() => onRequest());
-  useEffect(() => onRestartRequest(() => listener()), []);
 }

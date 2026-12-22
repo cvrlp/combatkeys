@@ -75,6 +75,19 @@ export async function pretendServer(page: Page) {
   };
 }
 
+export async function refuse(page: Page, path: string, code: string) {
+  await page.route(`${API}${path}`, (route) =>
+    route.fulfill({
+      status: 503,
+      headers: {
+        "access-control-allow-origin": "http://localhost:3000",
+        "access-control-allow-credentials": "true",
+      },
+      json: { code, message: "try again later" },
+    }),
+  );
+}
+
 export async function createRoom(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Race a friend" }).click();

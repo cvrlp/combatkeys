@@ -15,6 +15,7 @@ export type Leaderboard = components["schemas"]["Leaderboard"];
 export type LeaderboardEntry = components["schemas"]["LeaderboardEntry"];
 export type RaceLeaderboard = components["schemas"]["RaceLeaderboard"];
 export type RaceLeaderboardEntry = components["schemas"]["RaceLeaderboardEntry"];
+export type ApiError = components["schemas"]["Error"];
 export type Details = components["schemas"]["Details"];
 export type Api = Client<paths>;
 

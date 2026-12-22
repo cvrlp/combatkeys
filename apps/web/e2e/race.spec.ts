@@ -11,10 +11,12 @@ import {
   openRoom,
   passage,
   pretendServer,
+  refuse,
   waitForStart,
 } from "./helpers";
 
 const UPDATING = "The site is being updated. Try again in a minute.";
+const ROOM = /\/r\/[2-9A-HJKMNP-Z]{6}$/;
 
 test.describe.configure({ mode: "parallel" });
 test.setTimeout(120_000);
@@ -390,11 +392,44 @@ test("a connection that stays lost says how to rejoin", async ({ page }) => {
   await expect(page.getByText("Connection lost. Reload the page to rejoin.")).toBeVisible();
 });
 
-test("a room that can't be created says so", async ({ page }) => {
-  await page.route(`${API}/v1/rooms`, (route) => route.abort());
+for (const { when, code, text } of [
+  { when: "without a connection", code: null, text: "Couldn't create a room." },
+  { when: "on a full server", code: "server_full", text: "Couldn't create a room." },
+  { when: "during an update", code: "server_restarting", text: UPDATING },
+]) {
+  test(`a room that can't be created ${when} says so, and Try again creates one`, async ({
+    page,
+  }) => {
+    if (code) await refuse(page, "/v1/rooms", code);
+    else await page.route(`${API}/v1/rooms`, (route) => route.abort());
+    await page.goto("/");
+    await page.getByRole("button", { name: "Race a friend" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(text);
+    await expect(page.getByTestId("typing-area")).toBeHidden();
+    await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
+
+    await page.unroute(`${API}/v1/rooms`);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.waitForURL(ROOM);
+    await page.goBack();
+    await expect(page).toHaveURL("/");
+  });
+}
+
+test("asking for a room again later doesn't show the old problem", async ({ page }) => {
+  await refuse(page, "/v1/rooms", "server_full");
   await page.goto("/");
-  await page.getByRole("button", { name: "Race a friend" }).click();
-  await expect(page.getByText("Couldn't create a room.")).toBeVisible();
+  const friend = page.getByRole("button", { name: "Race a friend" });
+  const alert = page.getByRole("main").getByRole("alert");
+  await friend.click();
+  await expect(alert).toHaveText("Couldn't create a room.");
+  await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+
+  await page.unroute(`${API}/v1/rooms`);
+  await refuse(page, "/v1/rooms", "server_restarting");
+  await friend.click();
+  await expect(alert).toHaveText(UPDATING);
 });
 
 test("the Esc hint is only shown where Esc works", async ({ page }) => {

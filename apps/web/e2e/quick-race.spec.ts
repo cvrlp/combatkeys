@@ -17,6 +17,7 @@ import {
   members,
   passage,
   pretendServer,
+  refuse,
   seedRecordings,
   type ServerBody,
   signInAs,
@@ -24,6 +25,7 @@ import {
 } from "./helpers";
 
 const FIND = "**/v1/quick-race";
+const UPDATING = "The site is being updated. Try again in a minute.";
 const SOCKET = /\/v1\/ws$/;
 
 const test = base.extend<{ rival: Page }>({
@@ -225,6 +227,20 @@ test("when the server can't be reached, coming back later starts a race", async 
   await expectWaiting(page, 1);
 });
 
+for (const { when, code, text } of [
+  { when: "during an update", code: "server_restarting", text: UPDATING },
+  { when: "on a full server", code: "server_full", text: "Couldn't find a race." },
+]) {
+  test(`a search ${when} says so, and Try again searches again`, async ({ page }) => {
+    await refuse(page, "/v1/quick-race", code);
+    await enterQuickRace(page);
+    await expect(notice(page)).toHaveText(text);
+    await page.unroute(`${API}/v1/quick-race`);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expectWaiting(page, 1);
+  });
+}
+
 test("an answer from before the visitor left doesn't disturb their next race", async ({ page }) => {
   let answer = () => {};
   await page.route(
@@ -378,7 +394,7 @@ for (const { when, code, text } of [
   {
     when: "an update",
     code: ErrorCode.RESTARTING,
-    text: "The site is being updated. Try again in a minute.",
+    text: UPDATING,
   },
   { when: "a room that's gone", code: ErrorCode.ROOM_NOT_FOUND, text: "This room has closed." },
 ]) {
