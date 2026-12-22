@@ -83,6 +83,11 @@ tasks:
       - task: generate:api
       - task: generate:proto
 
+  image:
+    desc: Build the server's container image
+    cmds:
+      - docker build -f backend/Dockerfile -t combatkeys .
+
   dev:api:
     desc: Run the API server
     dir: backend
