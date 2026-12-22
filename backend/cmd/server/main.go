@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/getsentry/sentry-go"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cvrlp/combatkeys/backend/internal/account"
@@ -42,7 +43,14 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	if err != nil {
 		return err
 	}
-	logger := slog.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: cfg.logLevel}))
+	logger, flushReports, err := newLogger(stdout, cfg.logLevel, sentry.ClientOptions{
+		Dsn:     cfg.sentryDSN,
+		Release: cfg.release,
+	})
+	if err != nil {
+		return err
+	}
+	defer flushReports()
 
 	pool, err := pgxpool.New(ctx, cfg.databaseURL)
 	if err != nil {

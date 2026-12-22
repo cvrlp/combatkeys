@@ -5,6 +5,7 @@ go 1.27
 require (
 	firebase.google.com/go/v4 v4.23.0
 	github.com/coder/websocket v1.8.16
+	github.com/getsentry/sentry-go v0.50.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oapi-codegen/runtime v1.10.0

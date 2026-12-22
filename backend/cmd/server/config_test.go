@@ -50,6 +50,8 @@ func TestLoadConfig(t *testing.T) {
 		"FIREBASE_PROJECT_ID":      "combatkeys",
 		"FIREBASE_SERVICE_ACCOUNT": serviceAccount,
 		"TURNSTILE_SECRET":         "real-secret",
+		"SENTRY_DSN":               "https://public@o1.ingest.sentry.io/2",
+		"FLY_IMAGE_REF":            "registry.fly.io/combatkeys:deployment-1",
 	}))
 	want = config{
 		databaseURL:     "postgres://db",
@@ -59,6 +61,8 @@ func TestLoadConfig(t *testing.T) {
 		logLevel:        slog.LevelDebug,
 		firebase:        account.Settings{ProjectID: "combatkeys", ServiceAccount: serviceAccount},
 		turnstileSecret: "real-secret",
+		sentryDSN:       "https://public@o1.ingest.sentry.io/2",
+		release:         "registry.fly.io/combatkeys:deployment-1",
 	}
 	if err != nil || cfg != want {
 		t.Errorf("all set: got %+v, %v; want %+v", cfg, err, want)
@@ -69,6 +73,9 @@ func TestLoadConfig(t *testing.T) {
 	}
 	if _, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db", "LOG_LEVEL": "loud"})); err == nil {
 		t.Error("LOG_LEVEL=loud: want an error")
+	}
+	if _, err := loadConfig(envFrom(accountEnv, map[string]string{"DATABASE_URL": "postgres://db", "SENTRY_DSN": "sentry"})); err == nil || !strings.Contains(err.Error(), "SENTRY_DSN") {
+		t.Errorf("SENTRY_DSN=sentry: got %v, want an error that names SENTRY_DSN", err)
 	}
 }
 
