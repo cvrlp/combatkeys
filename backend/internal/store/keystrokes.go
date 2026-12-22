@@ -6,10 +6,17 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
+	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
+)
+
+const (
+	keepKeystrokes        = 180 * 24 * time.Hour
+	keepCheckedKeystrokes = 30 * 24 * time.Hour
 )
 
 func (s *Store) Keystrokes(ctx context.Context, resultID uuid.UUID) ([]engine.Keystroke, error) {
@@ -18,6 +25,13 @@ func (s *Store) Keystrokes(ctx context.Context, resultID uuid.UUID) ([]engine.Ke
 		return nil, notFound(err)
 	}
 	return decodeEvents(data)
+}
+
+func (s *Store) DeleteExpiredKeystrokes(ctx context.Context, now time.Time) (int64, error) {
+	return s.queries.DeleteExpiredKeystrokes(ctx, dbgen.DeleteExpiredKeystrokesParams{
+		SavedBefore:     now.Add(-keepKeystrokes),
+		ProcessedBefore: now.Add(-keepCheckedKeystrokes),
+	})
 }
 
 func encodeEvents(events []engine.Keystroke) ([]byte, error) {

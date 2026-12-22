@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cvrlp/combatkeys/backend/internal/content"
+	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
@@ -63,6 +64,70 @@ func TestRunServesUntilCanceled(t *testing.T) {
 		if !strings.Contains(logs.String(), msg) {
 			t.Errorf("logs have no %s line:\n%s", msg, logs.String())
 		}
+	}
+}
+
+func TestRunDeletesOldKeystrokes(t *testing.T) {
+	t.Parallel()
+	pool := storetest.NewDB(t)
+	st := store.New(pool)
+	length := 60
+	_, tokenHash := player.NewSessionToken()
+	p, err := st.CreateGuest(t.Context(), "Guest", tokenHash, time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.SaveResult(t.Context(), store.NewResult{
+		PlayerID: p.ID, Mode: "time", TestLength: &length, Words: []string{"old"}, IdempotencyKey: "old",
+		RulesVersion: engine.WordsRulesVersion, Events: []engine.Keystroke{{Key: "o", T: 0}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "UPDATE keystrokes SET created_at = now() - interval '181 days'"); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, envFrom(accountEnv, map[string]string{"DATABASE_URL": pool.Config().ConnString(), "ADDR": freeAddr(t)}), io.Discard)
+	}()
+	deadline := time.Now().Add(15 * time.Second)
+	for left := 1; left != 0; time.Sleep(50 * time.Millisecond) {
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM keystrokes").Scan(&left); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the server left the old keystrokes in place")
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("run: %v", err)
+	}
+}
+
+func TestRunStopsWhenItCannotListen(t *testing.T) {
+	t.Parallel()
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = taken.Close() }()
+	env := envFrom(accountEnv, map[string]string{
+		"DATABASE_URL": storetest.NewDB(t).Config().ConnString(),
+		"ADDR":         taken.Addr().String(),
+	})
+
+	done := make(chan error, 1)
+	go func() { done <- run(t.Context(), env, io.Discard) }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("run on a taken address returned no error")
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("run hangs when it can't listen")
 	}
 }
 

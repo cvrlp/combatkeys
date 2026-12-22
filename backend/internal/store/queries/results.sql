@@ -34,6 +34,15 @@ SELECT events
 FROM keystrokes
 WHERE result_id = $1;
 
+-- name: DeleteExpiredKeystrokes :execrows
+DELETE FROM keystrokes
+WHERE NOT EXISTS (SELECT 1 FROM ghost_pool WHERE ghost_pool.id = keystrokes.result_id)
+  AND (keystrokes.created_at < sqlc.arg(saved_before)::timestamptz
+       OR EXISTS (SELECT 1
+                  FROM anticheat_jobs
+                  WHERE anticheat_jobs.result_id = keystrokes.result_id
+                    AND anticheat_jobs.processed_at < sqlc.arg(processed_before)::timestamptz));
+
 -- name: UncheckedResults :many
 SELECT results.id, results.duration_ms, keystrokes.events
 FROM results

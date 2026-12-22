@@ -104,6 +104,29 @@ func (q *Queries) CreateResult(ctx context.Context, arg CreateResultParams) (Res
 	return i, err
 }
 
+const deleteExpiredKeystrokes = `-- name: DeleteExpiredKeystrokes :execrows
+DELETE FROM keystrokes
+WHERE NOT EXISTS (SELECT 1 FROM ghost_pool WHERE ghost_pool.id = keystrokes.result_id)
+  AND (keystrokes.created_at < $1::timestamptz
+       OR EXISTS (SELECT 1
+                  FROM anticheat_jobs
+                  WHERE anticheat_jobs.result_id = keystrokes.result_id
+                    AND anticheat_jobs.processed_at < $2::timestamptz))
+`
+
+type DeleteExpiredKeystrokesParams struct {
+	SavedBefore     time.Time
+	ProcessedBefore time.Time
+}
+
+func (q *Queries) DeleteExpiredKeystrokes(ctx context.Context, arg DeleteExpiredKeystrokesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredKeystrokes, arg.SavedBefore, arg.ProcessedBefore)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const keystrokesByResult = `-- name: KeystrokesByResult :one
 SELECT events
 FROM keystrokes

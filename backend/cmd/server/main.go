@@ -19,6 +19,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/captcha"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/retention"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -36,6 +37,7 @@ func main() {
 const (
 	drainTimeout     = 3 * time.Minute
 	listenRetryDelay = time.Second
+	retentionEvery   = 24 * time.Hour
 )
 
 func run(ctx context.Context, getenv func(string) string, stdout io.Writer) error {
@@ -81,11 +83,12 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
-	listenCtx, stopListening := context.WithCancel(context.WithoutCancel(ctx))
-	var listening sync.WaitGroup
-	listening.Go(func() { followSignOuts(listenCtx, st, games, logger) })
-	defer listening.Wait()
-	defer stopListening()
+	backgroundCtx, stopBackground := context.WithCancel(context.WithoutCancel(ctx))
+	var background sync.WaitGroup
+	background.Go(func() { followSignOuts(backgroundCtx, st, games, logger) })
+	background.Go(func() { retention.Run(backgroundCtx, st, retentionEvery, logger) })
+	defer background.Wait()
+	defer stopBackground()
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.ListenAndServe() }()
