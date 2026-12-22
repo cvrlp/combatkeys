@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -15,6 +16,7 @@ import (
 const (
 	guestResultWindow = time.Hour
 	recentSignIn      = 5 * time.Minute
+	firebaseTimeout   = 10 * time.Second
 )
 
 func (s *server) SignIn(w http.ResponseWriter, r *http.Request) {
@@ -124,12 +126,18 @@ func (s *server) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if err := s.cfg.Accounts.RevokeSessions(r.Context(), *p.FirebaseUID); err != nil {
+	ctx, cancel := outlivingRequest(r)
+	defer cancel()
+	if err := s.cfg.Accounts.RevokeSessions(ctx, *p.FirebaseUID); err != nil {
 		s.log.WarnContext(r.Context(), "signed out everywhere, but Firebase kept its sessions", "error", err, "player_id", p.ID, "request_id", requestIDFrom(r.Context()))
 	}
 	s.games.SignOut(p.ID)
 	s.clearSessionCookie(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func outlivingRequest(r *http.Request) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(r.Context()), firebaseTimeout)
 }
 
 func (s *server) requireRecentSignIn(w http.ResponseWriter, r *http.Request, p store.Player) bool {

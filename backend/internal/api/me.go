@@ -121,7 +121,9 @@ func (s *server) DeleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isAccount {
-		if err := s.cfg.Accounts.DeleteUser(r.Context(), *p.FirebaseUID); err != nil {
+		ctx, cancel := outlivingRequest(r)
+		defer cancel()
+		if err := s.cfg.Accounts.DeleteUser(ctx, *p.FirebaseUID); err != nil {
 			s.log.ErrorContext(r.Context(), "deleted the account, but not its Firebase user", "error", err, "firebase_uid", *p.FirebaseUID, "request_id", requestIDFrom(r.Context()))
 		}
 	}
