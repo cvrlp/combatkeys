@@ -2,25 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  applyWordsKey,
-  computeWordsStats,
-  createWordsState,
-  timeUp,
-  WORDS_RULES_VERSION,
-  type KeystrokeEvent,
-} from "../src";
+import { applyKey, computeStats, createState, RULES_VERSION, type KeystrokeEvent } from ".";
 
-interface WordsCase {
+interface ConformanceCase {
   name: string;
   rulesVersion: number;
-  words: string[];
-  limitMs: number;
+  text: string;
   events: KeystrokeEvent[];
   expected: {
-    typed: string[];
+    correctLength: number;
+    wrong: string;
     finished: boolean;
-    abandoned: boolean;
     totalKeystrokes: number;
     correctKeystrokes: number;
     durationMs: number;
@@ -32,28 +24,28 @@ interface WordsCase {
 }
 
 const TOLERANCE = 0.01;
-const dir = fileURLToPath(new URL("../../../spec/conformance/words", import.meta.url));
-const cases: WordsCase[] = readdirSync(dir)
+const dir = fileURLToPath(new URL("../../../spec/conformance", import.meta.url));
+const cases: ConformanceCase[] = readdirSync(dir)
   .filter((file) => file.endsWith(".json"))
   .sort()
-  .map((file) => JSON.parse(readFileSync(join(dir, file), "utf8")) as WordsCase);
+  .map((file) => JSON.parse(readFileSync(join(dir, file), "utf8")) as ConformanceCase);
 
-it("finds the word cases", () => {
-  expect(cases.length).toBeGreaterThanOrEqual(16);
+it("finds the conformance cases", () => {
+  expect(cases.length).toBeGreaterThanOrEqual(8);
 });
 
 describe.each(cases)("$name", (c) => {
   it("uses the current rules version", () => {
-    expect(c.rulesVersion).toBe(WORDS_RULES_VERSION);
+    expect(c.rulesVersion).toBe(RULES_VERSION);
   });
 
   it("matches the expected state and stats", () => {
-    const state = timeUp(c.events.reduce(applyWordsKey, createWordsState(c.words, c.limitMs)));
-    const stats = computeWordsStats(state);
+    const state = c.events.reduce(applyKey, createState(c.text));
+    const stats = computeStats(state);
 
-    expect(state.typed).toEqual(c.expected.typed);
+    expect(state.correctLength).toBe(c.expected.correctLength);
+    expect(state.wrong).toBe(c.expected.wrong);
     expect(state.finished).toBe(c.expected.finished);
-    expect(state.abandoned).toBe(c.expected.abandoned);
     expect(state.totalKeystrokes).toBe(c.expected.totalKeystrokes);
     expect(state.correctKeystrokes).toBe(c.expected.correctKeystrokes);
     expect(stats.durationMs).toBe(c.expected.durationMs);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyKey, charStatuses, createState, type KeystrokeEvent } from "../src";
+import { applyKey, charStatuses, createState, type KeystrokeEvent } from ".";
 
 function typed(text: string, keys: string) {
   return [...keys]

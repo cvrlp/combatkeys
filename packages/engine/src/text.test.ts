@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPrintableAscii, normalizeText } from "../src";
+import { isPrintableAscii, normalizeText } from ".";
 
 describe("normalizeText", () => {
   it("replaces typographic punctuation with keyboard characters", () => {

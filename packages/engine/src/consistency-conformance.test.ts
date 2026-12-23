@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { consistency, type KeystrokeEvent } from "../src";
+import { consistency, type KeystrokeEvent } from ".";
 
 interface ConsistencyCase {
   name: string;

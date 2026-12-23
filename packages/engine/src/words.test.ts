@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWordsKey, BACKSPACE, createWordsState, letterStatuses, timeUp } from "../src";
+import { applyWordsKey, BACKSPACE, createWordsState, letterStatuses, timeUp } from ".";
 
 describe("applyWordsKey", () => {
   it.each(["h", " ", BACKSPACE])("doesn't change the state it was given: %j", (key) => {
