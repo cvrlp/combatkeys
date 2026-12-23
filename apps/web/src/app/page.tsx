@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import { serverApi } from "@/api/serverApi";
 import { Page } from "@/components/Page";
@@ -8,13 +9,18 @@ import { TypingTest } from "@/typing/TypingTest";
 
 export const instant = false;
 
-export default async function Home() {
+async function firstTest() {
+  "use cache: private";
+  cacheLife({ stale: 300 });
   const mode = parseMode((await cookies()).get(MODE_COOKIE)?.value);
-  const test = await fetchTest(await serverApi(), mode);
+  return fetchTest(await serverApi(), mode);
+}
+
+export default async function Home() {
   return (
     <Page title="Typing test">
       <KeyboardRequired>
-        <TypingTest initialTest={test} />
+        <TypingTest initialTest={await firstTest()} />
       </KeyboardRequired>
     </Page>
   );

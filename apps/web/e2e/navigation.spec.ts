@@ -14,6 +14,16 @@ async function openLobby(page: Page) {
   await expect(members).toBeVisible();
 }
 
+async function holdPages(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.route(
+    (url) => url.searchParams.has("_rsc"),
+    async (route) => {
+      if (route.request().headers()["next-router-prefetch"]) await route.continue();
+    },
+  );
+}
+
 async function watchFrames(page: Page) {
   await page.evaluate(() => {
     const frames = { bare: [] as string[], fades: new Set<string>() };
@@ -92,4 +102,27 @@ test("the navbar is the logo and three quiet icons", async ({ page }) => {
   }
   await banner.getByRole("link", { name: "Typing test" }).click();
   await expect(area).not.toHaveAttribute("data-text", text);
+});
+
+test.describe("before the server has answered a click", () => {
+  test.skip(!process.env.CI, "only a production build fetches pages ahead of a click");
+
+  test("leaderboards shows its heading and lists", async ({ page }) => {
+    await openTypingTest(page);
+    await holdPages(page);
+    await page.getByRole("banner").getByRole("link", { name: "Leaderboards" }).click();
+    await expect(page.getByRole("heading", { name: "leaderboards" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Which list" })).toBeVisible();
+    await expect(page.getByTestId("typing-area")).toBeHidden();
+  });
+
+  test("going back to the typing test shows the same text", async ({ page }) => {
+    const { area, text } = await openTypingTest(page);
+    await page.getByRole("banner").getByRole("link", { name: "Quick race" }).click();
+    await expect(area).toBeHidden();
+    await holdPages(page);
+    await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+    await expect(area).toBeVisible();
+    await expect(area).toHaveAttribute("data-text", text);
+  });
 });

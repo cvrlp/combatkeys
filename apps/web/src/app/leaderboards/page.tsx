@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import type { Api } from "@/api/client";
 import { serverApi } from "@/api/serverApi";
 import { Page } from "@/components/Page";
@@ -15,8 +16,6 @@ import {
   previousPage,
   type LeaderboardQuery,
 } from "@/leaderboards/query";
-
-export const instant = false;
 
 export const metadata: Metadata = {
   title: "Leaderboards · CombatKeys",
@@ -47,34 +46,56 @@ function PageLink({ query, children }: { query: LeaderboardQuery; children: stri
   );
 }
 
-export default async function LeaderboardsPage({ searchParams }: PageProps<"/leaderboards">) {
-  const query = parseQuery(await searchParams);
-  const api = await serverApi();
-  const { empty, hasMore, table } = await loadList(api, query);
+function ListHeader({ query }: { query: LeaderboardQuery }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6 border-b border-line/60 pb-6">
+      <div className="max-w-110 flex-[1_1_320px]">
+        <h1 className="text-4xl text-accent">leaderboards</h1>
+        <p className="mt-2 text-sm leading-normal text-muted">{WHO_APPEARS[query.list]}</p>
+      </div>
+      <LeaderboardPicker query={query} />
+    </div>
+  );
+}
+
+async function AskedHeader({ asked }: { asked: Promise<LeaderboardQuery> }) {
+  return <ListHeader query={await asked} />;
+}
+
+async function AskedList({ asked }: { asked: Promise<LeaderboardQuery> }) {
+  const query = await asked;
+  const { empty, hasMore, table } = await loadList(await serverApi(), query);
   if (empty && query.page > 1) redirect(leaderboardHref({ ...query, page: 1 }));
   const previous = previousPage(query);
   const next = nextPage(query, hasMore);
   return (
+    <>
+      {empty ? (
+        <p className="py-10 text-center text-sm text-muted">Nobody is on this list yet.</p>
+      ) : (
+        table
+      )}
+      {(previous || next) && (
+        <nav aria-label="Pages" className="flex justify-center gap-2">
+          {previous && <PageLink query={previous}>Previous</PageLink>}
+          {next && <PageLink query={next}>Next</PageLink>}
+        </nav>
+      )}
+    </>
+  );
+}
+
+export default function LeaderboardsPage({ searchParams }: PageProps<"/leaderboards">) {
+  const asked = searchParams.then(parseQuery);
+  return (
     <Page>
       <div className="flex w-full flex-1 flex-col gap-6 py-10">
-        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6 border-b border-line/60 pb-6">
-          <div className="max-w-110 flex-[1_1_320px]">
-            <h1 className="text-4xl text-accent">leaderboards</h1>
-            <p className="mt-2 text-sm leading-normal text-muted">{WHO_APPEARS[query.list]}</p>
-          </div>
-          <LeaderboardPicker query={query} />
-        </div>
-        {empty ? (
-          <p className="py-10 text-center text-sm text-muted">Nobody is on this list yet.</p>
-        ) : (
-          table
-        )}
-        {(previous || next) && (
-          <nav aria-label="Pages" className="flex justify-center gap-2">
-            {previous && <PageLink query={previous}>Previous</PageLink>}
-            {next && <PageLink query={next}>Next</PageLink>}
-          </nav>
-        )}
+        <Suspense fallback={<ListHeader query={parseQuery({})} />}>
+          <AskedHeader asked={asked} />
+        </Suspense>
+        <Suspense>
+          <AskedList asked={asked} />
+        </Suspense>
       </div>
     </Page>
   );
