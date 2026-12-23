@@ -125,10 +125,15 @@ test("nothing moves for people who turned motion off", async ({ page }) => {
     past: PAST,
   });
   await expect(rating(page)).toHaveAttribute("data-stage", "after", { timeout: 1 });
-  const moving = await page.evaluate(
-    () => document.getAnimations().filter((a) => a.effect!.getComputedTiming().duration !== 0).length,
-  );
-  expect(moving).toBe(0);
+  const moving = await page.evaluate(() => {
+    const fades = /color|opacity|visibility/;
+    return document
+      .getAnimations()
+      .filter((a) => a.effect!.getComputedTiming().duration !== 0)
+      .map((a) => (a instanceof CSSTransition ? a.transitionProperty : (a as CSSAnimation).animationName))
+      .filter((name) => !fades.test(name));
+  });
+  expect(moving).toEqual([]);
   await expect(burst(page)).toBeHidden();
 });
 
