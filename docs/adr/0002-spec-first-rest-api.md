@@ -10,7 +10,7 @@ The browser (TypeScript) and the API (Go) have to agree on every path, request b
 
 - The contract is written first, in `backend/api/openapi.yaml` (OpenAPI 3.0.3). Code is generated from it, never the other way round.
 - **Go:** oapi-codegen, pinned as a tool in `go.mod` and run by `go generate`, generates the routing, request parsing and types in `internal/api/apigen`. The handlers implement the generated interface.
-- **TypeScript:** openapi-typescript generates `apps/web/src/api/schema.d.ts`, and openapi-fetch turns it into a typed client with no generated runtime code.
+- **TypeScript:** openapi-typescript generates `apps/web/src/shared/api/schema.d.ts`, and openapi-fetch turns it into a typed client with no generated runtime code.
 - `task generate:api` regenerates both sides. CI's "Generated code" job runs `task generate` and fails if anything changes, so the generated code can't fall behind the contract.
 
 ## Consequences

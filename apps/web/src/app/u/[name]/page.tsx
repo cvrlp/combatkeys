@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { BestResults } from "@/account/BestResults";
-import { HEADING } from "@/account/form";
-import { ProfileHeader } from "@/account/ProfileHeader";
-import { serverApi } from "@/api/serverApi";
-import { Page } from "@/components/Page";
+import { HEADING } from "@/features/account/form";
+import { BestResults } from "@/features/account/profile/BestResults";
+import { ProfileHeader } from "@/features/account/profile/ProfileHeader";
+import { serverApi } from "@/shared/api/serverApi";
+import { Page } from "@/shared/components/Page";
 
 export const instant = false;
 

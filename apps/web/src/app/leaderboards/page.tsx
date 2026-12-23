@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import type { Api } from "@/api/client";
-import { serverApi } from "@/api/serverApi";
-import { Page } from "@/components/Page";
-import { fetchLeaderboard, fetchRaceLeaderboard } from "@/leaderboards/fetchLeaderboard";
-import { LeaderboardPicker } from "@/leaderboards/LeaderboardPicker";
-import { LeaderboardTable } from "@/leaderboards/LeaderboardTable";
-import { RaceTable } from "@/leaderboards/RaceTable";
+import { fetchLeaderboard, fetchRaceLeaderboard } from "@/features/leaderboards/fetchLeaderboard";
+import { LeaderboardPicker } from "@/features/leaderboards/LeaderboardPicker";
+import { LeaderboardTable } from "@/features/leaderboards/LeaderboardTable";
 import {
   leaderboardHref,
   nextPage,
   parseQuery,
   previousPage,
   type LeaderboardQuery,
-} from "@/leaderboards/query";
+} from "@/features/leaderboards/query";
+import { RaceTable } from "@/features/leaderboards/RaceTable";
+import type { Api } from "@/shared/api/client";
+import { serverApi } from "@/shared/api/serverApi";
+import { Page } from "@/shared/components/Page";
 
 export const metadata: Metadata = {
   title: "Leaderboards · CombatKeys",

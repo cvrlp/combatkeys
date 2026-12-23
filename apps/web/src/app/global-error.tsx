@@ -1,7 +1,7 @@
 "use client";
 
-import { ServerUnreachable } from "@/components/ServerUnreachable";
-import { useReportError } from "@/monitoring/useReportError";
+import { ServerUnreachable } from "@/shared/components/ServerUnreachable";
+import { useReportError } from "@/shared/monitoring/useReportError";
 import "./globals.css";
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {

@@ -1,11 +1,11 @@
 import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
-import { serverApi } from "@/api/serverApi";
-import { Page } from "@/components/Page";
-import { fetchTest } from "@/typing/fetchTest";
-import { KeyboardRequired } from "@/typing/KeyboardRequired";
-import { MODE_COOKIE, parseMode } from "@/typing/mode";
-import { TypingTest } from "@/typing/TypingTest";
+import { fetchTest } from "@/features/typing-test/fetchTest";
+import { TypingTest } from "@/features/typing-test/TypingTest";
+import { serverApi } from "@/shared/api/serverApi";
+import { Page } from "@/shared/components/Page";
+import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
+import { MODE_COOKIE, parseMode } from "@/shared/typing/mode";
 
 export const instant = false;
 

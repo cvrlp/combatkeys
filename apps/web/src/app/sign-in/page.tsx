@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { SignInScreen } from "@/account/SignInScreen";
-import { Page } from "@/components/Page";
+import { SignInScreen } from "@/features/account/sign-in/SignInScreen";
+import { Page } from "@/shared/components/Page";
 
 export const metadata: Metadata = {
   title: "Sign in · CombatKeys",

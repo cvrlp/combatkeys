@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BACKEND_DIR, BACKEND_ENV } from "./e2e/backend";
+import { BACKEND_DIR, BACKEND_ENV } from "./e2e/support/backend";
 
 export default defineConfig({
   testDir: "e2e",

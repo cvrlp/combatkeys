@@ -6,5 +6,5 @@ plugins:
     out: backend
     opt: module=github.com/cvrlp/combatkeys/backend
   - local: protoc-gen-es
-    out: apps/web/src/race/gen
+    out: apps/web/src/features/race/gen
     opt: target=ts

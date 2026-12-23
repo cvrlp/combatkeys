@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { useId, type ReactNode } from "react";
-import { Page } from "@/components/Page";
+import { Page } from "@/shared/components/Page";
 
 export const instant = false;
 

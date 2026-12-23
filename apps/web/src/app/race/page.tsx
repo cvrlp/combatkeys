@@ -1,6 +1,6 @@
-import { Page } from "@/components/Page";
-import { QuickRace } from "@/race/QuickRace";
-import { KeyboardRequired } from "@/typing/KeyboardRequired";
+import { QuickRace } from "@/features/race/QuickRace";
+import { Page } from "@/shared/components/Page";
+import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 
 export default function QuickRacePage() {
   return (

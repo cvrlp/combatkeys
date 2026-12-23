@@ -3,6 +3,6 @@
 *.cmd text eol=crlf
 backend/internal/store/dbgen/** linguist-generated=true
 backend/internal/api/apigen/** linguist-generated=true
-apps/web/src/api/schema.d.ts linguist-generated=true
+apps/web/src/shared/api/schema.d.ts linguist-generated=true
 backend/internal/game/racepb/** linguist-generated=true
-apps/web/src/race/gen/** linguist-generated=true
+apps/web/src/features/race/gen/** linguist-generated=true

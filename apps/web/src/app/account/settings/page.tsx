@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { SettingsView } from "@/account/SettingsView";
-import { Page } from "@/components/Page";
+import { SettingsView } from "@/features/account/settings/SettingsView";
+import { Page } from "@/shared/components/Page";
 
 export const metadata: Metadata = {
   title: "Settings · CombatKeys",

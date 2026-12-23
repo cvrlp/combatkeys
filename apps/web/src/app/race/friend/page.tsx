@@ -1,6 +1,6 @@
-import { Page } from "@/components/Page";
-import { FriendRace } from "@/race/FriendRace";
-import { KeyboardRequired } from "@/typing/KeyboardRequired";
+import { FriendRace } from "@/features/race/FriendRace";
+import { Page } from "@/shared/components/Page";
+import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 
 export default function FriendRacePage() {
   return (

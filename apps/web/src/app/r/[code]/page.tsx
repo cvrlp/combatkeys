@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { serverApi } from "@/api/serverApi";
-import { Page } from "@/components/Page";
-import { PlayerGate } from "@/player/PlayerGate";
-import { RaceRoom } from "@/race/RaceRoom";
-import { KeyboardRequired } from "@/typing/KeyboardRequired";
+import { RaceRoom } from "@/features/race/RaceRoom";
+import { serverApi } from "@/shared/api/serverApi";
+import { Page } from "@/shared/components/Page";
+import { PlayerGate } from "@/shared/player/PlayerGate";
+import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 
 export const instant = false;
 

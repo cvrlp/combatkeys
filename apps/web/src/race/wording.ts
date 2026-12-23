@@ -1,7 +1,0 @@
-import type { ApiError } from "@/api/client";
-
-export const UPDATING = "The site is being updated. Try again in a minute.";
-
-export function refusal(error: ApiError | undefined, otherwise: string): string {
-  return error?.code === "server_restarting" ? UPDATING : otherwise;
-}
