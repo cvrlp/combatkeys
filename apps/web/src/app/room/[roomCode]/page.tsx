@@ -7,9 +7,9 @@ import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 
 export const instant = false;
 
-export default async function RacePage({ params }: PageProps<"/r/[code]">) {
-  const { code } = await params;
-  const room = await fetchRoom(code);
+export default async function RacePage({ params }: PageProps<"/room/[roomCode]">) {
+  const { roomCode } = await params;
+  const room = await fetchRoom(roomCode);
   return (
     <Page title="Private race">
       <KeyboardRequired>

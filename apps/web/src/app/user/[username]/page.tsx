@@ -17,15 +17,15 @@ const fetchProfile = cache(async (name: string) => {
   return data;
 });
 
-export async function generateMetadata({ params }: PageProps<"/u/[name]">): Promise<Metadata> {
-  const { name } = await params;
-  const profile = await fetchProfile(name);
+export async function generateMetadata({ params }: PageProps<"/user/[username]">): Promise<Metadata> {
+  const { username } = await params;
+  const profile = await fetchProfile(username);
   return { title: `${profile.name} · CombatKeys` };
 }
 
-export default async function ProfilePage({ params }: PageProps<"/u/[name]">) {
-  const { name } = await params;
-  const profile = await fetchProfile(name);
+export default async function ProfilePage({ params }: PageProps<"/user/[username]">) {
+  const { username } = await params;
+  const profile = await fetchProfile(username);
   return (
     <Page title="Player profile">
       <div className="flex w-full flex-col gap-10 py-10">

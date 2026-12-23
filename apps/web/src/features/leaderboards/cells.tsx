@@ -20,7 +20,7 @@ export function PlaceCell({ rank }: { rank: number }) {
 export function AccountLink({ name, mine }: { name: string; mine: boolean }) {
   return (
     <>
-      <Link href={`/u/${encodeURIComponent(name)}`} className="underline-offset-4 hover:underline">
+      <Link href={`/user/${encodeURIComponent(name)}`} className="underline-offset-4 hover:underline">
         {name}
       </Link>
       {mine && <span className="text-muted"> (you)</span>}

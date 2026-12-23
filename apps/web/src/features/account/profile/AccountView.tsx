@@ -97,7 +97,7 @@ export function AccountView() {
       )}
       <div className="flex flex-col gap-4">
         <nav aria-label="Account" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
-          <Link href={`/u/${encodeURIComponent(player.nickname)}`} className={ACTION}>
+          <Link href={`/user/${encodeURIComponent(player.nickname)}`} className={ACTION}>
             <Icon name="person" className="size-4" />
             Public profile
           </Link>

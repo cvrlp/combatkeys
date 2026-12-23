@@ -93,7 +93,7 @@ test("the header's crown opens time 60 of all time", async ({ page }) => {
 test("an account's place on its profile is its place on the list", async ({ page }) => {
   const { username, email } = others[0];
   await expect(async () => {
-    await page.goto(`/u/${username}`);
+    await page.goto(`/user/${username}`);
     const place = await page
       .getByRole("row", { name: /^time 60 / })
       .getByRole("cell")
@@ -114,7 +114,7 @@ test("an account's place on its profile is its place on the list", async ({ page
   await expect(row(page, username)).toContainText(`${username} (you)`);
   await expect(page.getByText("(you)")).toHaveCount(1);
   await row(page, username).getByRole("link").click();
-  await expect(page).toHaveURL(`/u/${username}`);
+  await expect(page).toHaveURL(`/user/${username}`);
 });
 
 test("the top three get gold, silver and bronze crowns, and the rest get their number", async ({

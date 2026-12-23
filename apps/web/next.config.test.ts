@@ -15,7 +15,7 @@ const ask = (path: string, headers = {}) =>
 describe("the site's own address", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each(["/", "/privacy", "/u/Ann?tab=races"])("sends %s to the real one", async (path) => {
+  it.each(["/", "/privacy", "/user/Ann?tab=races"])("sends %s to the real one", async (path) => {
     vi.stubEnv("SITE_ADDRESS", "https://combatkeys.fly.dev");
     const response = await ask(path);
     expect(response.status).toBe(307);

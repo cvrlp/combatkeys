@@ -91,7 +91,7 @@ export async function refuse(page: Page, path: string, code: string) {
 export async function createRoom(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Race a friend" }).click();
-  await page.waitForURL(/\/r\/[2-9A-HJKMNP-Z]{6}$/);
+  await page.waitForURL(/\/room\/[2-9A-HJKMNP-Z]{6}$/);
   await enterRoom(page);
   return page.url();
 }
@@ -232,7 +232,7 @@ export async function signInAs(page: Page, email: string, password = PASSWORD) {
 }
 
 export async function expectNoProfile(page: Page, name: string) {
-  await page.goto(`/u/${encodeURIComponent(name)}`);
+  await page.goto(`/user/${encodeURIComponent(name)}`);
   await expect(page.getByText("There's no profile with this name.")).toBeVisible();
 }
 

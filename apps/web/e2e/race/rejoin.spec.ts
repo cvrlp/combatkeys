@@ -269,6 +269,6 @@ test("a page from before an update asks for a reload", async ({ page }) => {
 
   await page.goto("/");
   await page.getByRole("button", { name: "Race a friend" }).click();
-  await page.waitForURL(/\/r\//);
+  await page.waitForURL(/\/room\//);
   await expect(message).toBeVisible();
 });

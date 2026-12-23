@@ -87,8 +87,8 @@ func TestEachPathReachesItsPlace(t *testing.T) {
 		{"POST", "/__/auth/handler", "firebase"},
 		{"GET", "/__/firebase/init.json", "firebase"},
 		{"GET", "/", "site"},
-		{"GET", "/u/Ann?tab=races&x=%26", "site"},
-		{"POST", "/u/Ann", "site"},
+		{"GET", "/user/Ann?tab=races&x=%26", "site"},
+		{"POST", "/user/Ann", "site"},
 		{"GET", "/a%2Fb//c/", "site"},
 		{"GET", "/_next/static/a.js", "site"},
 		{"GET", "/v1", "site"},
@@ -186,13 +186,13 @@ func TestWhatTheOthersAreTold(t *testing.T) {
 func TestAnswersComeBackUnchanged(t *testing.T) {
 	t.Parallel()
 	site := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Location", "/u/Ann")
+		w.Header().Set("Location", "/user/Ann")
 		w.Header().Set("Cache-Control", "public, max-age=60")
 		w.WriteHeader(http.StatusTemporaryRedirect)
 	})
 	door := open(t, says("api"), site, says("firebase"), io.Discard)
-	res, _ := do(t, http.MethodGet, door.URL+"/u/ann", "", nil)
-	if res.StatusCode != http.StatusTemporaryRedirect || res.Header.Get("Location") != "/u/Ann" || res.Header.Get("Cache-Control") != "public, max-age=60" {
+	res, _ := do(t, http.MethodGet, door.URL+"/user/ann", "", nil)
+	if res.StatusCode != http.StatusTemporaryRedirect || res.Header.Get("Location") != "/user/Ann" || res.Header.Get("Cache-Control") != "public, max-age=60" {
 		t.Errorf("got %d with %v, want the site's own answer", res.StatusCode, res.Header)
 	}
 }

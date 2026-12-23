@@ -12,7 +12,7 @@ export function CreateRoomButton({ className }: { className?: string }) {
   function create() {
     startCreating(async () => {
       const room = await newRoom();
-      router.push("code" in room ? `/r/${room.code}` : "/race/friend");
+      router.push("code" in room ? `/room/${room.code}` : "/race/friend");
     });
   }
 

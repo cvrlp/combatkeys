@@ -42,7 +42,7 @@ export function RaceLobby({
           <GhostSwitch on={withGhosts} onChange={onGhostsChange} />
         </div>
       )}
-      <CopyLink link={`${window.location.origin}/r/${code}`} />
+      <CopyLink link={`${window.location.origin}/room/${code}`} />
       {hostId === me ? (
         <Button
           look="primary"

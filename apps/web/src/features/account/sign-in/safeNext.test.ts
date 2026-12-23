@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { safeNext } from "./safeNext";
 
 describe("safeNext", () => {
-  it.each(["/account", "/r/K7M2QX", "/u/ann?tab=races#best"])("keeps %s", (next) => {
+  it.each(["/account", "/room/K7M2QX", "/user/ann?tab=races#best"])("keeps %s", (next) => {
     expect(safeNext(next)).toBe(next);
   });
 

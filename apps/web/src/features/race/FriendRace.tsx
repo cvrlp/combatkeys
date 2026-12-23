@@ -33,7 +33,7 @@ function Creating({ onFailed }: { onFailed: (problem: string) => void }) {
   const request = useRef<Promise<NewRoom>>(null);
 
   const show = useEffectEvent((room: NewRoom) => {
-    if ("code" in room) router.replace(`/r/${room.code}`);
+    if ("code" in room) router.replace(`/room/${room.code}`);
     else onFailed(room.problem);
   });
   useEffect(() => {

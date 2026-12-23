@@ -52,7 +52,7 @@ test("the leaderboards, a profile and the account page are as wide as the header
   const { email, username } = await existingAccount();
   await signInAs(page, email);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  for (const path of ["/leaderboards", `/u/${username}`, "/account"]) {
+  for (const path of ["/leaderboards", `/user/${username}`, "/account"]) {
     await page.goto(path);
     const content = page.getByRole("main").locator("> div");
     await expect(content).toBeVisible();

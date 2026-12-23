@@ -273,7 +273,7 @@ test("a race between two accounts counts for both, and the first one wins", asyn
     [second, "0"],
   ] as const) {
     await expect(async () => {
-      await page.goto(`/u/${username}`);
+      await page.goto(`/user/${username}`);
       await expect(races).toContainText("9 more rated races to get a rank", { timeout: 1000 });
     }).toPass();
     await expect(races.getByRole("definition")).toHaveText(["1", wins]);

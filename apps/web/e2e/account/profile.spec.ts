@@ -54,7 +54,7 @@ test("anyone can see an account's best test, whatever case the name is typed in"
   await page.context().clearCookies();
 
   for (const name of [username, username.toUpperCase()]) {
-    await page.goto(`/u/${name}`);
+    await page.goto(`/user/${name}`);
     await expect(page).toHaveTitle(`${username} · CombatKeys`);
     await expect(header(page).getByRole("heading", { name: username })).toBeVisible();
     await expect(header(page)).toContainText("tests completed1");
@@ -118,7 +118,7 @@ test("dates show in the visitor's time zone", async ({ browser, baseURL }) => {
 
   const visitor = await browser.newContext({ baseURL, timezoneId });
   const away = await visitor.newPage();
-  await away.goto(`/u/${username}`);
+  await away.goto(`/user/${username}`);
   await expect(header(away)).toContainText(`joined ${local("long", timezoneId)}`);
   await expect(best(away).getByRole("row", { name: /^words 10 / })).toContainText(
     local("short", timezoneId),
@@ -167,7 +167,7 @@ test("a profile shows its bio and links, and leaves out what it doesn't have", a
   });
   await expect(saved).toBeOK();
 
-  await page.goto(`/u/${username}`);
+  await page.goto(`/user/${username}`);
   await expect(header(page)).toContainText("Types fast.");
   await expect(header(page)).toContainText("Races faster.");
   const links = header(page).getByRole("list", { name: "Links" });
@@ -185,7 +185,7 @@ test("a profile shows its bio and links, and leaves out what it doesn't have", a
   }
 
   const { username: plain } = await existingAccount();
-  await page.goto(`/u/${plain}`);
+  await page.goto(`/user/${plain}`);
   await expect(header(page).getByRole("heading", { name: plain })).toBeVisible();
   await expect(header(page).getByRole("list", { name: "Links" })).toHaveCount(0);
   await expect(header(page).locator("p")).toHaveCount(1);
@@ -198,12 +198,12 @@ test("a profile counts ten races, then shows the rank and the way to the next on
 }) => {
   const { username } = await signedInAccount(page);
   const { username: rival } = await existingAccount();
-  await page.goto(`/u/${username}`);
+  await page.goto(`/user/${username}`);
   await expect(races(page)).toContainText("no rank yet");
   await expect(races(page)).toContainText("10 more rated races to get a rank");
 
   await runTestRaces(9, username, rival);
-  for (const path of [`/u/${username}`, "/account"]) {
+  for (const path of [`/user/${username}`, "/account"]) {
     await page.goto(path);
     await expect(races(page)).toContainText("no rank yet");
     await expect(races(page)).toContainText("1 more rated race to get a rank");
@@ -215,7 +215,7 @@ test("a profile counts ten races, then shows the rank and the way to the next on
   await runTestRaces(1, username, rival);
   const { race } = await (await page.request.get(`${API}/v1/players/${username}`)).json();
   expect(race.title).toBe("wordsmith");
-  for (const path of [`/u/${username}`, "/account"]) {
+  for (const path of [`/user/${username}`, "/account"]) {
     await page.goto(path);
     await expect(races(page)).toContainText("Wordsmith");
     await expect(races(page)).toContainText(`${race.rating} rating`);
@@ -229,7 +229,7 @@ test("a profile counts ten races, then shows the rank and the way to the next on
 
   const hidden = await page.request.patch(`${API}/v1/me`, { data: { hiddenFromLeaderboards: true } });
   await expect(hidden).toBeOK();
-  await page.goto(`/u/${username}`);
+  await page.goto(`/user/${username}`);
   await expect(races(page)).toContainText("Wordsmith");
   await expect(races(page).getByRole("definition")).toHaveText(["–", "10", "10"]);
 });

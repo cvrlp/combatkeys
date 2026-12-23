@@ -16,7 +16,7 @@ import {
 } from "../support/helpers";
 
 const UPDATING = "The site is being updated. Try again in a minute.";
-const ROOM = /\/r\/[2-9A-HJKMNP-Z]{6}$/;
+const ROOM = /\/room\/[2-9A-HJKMNP-Z]{6}$/;
 
 test.describe.configure({ mode: "parallel" });
 test.setTimeout(120_000);
@@ -271,7 +271,7 @@ test("a lowercase link opens the room", async ({ page: host, browser }) => {
 });
 
 test("an unknown room shows not found", async ({ page }) => {
-  await page.goto("/r/ZZZZZZ");
+  await page.goto("/room/ZZZZZZ");
   await expect(page.getByText("This race room doesn't exist or has closed.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to the typing test" })).toHaveAttribute(
     "href",
@@ -315,7 +315,7 @@ test("someone who joins during a race waits for the next one", async ({ page: ho
     "",
     "",
   ]);
-  await expect(guest.getByTestId("room-code")).toHaveText(new URL(link).pathname.slice(3));
+  await expect(guest.getByTestId("room-code")).toHaveText(link.slice(-6));
   await expect(host.getByTestId("room-code")).toHaveCount(0);
 });
 
