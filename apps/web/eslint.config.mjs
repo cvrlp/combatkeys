@@ -57,6 +57,15 @@ const eslintConfig = defineConfig([
       "import/no-restricted-paths": ["error", { basePath: import.meta.dirname, zones: LAYERS }],
     },
   },
+  {
+    files: ["src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "Program", message: "Unit tests go in tests/, in the same folders as in src/." },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

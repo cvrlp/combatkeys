@@ -5,6 +5,6 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
-    include: ["*.test.ts", "src/**/*.test.ts"],
+    include: ["tests/**/*.test.ts"],
   },
 });

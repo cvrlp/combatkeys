@@ -20,11 +20,12 @@ The web app started with one flat folder per topic. As it grew, those folders be
 - **Features don't use each other.** What two of them need moves to `shared/`.
 - `shared/` has two levels. `player`, `ranks` and `typing` know about the game and don't use each other. They can use the rest, which doesn't use them: `api`, `components`, `lib` and `monitoring`.
 - Files in the same folder import each other with `./`. Everything else uses `@/`.
-- A unit test sits next to the file it tests, in the typing engine too. The browser tests in `apps/web/e2e` have a folder for each feature, one for the site around them, and `support/` for what they share.
-- ESLint checks the layers (`import/no-restricted-paths`), so a wrong import fails CI. The rule reads the folder names from disk, which covers new folders too.
+- `src/` holds no tests. The unit tests are in `apps/web/tests`, in the same folders as the code they test, and the typing engine's are in `packages/engine/tests`. The browser tests in `apps/web/e2e` have a folder for each feature, one for the site around them, and `support/` for what they share.
+- ESLint checks the layers (`import/no-restricted-paths`), so a wrong import fails CI. The rule reads the folder names from disk, which covers new folders too. A unit test in `src/` fails CI as well.
 
 ## Consequences
 
 - To change a feature, one folder is enough to look at, and a feature can be removed without breaking another.
 - Sharing something takes one more step: moving it to `shared/`.
+- Moving or renaming a file means moving its test too.
 - Circles between files in the same folder aren't checked. The ESLint rule for that made linting about 30 seconds slower.
