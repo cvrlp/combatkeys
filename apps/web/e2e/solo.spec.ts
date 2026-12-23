@@ -51,9 +51,20 @@ test("clicking outside the text doesn't stop typing", async ({ page }) => {
   await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
 });
 
-test("typing works after clicking Restart", async ({ page }) => {
+for (const mode of ["passage", "words-10"]) {
+  test(`the new test button sits in the center under a ${mode} test`, async ({ page }) => {
+    const { area } = await openTypingTest(page, mode);
+    const button = await page.getByRole("button", { name: "New test" }).boundingBox();
+    const words = await area.boundingBox();
+    if (!button || !words) throw new Error("the button or the words aren't on the page");
+    expect(button.x + button.width / 2).toBeCloseTo(words.x + words.width / 2, 0);
+    expect(button.y).toBeGreaterThanOrEqual(words.y + words.height);
+  });
+}
+
+test("typing works after clicking the new test button", async ({ page }) => {
   const { area, text } = await openTypingTest(page);
-  await page.getByTestId("restart").click();
+  await page.getByRole("button", { name: "New test" }).click();
   await expect(area).not.toHaveAttribute("data-text", text);
   const next = await area.getAttribute("data-text");
   if (!next) throw new Error("typing area has no data-text");

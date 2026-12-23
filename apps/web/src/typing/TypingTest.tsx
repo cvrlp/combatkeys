@@ -177,29 +177,36 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
 
       <div className="flex flex-[5_0_0px] flex-col gap-6">
         <div
-          className={`${FADE} flex items-center justify-between gap-4 typing:invisible typing:opacity-0 ${changing ? "opacity-0" : ""}`}
+          className={`${FADE} grid items-center gap-x-4 gap-y-2 typing:invisible typing:opacity-0 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] ${changing ? "opacity-0" : ""}`}
         >
-          <p className="min-w-0 text-sm wrap-break-word text-muted">
-            {run.kind === "passage" && run.test.text.source}
-          </p>
-          {failed && (
-            <p role="alert" className="ml-auto shrink-0 text-sm text-error">
-              {failed.kind === "passage"
-                ? "Couldn't load a new passage."
-                : "Couldn't load new words."}
-            </p>
-          )}
           <button
             type="button"
+            aria-label="New test"
+            title="New test"
             data-testid="restart"
             onClick={(e) => {
               e.currentTarget.blur();
               restart();
             }}
-            className="shrink-0 rounded-md border border-panel bg-panel px-4 py-2 text-sm text-fg hover:border-accent/50 hover:text-accent"
+            className="flex size-10 cursor-pointer items-center justify-center justify-self-center rounded-md text-muted outline-none transition-colors hover:text-accent focus-visible:text-accent sm:col-start-2"
           >
-            Restart
+            <Icon name="refresh" className="size-5" />
           </button>
+          {run.kind === "passage" && (
+            <p className="min-w-0 text-sm wrap-break-word text-muted sm:col-start-1 sm:row-start-1">
+              {run.test.text.source}
+            </p>
+          )}
+          {failed && (
+            <p
+              role="alert"
+              className="text-center text-sm text-error sm:col-start-3 sm:row-start-1 sm:text-right"
+            >
+              {failed.kind === "passage"
+                ? "Couldn't load a new passage."
+                : "Couldn't load new words."}
+            </p>
+          )}
         </div>
         <SaveStatus {...save} />
       </div>
