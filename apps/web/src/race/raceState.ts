@@ -1,11 +1,14 @@
-import type { RaceTitle } from "@/api/client";
+import type { NextRaceTitle, RaceTitle } from "@/api/client";
 import {
   RacePhase,
   RaceTitle as SentTitle,
   type Countdown,
   type ErrorCode,
   type Member,
+  type PastRaces as SentPast,
   type Placing,
+  type RaceOutcome as SentOutcome,
+  type RaceStanding,
   type ServerMessage,
 } from "./gen/combatkeys/race/v1/race_pb";
 
@@ -37,6 +40,25 @@ export interface Race {
   racers: Racer[];
 }
 
+export interface Standing {
+  races: number;
+  rating: number | null;
+  title: RaceTitle | null;
+  next: NextRaceTitle | null;
+}
+
+export interface RatingChange {
+  before: Standing;
+  after: Standing;
+}
+
+export type PastRaces = Pick<SentPast, "bestWpm" | "lastWpm" | "weekAccuracy">;
+
+export interface RaceOutcome {
+  change: RatingChange | null;
+  past: PastRaces | null;
+}
+
 export interface RaceView {
   code: string;
   phase: RacePhase;
@@ -46,6 +68,7 @@ export interface RaceView {
   raceId: string;
   race: Race | null;
   results: Placing[] | null;
+  outcome: RaceOutcome | null;
   error: { code: ErrorCode; message: string } | null;
 }
 
@@ -58,6 +81,7 @@ export const initialRaceView: RaceView = {
   raceId: "",
   race: null,
   results: null,
+  outcome: null,
   error: null,
 };
 
@@ -77,7 +101,7 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
       const sameRace = raceId === view.raceId;
       return {
         ...view,
-        ...(!sameRace && { raceId, race: null, results: null, error: null }),
+        ...(!sameRace && { raceId, race: null, results: null, outcome: null, error: null }),
         code,
         phase,
         hostId: hostPlayerId,
@@ -91,6 +115,7 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
         raceId: body.value.raceId,
         race: startRace(body.value, view.members),
         results: null,
+        outcome: null,
         error: null,
       };
     case "raceResumed": {
@@ -115,12 +140,36 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
       );
     }
     case "raceResults":
-      return { ...view, results: body.value.placings };
+      return {
+        ...view,
+        results: body.value.placings,
+        outcome: body.value.mine ? toOutcome(body.value.mine) : null,
+      };
     case "error":
       return { ...view, error: { code: body.value.code, message: body.value.message } };
     default:
       return view;
   }
+}
+
+function toOutcome({ before, after, past }: SentOutcome): RaceOutcome {
+  return {
+    change: before && after ? { before: toStanding(before), after: toStanding(after) } : null,
+    past: past
+      ? { bestWpm: past.bestWpm, lastWpm: past.lastWpm, weekAccuracy: past.weekAccuracy }
+      : null,
+  };
+}
+
+function toStanding({ races, rating, title: sent, next }: RaceStanding): Standing {
+  const title = TITLE_OF[sent] ?? null;
+  const goal = next && TITLE_OF[next.title];
+  return {
+    races,
+    rating: title && rating,
+    title,
+    next: goal ? { title: goal, from: next.from, rating: next.rating } : null,
+  };
 }
 
 function toRoomMember({ playerId, nickname, title: sent, rating }: Member): RoomMember {

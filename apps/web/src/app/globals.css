@@ -31,6 +31,107 @@
       opacity: 0;
     }
   }
+
+  --animate-burst: burst 1300ms cubic-bezier(0.12, 0.7, 0.3, 1) both;
+  --animate-drop: drop 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms both;
+  --animate-fill: fill 800ms cubic-bezier(0.2, 0.8, 0.2, 1) 500ms both;
+  --animate-pop: pop 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-press: press 500ms ease-out;
+  --animate-reveal: reveal 1000ms ease-out both;
+  --animate-ring: ring 800ms ease-out both;
+  --animate-rise: rise 300ms ease-out 900ms both;
+  --animate-sweep: sweep 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) 300ms both;
+  --animate-type: fade-in 1ms both;
+
+  @keyframes burst {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.3);
+    }
+    5% {
+      opacity: 1;
+    }
+    60% {
+      opacity: 1;
+      transform: translate(var(--x), var(--y)) rotate(var(--turn));
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--x), calc(var(--y) + 60px)) rotate(calc(var(--turn) * 1.6));
+    }
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-2.5rem) rotate(-18deg);
+    }
+    70% {
+      opacity: 1;
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes fill {
+    from {
+      width: var(--from);
+    }
+  }
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.22);
+      color: var(--theme-main-bright);
+    }
+  }
+
+  @keyframes press {
+    30% {
+      transform: translateY(6px);
+    }
+    65% {
+      transform: translateY(-4px);
+    }
+  }
+
+  @keyframes reveal {
+    from {
+      clip-path: inset(-10% 100% -10% 0);
+    }
+    to {
+      clip-path: inset(-10% 0 -10% 0);
+    }
+  }
+
+  @keyframes ring {
+    from {
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.5);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes sweep {
+    from {
+      transform: scaleX(0);
+    }
+    60% {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 @theme inline {

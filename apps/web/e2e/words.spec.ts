@@ -90,6 +90,7 @@ test("a time test counts down, ends by itself and saves the full time", async ({
   await page.clock.runFor(200);
   await expect(page.getByTestId("instruments")).toHaveAttribute("data-finished", "true");
   await expect(page.getByTestId("result-time")).toHaveText("15");
+  await page.clock.runFor(1000);
   await expect(page.getByTestId("result-wpm")).toHaveText("40");
   await expect(caret(area)).toHaveCount(0);
   await expect(area.locator('[data-status="missed"]')).toHaveCount(0);

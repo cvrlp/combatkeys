@@ -79,6 +79,7 @@ describe("reduceRace", () => {
       raceId: "race-0",
       race: null,
       results: null,
+      outcome: null,
       error: null,
     });
   });
@@ -186,6 +187,39 @@ describe("reduceRace", () => {
 
     expect(view.race).toBeNull();
     expect(view.results?.map((p) => p.nickname)).toEqual(["Ben", "Ana"]);
+  });
+
+  it("tells you what the race changed for you", () => {
+    const goal = { title: RaceTitle.WORDSMITH, from: 900, rating: 1050 };
+    const mine: ServerBody = {
+      case: "raceResults",
+      value: {
+        raceId: "race-1",
+        mine: {
+          before: { races: 9 },
+          after: { races: 10, rating: 1016, title: RaceTitle.TYPIST, next: goal },
+          past: { bestWpm: 90, lastWpm: 80, weekAccuracy: 0.97 },
+        },
+      },
+    };
+    const view = after(initialRaceView, lobby, countdown, mine);
+    expect(view.outcome).toEqual({
+      change: {
+        before: { races: 9, rating: null, title: null, next: null },
+        after: {
+          races: 10,
+          rating: 1016,
+          title: "typist",
+          next: { title: "wordsmith", from: 900, rating: 1050 },
+        },
+      },
+      past: { bestWpm: 90, lastWpm: 80, weekAccuracy: 0.97 },
+    });
+
+    expect(after(view, countdown).outcome).toBeNull();
+    const unrated: ServerBody = { case: "raceResults", value: { raceId: "race-1", mine: {} } };
+    expect(after(view, unrated).outcome).toEqual({ change: null, past: null });
+    expect(after(view, results).outcome).toBeNull();
   });
 
   it("keeps the results and the error until the next race", () => {

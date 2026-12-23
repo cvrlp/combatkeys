@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { Icon } from "@/components/Icon";
+import { Crown, CROWN_COLORS } from "@/components/Crown";
 import { useKnownPlayer } from "@/player/useKnownPlayer";
-
-const CROWNS = ["text-accent", "text-silver", "text-bronze"];
 
 export function useMyUsername(): string | null {
   const player = useKnownPlayer();
@@ -10,11 +8,11 @@ export function useMyUsername(): string | null {
 }
 
 export function PlaceCell({ rank }: { rank: number }) {
-  const metal = CROWNS[rank - 1];
+  const crowned = rank <= CROWN_COLORS.length;
   return (
     <td className="text-center">
-      {metal && <Icon name="crown" className={`-my-0.5 inline size-5 ${metal}`} />}
-      <span className={metal ? "sr-only" : undefined}>{rank}</span>
+      <Crown position={rank} className="-my-0.5 inline size-5" />
+      <span className={crowned ? "sr-only" : undefined}>{rank}</span>
     </td>
   );
 }

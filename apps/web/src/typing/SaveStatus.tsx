@@ -10,7 +10,9 @@ const MESSAGE = {
   error: "Couldn't save your result.",
 };
 
-export function SaveStatus({ status, answerConsent, retry }: SaveResult) {
+type SaveStatusProps = Pick<SaveResult, "status" | "answerConsent" | "retry">;
+
+export function SaveStatus({ status, answerConsent, retry }: SaveStatusProps) {
   const player = useKnownPlayer();
   if (status === "idle") return null;
   if (status === "asking-consent") return <GhostConsent onAnswer={answerConsent} />;

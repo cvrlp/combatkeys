@@ -1,10 +1,12 @@
 import { Button } from "@/components/Button";
 import { Readout } from "@/components/Readout";
+import { celebrate, isWin } from "./celebration";
 import { CopyLink } from "./CopyLink";
 import { GhostSwitch } from "./GhostSwitch";
 import { LobbyLayout } from "./LobbyLayout";
 import { Members } from "./Members";
 import { MyResult } from "./MyResult";
+import { RaceOutcomeView } from "./RaceOutcomeView";
 import type { RaceView } from "./raceState";
 import { Standings } from "./Standings";
 
@@ -27,9 +29,11 @@ export function RaceLobby({
   onGhostsChange,
   onStart,
 }: RaceLobbyProps) {
-  const { code, members, hostId, results } = view;
+  const { code, members, hostId, results, outcome } = view;
   const host = members.find((member) => member.playerId === hostId);
   const myPlacing = results?.find((placing) => placing.playerId === me);
+  const racers = results?.length ?? 0;
+  const moment = myPlacing ? celebrate(myPlacing, racers, outcome) : null;
 
   const actions = !closed && (
     <>
@@ -60,9 +64,10 @@ export function RaceLobby({
 
   return (
     <LobbyLayout
+      won={myPlacing && isWin(myPlacing, racers)}
       readouts={
         myPlacing ? (
-          <MyResult placing={myPlacing} />
+          <MyResult placing={myPlacing} racers={racers} moment={moment} />
         ) : (
           <Readout label="room" value={code} testId="room-code" />
         )
@@ -70,7 +75,10 @@ export function RaceLobby({
       actions={actions}
     >
       {results ? (
-        <Standings members={members} me={me} placings={results} />
+        <>
+          {myPlacing && outcome && <RaceOutcomeView placing={myPlacing} outcome={outcome} />}
+          <Standings members={members} me={me} placings={results} />
+        </>
       ) : (
         <Members
           members={members}

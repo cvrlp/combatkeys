@@ -53,7 +53,13 @@ function KeyEdge({ className }: { className: string }) {
   return <rect x="16" y="8" width="48" height="48" rx="11" className={className} />;
 }
 
-export function RankKey({ title, className }: { title: RaceTitle | null; className?: string }) {
+interface RankKeyProps {
+  title: RaceTitle | null;
+  className?: string;
+  pressed?: boolean;
+}
+
+export function RankKey({ title, className, pressed }: RankKeyProps) {
   const glow = useId();
   if (title === null) {
     return (
@@ -84,11 +90,13 @@ export function RankKey({ title, className }: { title: RaceTitle | null; classNa
         </>
       )}
       <KeyEdge className={`${look.side ?? "fill-none"} ${look.edge}`} />
-      <rect x="23" y="11.5" width="34" height="34" rx="7" className={look.top} />
-      <path
-        d="M34.8 23.3l-5.2 5.2 5.2 5.2M40 23.3v10.4M50.4 23.3l-5.2 5.2 5.2 5.2"
-        className={`fill-none ${look.mark}`}
-      />
+      <g className={pressed ? "motion-safe:animate-press" : undefined}>
+        <rect x="23" y="11.5" width="34" height="34" rx="7" className={look.top} />
+        <path
+          d="M34.8 23.3l-5.2 5.2 5.2 5.2M40 23.3v10.4M50.4 23.3l-5.2 5.2 5.2 5.2"
+          className={`fill-none ${look.mark}`}
+        />
+      </g>
     </svg>
   );
 }

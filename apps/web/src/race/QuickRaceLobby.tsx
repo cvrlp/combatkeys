@@ -1,9 +1,11 @@
 import { Button } from "@/components/Button";
 import { Readout } from "@/components/Readout";
+import { celebrate, isWin } from "./celebration";
 import { LobbyLayout } from "./LobbyLayout";
 import { MemberRank } from "./MemberRank";
 import { Members } from "./Members";
 import { MyResult } from "./MyResult";
+import { RaceOutcomeView } from "./RaceOutcomeView";
 import { Standings } from "./Standings";
 import type { RaceRoomState } from "./useRaceRoom";
 import { useSecondsUntil } from "./useSecondsUntil";
@@ -16,13 +18,17 @@ interface QuickRaceLobbyProps {
 
 export function QuickRaceLobby({ room, places, onRaceAgain }: QuickRaceLobbyProps) {
   const { me, serverToLocal } = room;
-  const { members, results, startsAt } = room.view;
+  const { members, results, outcome, startsAt } = room.view;
 
   if (results) {
     const myPlacing = results.find((placing) => placing.playerId === me);
+    const moment = myPlacing ? celebrate(myPlacing, results.length, outcome) : null;
     return (
       <LobbyLayout
-        readouts={myPlacing && <MyResult placing={myPlacing} />}
+        won={myPlacing && isWin(myPlacing, results.length)}
+        readouts={
+          myPlacing && <MyResult placing={myPlacing} racers={results.length} moment={moment} />
+        }
         actions={
           <>
             <kbd className="mr-2 rounded bg-panel px-1.5 py-0.5 font-sans text-sm">esc</kbd>
@@ -32,6 +38,7 @@ export function QuickRaceLobby({ room, places, onRaceAgain }: QuickRaceLobbyProp
           </>
         }
       >
+        {myPlacing && outcome && <RaceOutcomeView placing={myPlacing} outcome={outcome} />}
         <Standings members={members} me={me} placings={results} />
       </LobbyLayout>
     );

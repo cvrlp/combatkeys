@@ -1,15 +1,21 @@
+import type { ReactNode } from "react";
+
 interface ReadoutProps {
-  label: string;
-  value: string | number;
+  label: ReactNode;
+  value: ReactNode;
+  before?: ReactNode;
+  after?: ReactNode;
   testId?: string;
 }
 
-export function Readout({ label, value, testId }: ReadoutProps) {
+export function Readout({ label, value, before, after, testId }: ReadoutProps) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd data-testid={testId} className="text-3xl tabular-nums text-accent">
-        {value}
+      <dt className="relative min-h-4 text-xs text-muted">{label}</dt>
+      <dd className="relative text-3xl whitespace-nowrap tabular-nums text-accent">
+        {before}
+        <span data-testid={testId}>{value}</span>
+        {after}
       </dd>
     </div>
   );

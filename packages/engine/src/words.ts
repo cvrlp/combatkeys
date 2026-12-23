@@ -106,7 +106,7 @@ export function computeWordsStats(state: WordsState): Stats {
   };
 }
 
-function scoredCharacters(state: WordsState): number {
+export function scoredCharacters(state: WordsState): number {
   const { index, word, typed } = current(state);
   let characters = word.startsWith(typed) ? typed.length : 0;
   for (let i = 0; i < index; i++) {

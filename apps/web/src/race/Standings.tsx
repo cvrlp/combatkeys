@@ -27,8 +27,12 @@ export function Standings({ members, me, placings }: StandingsProps) {
         </tr>
       </thead>
       <tbody>
-        {placings.map((placing) => (
-          <tr key={placing.playerId} className={rowClass(placing.playerId === me)}>
+        {placings.map((placing, i) => (
+          <tr
+            key={placing.playerId}
+            className={`motion-safe:animate-rise ${rowClass(placing.playerId === me)}`}
+            style={{ animationDelay: `${250 + i * 80}ms` }}
+          >
             <td className="text-center">
               <Place placing={placing} />
             </td>
