@@ -65,11 +65,16 @@ func (s *server) SubmitResult(w http.ResponseWriter, r *http.Request, params api
 		s.internalError(w, r, err)
 		return
 	}
+	previousBest, err := s.store.PreviousBest(r.Context(), res)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
 	}
-	writeJSON(w, status, toAPIResult(res))
+	writeJSON(w, status, toSavedResult(toAPIResult(res), previousBest))
 }
 
 func (s *server) scorePassage(w http.ResponseWriter, r *http.Request, textID string, events []engine.Keystroke) (store.NewResult, bool) {
@@ -229,5 +234,23 @@ func toAPIResult(r store.Result) apigen.Result {
 		DurationMs:   int64(r.DurationMs),
 		VsGhosts:     r.VsGhosts,
 		CreatedAt:    r.CreatedAt,
+	}
+}
+
+func toSavedResult(r apigen.Result, previousBest *float64) apigen.SavedResult {
+	return apigen.SavedResult{
+		ID:           r.ID,
+		TextID:       r.TextID,
+		Mode:         r.Mode,
+		Length:       r.Length,
+		RulesVersion: r.RulesVersion,
+		Wpm:          r.Wpm,
+		RawWpm:       r.RawWpm,
+		Accuracy:     r.Accuracy,
+		Consistency:  r.Consistency,
+		DurationMs:   r.DurationMs,
+		VsGhosts:     r.VsGhosts,
+		CreatedAt:    r.CreatedAt,
+		PreviousBest: previousBest,
 	}
 }

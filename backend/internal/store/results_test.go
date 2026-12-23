@@ -392,3 +392,39 @@ func TestDeletePlayerRemovesEverything(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviousBest(t *testing.T) {
+	t.Parallel()
+	s, _ := newStore(t)
+	syncTexts(t, s, textA)
+	p, rival := newPlayer(t, s), newPlayer(t, s)
+	at := func(player store.Player, mode string, length int, wpm float64) store.Result {
+		r := newWordsResult(player.ID, mode, length)
+		r.Stats.WPM = wpm
+		return saveResult(t, s, r)
+	}
+	check := func(what string, res store.Result, want float64) {
+		t.Helper()
+		got, err := s.PreviousBest(t.Context(), res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == 0 && got != nil || want != 0 && (got == nil || *got != want) {
+			t.Errorf("%s: previous best %v, want %v", what, got, want)
+		}
+	}
+
+	at(rival, "time", 60, 150)
+	first := at(p, "time", 60, 80)
+	second := at(p, "time", 60, 90)
+	at(p, "time", 30, 120)
+	at(p, "words", 50, 130)
+	third := at(p, "time", 60, 85)
+
+	check("the first test", first, 0)
+	check("the second test", second, 80)
+	check("a slower test", third, 90)
+	check("the second test, asked again later", second, 80)
+	check("a passage", saveResult(t, s, newResult(p.ID, "passage-1")), 0)
+	check("a second passage", saveResult(t, s, newResult(p.ID, "passage-2")), 0)
+}

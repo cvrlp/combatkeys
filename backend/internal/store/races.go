@@ -91,6 +91,42 @@ func (s *Store) SaveRace(ctx context.Context, r NewRace) error {
 	})
 }
 
+type RaceOutcome struct {
+	Rating *RatingChange
+	Past   *PastRaces
+}
+
+type RatingChange struct {
+	Before float64
+	After  float64
+	Races  int
+}
+
+type PastRaces struct {
+	BestWPM      float64
+	LastWPM      float64
+	WeekAccuracy float64
+}
+
+func (s *Store) RaceOutcomes(ctx context.Context, raceID uuid.UUID) (map[uuid.UUID]RaceOutcome, error) {
+	rows, err := s.queries.RaceOutcomes(ctx, raceID)
+	if err != nil {
+		return nil, err
+	}
+	outcomes := make(map[uuid.UUID]RaceOutcome, len(rows))
+	for _, r := range rows {
+		var o RaceOutcome
+		if r.RatingBefore != nil && r.RatingAfter != nil {
+			o.Rating = &RatingChange{Before: *r.RatingBefore, After: *r.RatingAfter, Races: int(r.RatedRaces)}
+		}
+		if r.Races > 0 {
+			o.Past = &PastRaces{BestWPM: r.BestWpm, LastWPM: r.LastWpm, WeekAccuracy: r.WeekAccuracy}
+		}
+		outcomes[r.PlayerID] = o
+	}
+	return outcomes, nil
+}
+
 func saveParticipant(ctx context.Context, q *dbgen.Queries, r NewRace, p checkedParticipant) error {
 	position := int32(p.Position)
 	finishedAt := r.StartedAt.Add(time.Duration(p.Stats.DurationMs) * time.Millisecond)

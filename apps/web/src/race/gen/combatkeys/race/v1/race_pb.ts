@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file combatkeys/race/v1/race.proto.
  */
 export const file_combatkeys_race_v1_race: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jb21iYXRrZXlzL3JhY2UvdjEvcmFjZS5wcm90bxISY29tYmF0a2V5cy5yYWNlLnYxItECCg1DbGllbnRNZXNzYWdlEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SKgoFaGVsbG8YAiABKAsyGS5jb21iYXRrZXlzLnJhY2UudjEuSGVsbG9IABIoCgRwaW5nGAMgASgLMhguY29tYmF0a2V5cy5yYWNlLnYxLlBpbmdIABIxCglqb2luX3Jvb20YBCABKAsyHC5jb21iYXRrZXlzLnJhY2UudjEuSm9pblJvb21IABIqCgVyZWFkeRgFIAEoCzIZLmNvbWJhdGtleXMucmFjZS52MS5SZWFkeUgAEj0KD2tleXN0cm9rZV9iYXRjaBgGIAEoCzIiLmNvbWJhdGtleXMucmFjZS52MS5LZXlzdHJva2VCYXRjaEgAEioKBWxlYXZlGAcgASgLMhkuY29tYmF0a2V5cy5yYWNlLnYxLkxlYXZlSABCBgoEYm9keSKDBAoNU2VydmVyTWVzc2FnZRIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEi4KB3dlbGNvbWUYAiABKAsyGy5jb21iYXRrZXlzLnJhY2UudjEuV2VsY29tZUgAEigKBHBvbmcYAyABKAsyGC5jb21iYXRrZXlzLnJhY2UudjEuUG9uZ0gAEjMKCnJvb21fc3RhdGUYBCABKAsyHS5jb21iYXRrZXlzLnJhY2UudjEuUm9vbVN0YXRlSAASMgoJY291bnRkb3duGAUgASgLMh0uY29tYmF0a2V5cy5yYWNlLnYxLkNvdW50ZG93bkgAEjAKCHByb2dyZXNzGAYgASgLMhwuY29tYmF0a2V5cy5yYWNlLnYxLlByb2dyZXNzSAASPQoPcGxheWVyX2ZpbmlzaGVkGAcgASgLMiIuY29tYmF0a2V5cy5yYWNlLnYxLlBsYXllckZpbmlzaGVkSAASNwoMcmFjZV9yZXN1bHRzGAggASgLMh8uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VSZXN1bHRzSAASKgoFZXJyb3IYCSABKAsyGS5jb21iYXRrZXlzLnJhY2UudjEuRXJyb3JIABI3CgxyYWNlX3Jlc3VtZWQYCiABKAsyHy5jb21iYXRrZXlzLnJhY2UudjEuUmFjZVJlc3VtZWRIAEIGCgRib2R5IgcKBUhlbGxvIhsKBFBpbmcSEwoLY2xpZW50X3RpbWUYASABKAEiGAoISm9pblJvb20SDAoEY29kZRgBIAEoCSIcCgVSZWFkeRITCgt3aXRoX2dob3N0cxgBIAEoCCIjCglLZXlzdHJva2USCwoDa2V5GAEgASgJEgkKAXQYAiABKA0iVAoOS2V5c3Ryb2tlQmF0Y2gSMQoKa2V5c3Ryb2tlcxgBIAMoCzIdLmNvbWJhdGtleXMucmFjZS52MS5LZXlzdHJva2USDwoHcmFjZV9pZBgCIAEoCSIHCgVMZWF2ZSJDCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRIQCghuaWNrbmFtZRgCIAEoCRITCgtzZXJ2ZXJfdGltZRgDIAEoAyIwCgRQb25nEhMKC2NsaWVudF90aW1lGAEgASgBEhMKC3NlcnZlcl90aW1lGAIgASgDIn4KBk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSEAoIbmlja25hbWUYAiABKAkSEQoJZ2hvc3Rfd3BtGAMgASgNEiwKBXRpdGxlGAQgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VUaXRsZRIOCgZyYXRpbmcYBSABKAUisAEKCVJvb21TdGF0ZRIMCgRjb2RlGAEgASgJEiwKBXBoYXNlGAIgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VQaGFzZRIWCg5ob3N0X3BsYXllcl9pZBgDIAEoCRIrCgdtZW1iZXJzGAQgAygLMhouY29tYmF0a2V5cy5yYWNlLnYxLk1lbWJlchIRCglzdGFydHNfYXQYBSABKAMSDwoHcmFjZV9pZBgGIAEoCSKSAQoJQ291bnRkb3duEg8KB3JhY2VfaWQYASABKAkSEAoIc3RhcnRfYXQYAiABKAMSDwoHdGV4dF9pZBgDIAEoCRIMCgR0ZXh0GAQgASgJEhcKD3BhcnRpY2lwYW50X2lkcxgFIAMoCRIqCgZnaG9zdHMYBiADKAsyGi5jb21iYXRrZXlzLnJhY2UudjEuTWVtYmVyIpkBCgtSYWNlUmVzdW1lZBIrCgRyYWNlGAEgASgLMh0uY29tYmF0a2V5cy5yYWNlLnYxLkNvdW50ZG93bhIxCgprZXlzdHJva2VzGAIgAygLMh0uY29tYmF0a2V5cy5yYWNlLnYxLktleXN0cm9rZRIqCgZyYWNlcnMYAyADKAsyGi5jb21iYXRrZXlzLnJhY2UudjEuTWVtYmVyIjsKDlBsYXllclByb2dyZXNzEhEKCXBsYXllcl9pZBgBIAEoCRIWCg5jb3JyZWN0X2xlbmd0aBgCIAEoDSJQCghQcm9ncmVzcxIPCgdyYWNlX2lkGAEgASgJEjMKB3BsYXllcnMYAiADKAsyIi5jb21iYXRrZXlzLnJhY2UudjEuUGxheWVyUHJvZ3Jlc3MiaAoOUGxheWVyRmluaXNoZWQSDwoHcmFjZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSEwoLZHVyYXRpb25fbXMYAyABKA0SCwoDd3BtGAQgASgBEhAKCGFjY3VyYWN5GAUgASgBIpsBCgdQbGFjaW5nEhEKCXBsYXllcl9pZBgBIAEoCRIQCghuaWNrbmFtZRgCIAEoCRIQCghwb3NpdGlvbhgDIAEoDRIWCg5kaWRfbm90X2ZpbmlzaBgEIAEoCBITCgtkdXJhdGlvbl9tcxgFIAEoDRILCgN3cG0YBiABKAESEAoIYWNjdXJhY3kYByABKAESDQoFZ2hvc3QYCCABKAgiTQoLUmFjZVJlc3VsdHMSDwoHcmFjZV9pZBgBIAEoCRItCghwbGFjaW5ncxgCIAMoCzIbLmNvbWJhdGtleXMucmFjZS52MS5QbGFjaW5nIkUKBUVycm9yEisKBGNvZGUYASABKA4yHS5jb21iYXRrZXlzLnJhY2UudjEuRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkqiQEKCVJhY2VQaGFzZRIaChZSQUNFX1BIQVNFX1VOU1BFQ0lGSUVEEAASFgoSUkFDRV9QSEFTRV9XQUlUSU5HEAESGAoUUkFDRV9QSEFTRV9DT1VOVERPV04QAhIVChFSQUNFX1BIQVNFX1JBQ0lORxADEhcKE1JBQ0VfUEhBU0VfRklOSVNIRUQQBCqsAQoJUmFjZVRpdGxlEhoKFlJBQ0VfVElUTEVfVU5TUEVDSUZJRUQQABIZChVSQUNFX1RJVExFX0tFWVNUQVJURVIQARIVChFSQUNFX1RJVExFX1RZUElTVBACEhgKFFJBQ0VfVElUTEVfV09SRFNNSVRIEAMSGQoVUkFDRV9USVRMRV9UWVBFTUFTVEVSEAQSHAoYUkFDRV9USVRMRV9HT0RfT0ZfVFlQSU5HEAUquwMKCUVycm9yQ29kZRIaChZFUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASGgoWRVJST1JfQ09ERV9CQURfUkVRVUVTVBABEiMKH0VSUk9SX0NPREVfVU5TVVBQT1JURURfUFJPVE9DT0wQAhIdChlFUlJPUl9DT0RFX1JPT01fTk9UX0ZPVU5EEAMSGAoURVJST1JfQ09ERV9ST09NX0ZVTEwQBBIXChNFUlJPUl9DT0RFX05PVF9IT1NUEAUSGgoWRVJST1JfQ09ERV9XUk9OR19QSEFTRRAGEhoKFkVSUk9SX0NPREVfTk9UX0lOX1JBQ0UQBxIiCh5FUlJPUl9DT0RFX1JFSkVDVEVEX0tFWVNUUk9LRVMQCBIXChNFUlJPUl9DT0RFX1JFUExBQ0VEEAkSFwoTRVJST1JfQ09ERV9JTlRFUk5BTBAKEh0KGUVSUk9SX0NPREVfU1RPUFBFRF9UWVBJTkcQCxIcChhFUlJPUl9DT0RFX0FXQVlfVE9PX0xPTkcQDBIZChVFUlJPUl9DT0RFX1JFU1RBUlRJTkcQDRIZChVFUlJPUl9DT0RFX1NJR05FRF9PVVQQDkI6WjhnaXRodWIuY29tL2N2cmxwL2NvbWJhdGtleXMvYmFja2VuZC9pbnRlcm5hbC9nYW1lL3JhY2VwYmIGcHJvdG8z");
+  fileDesc("Ch1jb21iYXRrZXlzL3JhY2UvdjEvcmFjZS5wcm90bxISY29tYmF0a2V5cy5yYWNlLnYxItECCg1DbGllbnRNZXNzYWdlEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SKgoFaGVsbG8YAiABKAsyGS5jb21iYXRrZXlzLnJhY2UudjEuSGVsbG9IABIoCgRwaW5nGAMgASgLMhguY29tYmF0a2V5cy5yYWNlLnYxLlBpbmdIABIxCglqb2luX3Jvb20YBCABKAsyHC5jb21iYXRrZXlzLnJhY2UudjEuSm9pblJvb21IABIqCgVyZWFkeRgFIAEoCzIZLmNvbWJhdGtleXMucmFjZS52MS5SZWFkeUgAEj0KD2tleXN0cm9rZV9iYXRjaBgGIAEoCzIiLmNvbWJhdGtleXMucmFjZS52MS5LZXlzdHJva2VCYXRjaEgAEioKBWxlYXZlGAcgASgLMhkuY29tYmF0a2V5cy5yYWNlLnYxLkxlYXZlSABCBgoEYm9keSKDBAoNU2VydmVyTWVzc2FnZRIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEi4KB3dlbGNvbWUYAiABKAsyGy5jb21iYXRrZXlzLnJhY2UudjEuV2VsY29tZUgAEigKBHBvbmcYAyABKAsyGC5jb21iYXRrZXlzLnJhY2UudjEuUG9uZ0gAEjMKCnJvb21fc3RhdGUYBCABKAsyHS5jb21iYXRrZXlzLnJhY2UudjEuUm9vbVN0YXRlSAASMgoJY291bnRkb3duGAUgASgLMh0uY29tYmF0a2V5cy5yYWNlLnYxLkNvdW50ZG93bkgAEjAKCHByb2dyZXNzGAYgASgLMhwuY29tYmF0a2V5cy5yYWNlLnYxLlByb2dyZXNzSAASPQoPcGxheWVyX2ZpbmlzaGVkGAcgASgLMiIuY29tYmF0a2V5cy5yYWNlLnYxLlBsYXllckZpbmlzaGVkSAASNwoMcmFjZV9yZXN1bHRzGAggASgLMh8uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VSZXN1bHRzSAASKgoFZXJyb3IYCSABKAsyGS5jb21iYXRrZXlzLnJhY2UudjEuRXJyb3JIABI3CgxyYWNlX3Jlc3VtZWQYCiABKAsyHy5jb21iYXRrZXlzLnJhY2UudjEuUmFjZVJlc3VtZWRIAEIGCgRib2R5IgcKBUhlbGxvIhsKBFBpbmcSEwoLY2xpZW50X3RpbWUYASABKAEiGAoISm9pblJvb20SDAoEY29kZRgBIAEoCSIcCgVSZWFkeRITCgt3aXRoX2dob3N0cxgBIAEoCCIjCglLZXlzdHJva2USCwoDa2V5GAEgASgJEgkKAXQYAiABKA0iVAoOS2V5c3Ryb2tlQmF0Y2gSMQoKa2V5c3Ryb2tlcxgBIAMoCzIdLmNvbWJhdGtleXMucmFjZS52MS5LZXlzdHJva2USDwoHcmFjZV9pZBgCIAEoCSIHCgVMZWF2ZSJDCgdXZWxjb21lEhEKCXBsYXllcl9pZBgBIAEoCRIQCghuaWNrbmFtZRgCIAEoCRITCgtzZXJ2ZXJfdGltZRgDIAEoAyIwCgRQb25nEhMKC2NsaWVudF90aW1lGAEgASgBEhMKC3NlcnZlcl90aW1lGAIgASgDIn4KBk1lbWJlchIRCglwbGF5ZXJfaWQYASABKAkSEAoIbmlja25hbWUYAiABKAkSEQoJZ2hvc3Rfd3BtGAMgASgNEiwKBXRpdGxlGAQgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VUaXRsZRIOCgZyYXRpbmcYBSABKAUisAEKCVJvb21TdGF0ZRIMCgRjb2RlGAEgASgJEiwKBXBoYXNlGAIgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VQaGFzZRIWCg5ob3N0X3BsYXllcl9pZBgDIAEoCRIrCgdtZW1iZXJzGAQgAygLMhouY29tYmF0a2V5cy5yYWNlLnYxLk1lbWJlchIRCglzdGFydHNfYXQYBSABKAMSDwoHcmFjZV9pZBgGIAEoCSKSAQoJQ291bnRkb3duEg8KB3JhY2VfaWQYASABKAkSEAoIc3RhcnRfYXQYAiABKAMSDwoHdGV4dF9pZBgDIAEoCRIMCgR0ZXh0GAQgASgJEhcKD3BhcnRpY2lwYW50X2lkcxgFIAMoCRIqCgZnaG9zdHMYBiADKAsyGi5jb21iYXRrZXlzLnJhY2UudjEuTWVtYmVyIpkBCgtSYWNlUmVzdW1lZBIrCgRyYWNlGAEgASgLMh0uY29tYmF0a2V5cy5yYWNlLnYxLkNvdW50ZG93bhIxCgprZXlzdHJva2VzGAIgAygLMh0uY29tYmF0a2V5cy5yYWNlLnYxLktleXN0cm9rZRIqCgZyYWNlcnMYAyADKAsyGi5jb21iYXRrZXlzLnJhY2UudjEuTWVtYmVyIjsKDlBsYXllclByb2dyZXNzEhEKCXBsYXllcl9pZBgBIAEoCRIWCg5jb3JyZWN0X2xlbmd0aBgCIAEoDSJQCghQcm9ncmVzcxIPCgdyYWNlX2lkGAEgASgJEjMKB3BsYXllcnMYAiADKAsyIi5jb21iYXRrZXlzLnJhY2UudjEuUGxheWVyUHJvZ3Jlc3MiaAoOUGxheWVyRmluaXNoZWQSDwoHcmFjZV9pZBgBIAEoCRIRCglwbGF5ZXJfaWQYAiABKAkSEwoLZHVyYXRpb25fbXMYAyABKA0SCwoDd3BtGAQgASgBEhAKCGFjY3VyYWN5GAUgASgBIpsBCgdQbGFjaW5nEhEKCXBsYXllcl9pZBgBIAEoCRIQCghuaWNrbmFtZRgCIAEoCRIQCghwb3NpdGlvbhgDIAEoDRIWCg5kaWRfbm90X2ZpbmlzaBgEIAEoCBITCgtkdXJhdGlvbl9tcxgFIAEoDRILCgN3cG0YBiABKAESEAoIYWNjdXJhY3kYByABKAESDQoFZ2hvc3QYCCABKAgiVgoIUmFjZUdvYWwSLAoFdGl0bGUYASABKA4yHS5jb21iYXRrZXlzLnJhY2UudjEuUmFjZVRpdGxlEgwKBGZyb20YAiABKAUSDgoGcmF0aW5nGAMgASgFIocBCgxSYWNlU3RhbmRpbmcSDQoFcmFjZXMYASABKA0SDgoGcmF0aW5nGAIgASgFEiwKBXRpdGxlGAMgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VUaXRsZRIqCgRuZXh0GAQgASgLMhwuY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VHb2FsIkYKCVBhc3RSYWNlcxIQCghiZXN0X3dwbRgBIAEoARIQCghsYXN0X3dwbRgCIAEoARIVCg13ZWVrX2FjY3VyYWN5GAMgASgBIp0BCgtSYWNlT3V0Y29tZRIwCgZiZWZvcmUYASABKAsyIC5jb21iYXRrZXlzLnJhY2UudjEuUmFjZVN0YW5kaW5nEi8KBWFmdGVyGAIgASgLMiAuY29tYmF0a2V5cy5yYWNlLnYxLlJhY2VTdGFuZGluZxIrCgRwYXN0GAMgASgLMh0uY29tYmF0a2V5cy5yYWNlLnYxLlBhc3RSYWNlcyJ8CgtSYWNlUmVzdWx0cxIPCgdyYWNlX2lkGAEgASgJEi0KCHBsYWNpbmdzGAIgAygLMhsuY29tYmF0a2V5cy5yYWNlLnYxLlBsYWNpbmcSLQoEbWluZRgDIAEoCzIfLmNvbWJhdGtleXMucmFjZS52MS5SYWNlT3V0Y29tZSJFCgVFcnJvchIrCgRjb2RlGAEgASgOMh0uY29tYmF0a2V5cy5yYWNlLnYxLkVycm9yQ29kZRIPCgdtZXNzYWdlGAIgASgJKokBCglSYWNlUGhhc2USGgoWUkFDRV9QSEFTRV9VTlNQRUNJRklFRBAAEhYKElJBQ0VfUEhBU0VfV0FJVElORxABEhgKFFJBQ0VfUEhBU0VfQ09VTlRET1dOEAISFQoRUkFDRV9QSEFTRV9SQUNJTkcQAxIXChNSQUNFX1BIQVNFX0ZJTklTSEVEEAQqrAEKCVJhY2VUaXRsZRIaChZSQUNFX1RJVExFX1VOU1BFQ0lGSUVEEAASGQoVUkFDRV9USVRMRV9LRVlTVEFSVEVSEAESFQoRUkFDRV9USVRMRV9UWVBJU1QQAhIYChRSQUNFX1RJVExFX1dPUkRTTUlUSBADEhkKFVJBQ0VfVElUTEVfVFlQRU1BU1RFUhAEEhwKGFJBQ0VfVElUTEVfR09EX09GX1RZUElORxAFKrsDCglFcnJvckNvZGUSGgoWRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhoKFkVSUk9SX0NPREVfQkFEX1JFUVVFU1QQARIjCh9FUlJPUl9DT0RFX1VOU1VQUE9SVEVEX1BST1RPQ09MEAISHQoZRVJST1JfQ09ERV9ST09NX05PVF9GT1VORBADEhgKFEVSUk9SX0NPREVfUk9PTV9GVUxMEAQSFwoTRVJST1JfQ09ERV9OT1RfSE9TVBAFEhoKFkVSUk9SX0NPREVfV1JPTkdfUEhBU0UQBhIaChZFUlJPUl9DT0RFX05PVF9JTl9SQUNFEAcSIgoeRVJST1JfQ09ERV9SRUpFQ1RFRF9LRVlTVFJPS0VTEAgSFwoTRVJST1JfQ09ERV9SRVBMQUNFRBAJEhcKE0VSUk9SX0NPREVfSU5URVJOQUwQChIdChlFUlJPUl9DT0RFX1NUT1BQRURfVFlQSU5HEAsSHAoYRVJST1JfQ09ERV9BV0FZX1RPT19MT05HEAwSGQoVRVJST1JfQ09ERV9SRVNUQVJUSU5HEA0SGQoVRVJST1JfQ09ERV9TSUdORURfT1VUEA5COlo4Z2l0aHViLmNvbS9jdnJscC9jb21iYXRrZXlzL2JhY2tlbmQvaW50ZXJuYWwvZ2FtZS9yYWNlcGJiBnByb3RvMw");
 
 /**
  * @generated from message combatkeys.race.v1.ClientMessage
@@ -598,6 +598,119 @@ export const PlacingSchema: GenMessage<Placing> = /*@__PURE__*/
   messageDesc(file_combatkeys_race_v1_race, 18);
 
 /**
+ * @generated from message combatkeys.race.v1.RaceGoal
+ */
+export type RaceGoal = Message<"combatkeys.race.v1.RaceGoal"> & {
+  /**
+   * @generated from field: combatkeys.race.v1.RaceTitle title = 1;
+   */
+  title: RaceTitle;
+
+  /**
+   * @generated from field: int32 from = 2;
+   */
+  from: number;
+
+  /**
+   * @generated from field: int32 rating = 3;
+   */
+  rating: number;
+};
+
+/**
+ * Describes the message combatkeys.race.v1.RaceGoal.
+ * Use `create(RaceGoalSchema)` to create a new message.
+ */
+export const RaceGoalSchema: GenMessage<RaceGoal> = /*@__PURE__*/
+  messageDesc(file_combatkeys_race_v1_race, 19);
+
+/**
+ * @generated from message combatkeys.race.v1.RaceStanding
+ */
+export type RaceStanding = Message<"combatkeys.race.v1.RaceStanding"> & {
+  /**
+   * @generated from field: uint32 races = 1;
+   */
+  races: number;
+
+  /**
+   * @generated from field: int32 rating = 2;
+   */
+  rating: number;
+
+  /**
+   * @generated from field: combatkeys.race.v1.RaceTitle title = 3;
+   */
+  title: RaceTitle;
+
+  /**
+   * @generated from field: combatkeys.race.v1.RaceGoal next = 4;
+   */
+  next?: RaceGoal | undefined;
+};
+
+/**
+ * Describes the message combatkeys.race.v1.RaceStanding.
+ * Use `create(RaceStandingSchema)` to create a new message.
+ */
+export const RaceStandingSchema: GenMessage<RaceStanding> = /*@__PURE__*/
+  messageDesc(file_combatkeys_race_v1_race, 20);
+
+/**
+ * @generated from message combatkeys.race.v1.PastRaces
+ */
+export type PastRaces = Message<"combatkeys.race.v1.PastRaces"> & {
+  /**
+   * @generated from field: double best_wpm = 1;
+   */
+  bestWpm: number;
+
+  /**
+   * @generated from field: double last_wpm = 2;
+   */
+  lastWpm: number;
+
+  /**
+   * @generated from field: double week_accuracy = 3;
+   */
+  weekAccuracy: number;
+};
+
+/**
+ * Describes the message combatkeys.race.v1.PastRaces.
+ * Use `create(PastRacesSchema)` to create a new message.
+ */
+export const PastRacesSchema: GenMessage<PastRaces> = /*@__PURE__*/
+  messageDesc(file_combatkeys_race_v1_race, 21);
+
+/**
+ * @generated from message combatkeys.race.v1.RaceOutcome
+ */
+export type RaceOutcome = Message<"combatkeys.race.v1.RaceOutcome"> & {
+  /**
+   * @generated from field: combatkeys.race.v1.RaceStanding before = 1;
+   */
+  before?: RaceStanding | undefined;
+
+  /**
+   * @generated from field: combatkeys.race.v1.RaceStanding after = 2;
+   */
+  after?: RaceStanding | undefined;
+
+  /**
+   * @generated from field: combatkeys.race.v1.PastRaces past = 3;
+   */
+  past?: PastRaces | undefined;
+};
+
+/**
+ * Describes the message combatkeys.race.v1.RaceOutcome.
+ * Use `create(RaceOutcomeSchema)` to create a new message.
+ */
+export const RaceOutcomeSchema: GenMessage<RaceOutcome> = /*@__PURE__*/
+  messageDesc(file_combatkeys_race_v1_race, 22);
+
+/**
  * @generated from message combatkeys.race.v1.RaceResults
  */
 export type RaceResults = Message<"combatkeys.race.v1.RaceResults"> & {
@@ -610,6 +723,11 @@ export type RaceResults = Message<"combatkeys.race.v1.RaceResults"> & {
    * @generated from field: repeated combatkeys.race.v1.Placing placings = 2;
    */
   placings: Placing[];
+
+  /**
+   * @generated from field: combatkeys.race.v1.RaceOutcome mine = 3;
+   */
+  mine?: RaceOutcome | undefined;
 };
 
 /**
@@ -617,7 +735,7 @@ export type RaceResults = Message<"combatkeys.race.v1.RaceResults"> & {
  * Use `create(RaceResultsSchema)` to create a new message.
  */
 export const RaceResultsSchema: GenMessage<RaceResults> = /*@__PURE__*/
-  messageDesc(file_combatkeys_race_v1_race, 19);
+  messageDesc(file_combatkeys_race_v1_race, 23);
 
 /**
  * @generated from message combatkeys.race.v1.Error
@@ -639,7 +757,7 @@ export type Error = Message<"combatkeys.race.v1.Error"> & {
  * Use `create(ErrorSchema)` to create a new message.
  */
 export const ErrorSchema: GenMessage<Error> = /*@__PURE__*/
-  messageDesc(file_combatkeys_race_v1_race, 20);
+  messageDesc(file_combatkeys_race_v1_race, 24);
 
 /**
  * @generated from enum combatkeys.race.v1.RacePhase

@@ -522,6 +522,13 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        SavedResult: components["schemas"]["Result"] & {
+            /**
+             * Format: double
+             * @description The player's highest wpm at this mode and length before this result. Null for a first test and for passages.
+             */
+            previousBest: number | null;
+        };
         ResultList: {
             results: components["schemas"]["Result"][];
             /** @description Send it as before to get the next page. Null on the last page. */
@@ -665,12 +672,12 @@ export interface components {
             };
         };
         /** @description The result. */
-        Result: {
+        SavedResult: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Result"];
+                "application/json": components["schemas"]["SavedResult"];
             };
         };
         /** @description The room. */
@@ -1120,8 +1127,8 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["Result"];
-            201: components["responses"]["Result"];
+            200: components["responses"]["SavedResult"];
+            201: components["responses"]["SavedResult"];
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];

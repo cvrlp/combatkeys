@@ -52,6 +52,8 @@ type fakeStore struct {
 	bug        bool
 	queries    []store.RecordingQuery
 	saved      []store.NewRace
+	outcomes   map[uuid.UUID]store.RaceOutcome
+	outcomeErr error
 }
 
 func (s *fakeStore) setTexts(texts ...store.Text) {
@@ -105,6 +107,13 @@ func (s *fakeStore) AverageWPM(_ context.Context, players []uuid.UUID) (map[uuid
 func (s *fakeStore) SaveRace(_ context.Context, r store.NewRace) error {
 	s.saved = append(s.saved, r)
 	return s.saveErr
+}
+
+func (s *fakeStore) RaceOutcomes(context.Context, uuid.UUID) (map[uuid.UUID]store.RaceOutcome, error) {
+	if s.outcomeErr != nil {
+		return nil, s.outcomeErr
+	}
+	return s.outcomes, nil
 }
 
 type fakeClient struct {

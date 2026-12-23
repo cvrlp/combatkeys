@@ -145,3 +145,64 @@ func (q *Queries) CreateRaceResult(ctx context.Context, arg CreateRaceResultPara
 	)
 	return i, err
 }
+
+const raceOutcomes = `-- name: RaceOutcomes :many
+SELECT players.id AS player_id,
+       players.rated_races,
+       race_participants.rating_before,
+       race_participants.rating_after,
+       past.races, past.best_wpm, past.last_wpm, past.week_accuracy
+FROM race_participants
+JOIN players ON players.id = race_participants.player_id
+CROSS JOIN LATERAL (
+    SELECT count(*)                                                                   AS races,
+           COALESCE(max(wpm), 0)::float8                                              AS best_wpm,
+           COALESCE((array_agg(wpm ORDER BY created_at DESC, id DESC))[1], 0)::float8 AS last_wpm,
+           COALESCE(max(accuracy) FILTER (WHERE created_at > now() - interval '7 days'), 0)::float8 AS week_accuracy
+    FROM results
+    WHERE results.player_id = players.id
+      AND results.mode = 'race'
+      AND results.race_id IS DISTINCT FROM race_participants.race_id
+) AS past
+WHERE race_participants.race_id = $1
+`
+
+type RaceOutcomesRow struct {
+	PlayerID     uuid.UUID
+	RatedRaces   int32
+	RatingBefore *float64
+	RatingAfter  *float64
+	Races        int64
+	BestWpm      float64
+	LastWpm      float64
+	WeekAccuracy float64
+}
+
+func (q *Queries) RaceOutcomes(ctx context.Context, raceID uuid.UUID) ([]RaceOutcomesRow, error) {
+	rows, err := q.db.Query(ctx, raceOutcomes, raceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RaceOutcomesRow
+	for rows.Next() {
+		var i RaceOutcomesRow
+		if err := rows.Scan(
+			&i.PlayerID,
+			&i.RatedRaces,
+			&i.RatingBefore,
+			&i.RatingAfter,
+			&i.Races,
+			&i.BestWpm,
+			&i.LastWpm,
+			&i.WeekAccuracy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

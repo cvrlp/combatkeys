@@ -520,6 +520,31 @@ type Room struct {
 	Players    int    `json:"players"`
 }
 
+// SavedResult defines model for SavedResult.
+type SavedResult struct {
+	Accuracy float64 `json:"accuracy"`
+
+	// Consistency How even the typing speed was from second to second, from 0 to 100. Null for results saved before it was measured.
+	Consistency *float64           `json:"consistency"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	DurationMs  int64              `json:"durationMs"`
+	ID          openapi_types.UUID `json:"id"`
+
+	// Length Seconds for a time test, words for a words test, null for a passage.
+	Length *int       `json:"length"`
+	Mode   ResultMode `json:"mode"`
+
+	// PreviousBest The player's highest wpm at this mode and length before this result. Null for a first test and for passages.
+	PreviousBest *float64 `json:"previousBest"`
+	RawWpm       float64  `json:"rawWpm"`
+	RulesVersion int      `json:"rulesVersion"`
+
+	// TextID Null for time and words tests.
+	TextID   *string `json:"textId"`
+	VsGhosts bool    `json:"vsGhosts"`
+	Wpm      float64 `json:"wpm"`
+}
+
 // SignedIn defines model for SignedIn.
 type SignedIn struct {
 	// GuestResult The guest's last typing test from the past hour, offered to keep. Null when nothing is offered.

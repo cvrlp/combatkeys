@@ -422,3 +422,24 @@ func TestMyResultsFiltersAndPages(t *testing.T) {
 		wantError(t, list(query), http.StatusBadRequest, apigen.ErrorCodeInvalidRequest)
 	}
 }
+
+func TestSubmitResultTellsThePreviousBest(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	client := newGuest(t, srv)
+	send := func(key string, gap int64) apigen.SavedResult {
+		t.Helper()
+		test := getWords(t, srv, "words", 10)
+		res := submit(t, srv, client, key, wordsBody(test, typePerfectly(strings.Join(test.Words, " "), gap)))
+		return decode[apigen.SavedResult](t, res)
+	}
+
+	slow := send("slow", 200)
+	if slow.PreviousBest != nil {
+		t.Errorf("the first test's previous best is %v, want null", *slow.PreviousBest)
+	}
+	fast := send("fast", 100)
+	if fast.PreviousBest == nil || *fast.PreviousBest != slow.Wpm || fast.Wpm <= slow.Wpm {
+		t.Errorf("the second test %+v, want a faster one with the first as its previous best", fast)
+	}
+}

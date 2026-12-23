@@ -16,3 +16,23 @@ VALUES (sqlc.arg(race_id), true, (SELECT results.id FROM results WHERE results.i
 INSERT INTO results (player_id, text_id, mode, race_id, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, consistency, cheat_check)
 VALUES ($1, $2, 'race', $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
+
+-- name: RaceOutcomes :many
+SELECT players.id AS player_id,
+       players.rated_races,
+       race_participants.rating_before,
+       race_participants.rating_after,
+       past.*
+FROM race_participants
+JOIN players ON players.id = race_participants.player_id
+CROSS JOIN LATERAL (
+    SELECT count(*)                                                                   AS races,
+           COALESCE(max(wpm), 0)::float8                                              AS best_wpm,
+           COALESCE((array_agg(wpm ORDER BY created_at DESC, id DESC))[1], 0)::float8 AS last_wpm,
+           COALESCE(max(accuracy) FILTER (WHERE created_at > now() - interval '7 days'), 0)::float8 AS week_accuracy
+    FROM results
+    WHERE results.player_id = players.id
+      AND results.mode = 'race'
+      AND results.race_id IS DISTINCT FROM race_participants.race_id
+) AS past
+WHERE race_participants.race_id = sqlc.arg(race_id);

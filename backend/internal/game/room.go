@@ -40,6 +40,7 @@ type Store interface {
 	PickRecordings(ctx context.Context, q store.RecordingQuery) (store.Text, []store.Recording, error)
 	AverageWPM(ctx context.Context, players []uuid.UUID) (map[uuid.UUID]float64, error)
 	SaveRace(ctx context.Context, r store.NewRace) error
+	RaceOutcomes(ctx context.Context, raceID uuid.UUID) (map[uuid.UUID]store.RaceOutcome, error)
 }
 
 type RoomInfo struct {
@@ -242,7 +243,7 @@ func (r *Room) join(m Member, c Client) error {
 func (r *Room) resume(p *racer, c Client) {
 	p.client, p.awaySince = c, time.Time{}
 	if r.phase == racepb.RacePhase_RACE_PHASE_FINISHED {
-		c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResults{RaceResults: r.race.results(r.race.rank())}})
+		c.Send(r.race.results(r.race.rank(), p.PlayerID))
 	} else {
 		c.Send(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResumed{RaceResumed: r.race.resumed(p)}})
 		for _, f := range r.race.finishers {
@@ -524,10 +525,14 @@ func (r *Room) finishRace() {
 	defer cancel()
 	if err := r.store.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked)); err != nil {
 		r.log.Error("could not save the race", "race", r.race.id, "err", err)
+	} else if r.race.outcomes, err = r.store.RaceOutcomes(ctx, r.race.id); err != nil {
+		r.log.Error("could not load the race's outcomes", "race", r.race.id, "err", err)
 	}
 	r.log.Info("race finished", "race", r.race.id, "participants", len(ranked), "finishers", len(r.race.finishers))
 
-	r.broadcast(&racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResults{RaceResults: r.race.results(ranked)}})
+	for _, s := range r.seats {
+		s.client.Send(r.race.results(ranked, s.PlayerID))
+	}
 	r.sendState()
 	r.closeIfDrained()
 }

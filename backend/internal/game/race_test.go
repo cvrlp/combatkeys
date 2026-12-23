@@ -7,6 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
@@ -484,4 +485,78 @@ func TestKeysFromTheLastRaceAreIgnored(t *testing.T) {
 		room.Keystrokes(annClient, annClient.race(), typed(dogText.Body, 9000), time.Now().Add(9*time.Second), 0)
 		annClient.expect(t, "Ann finished in 9000ms", "results Ann=1 Bob=dnf", "finished host=Ann members=Ann")
 	})
+}
+
+func ownOutcome(t *testing.T, c *fakeClient) *racepb.RaceOutcome {
+	t.Helper()
+	for _, m := range c.take() {
+		if results := m.GetRaceResults(); results != nil {
+			return results.GetMine()
+		}
+	}
+	t.Fatal("no results arrived")
+	return nil
+}
+
+func TestTheResultsTellEachRacerTheirOwnOutcome(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := &fakeStore{texts: []store.Text{foxText}, outcomes: map[uuid.UUID]store.RaceOutcome{
+			ann.PlayerID: {
+				Rating: &store.RatingChange{Before: 1040.2, After: 1055.7, Races: 12},
+				Past:   &store.PastRaces{BestWPM: 80, LastWPM: 70, WeekAccuracy: 0.97},
+			},
+			bob.PlayerID: {Rating: &store.RatingChange{Before: 1510, After: 1494.5, Races: 10}},
+		}}
+		room, annClient, bobClient := startRace(t, st)
+		time.Sleep(10 * time.Second)
+		for _, c := range []*fakeClient{annClient, bobClient} {
+			c.take()
+			room.Keystrokes(c, c.race(), typed(foxText.Body, 9000), time.Now(), 0)
+		}
+
+		goal := func(title racepb.RaceTitle, from, rating int32) *racepb.RaceGoal {
+			return &racepb.RaceGoal{Title: title, From: from, Rating: rating}
+		}
+		want := &racepb.RaceOutcome{
+			Before: &racepb.RaceStanding{Races: 11, Rating: 1040, Title: racepb.RaceTitle_RACE_TITLE_TYPIST, Next: goal(racepb.RaceTitle_RACE_TITLE_WORDSMITH, 900, 1050)},
+			After:  &racepb.RaceStanding{Races: 12, Rating: 1056, Title: racepb.RaceTitle_RACE_TITLE_WORDSMITH, Next: goal(racepb.RaceTitle_RACE_TITLE_TYPEMASTER, 1050, 1250)},
+			Past:   &racepb.PastRaces{BestWpm: 80, LastWpm: 70, WeekAccuracy: 0.97},
+		}
+		if got := ownOutcome(t, annClient); !proto.Equal(got, want) {
+			t.Errorf("Ann's outcome:\n got %v\nwant %v", got, want)
+		}
+		want = &racepb.RaceOutcome{
+			Before: &racepb.RaceStanding{Races: 9},
+			After:  &racepb.RaceStanding{Races: 10, Rating: 1495, Title: racepb.RaceTitle_RACE_TITLE_TYPEMASTER, Next: goal(racepb.RaceTitle_RACE_TITLE_GOD_OF_TYPING, 1250, 1500)},
+		}
+		if got := ownOutcome(t, bobClient); !proto.Equal(got, want) {
+			t.Errorf("Bob's outcome, with a rank for the first time:\n got %v\nwant %v", got, want)
+		}
+
+		room.Disconnect(annClient)
+		if got := ownOutcome(t, join(t, room, ann)); got.GetAfter().GetRating() != 1056 {
+			t.Errorf("Ann's outcome after coming back: %v, want the same one", got)
+		}
+	})
+}
+
+func TestResultsWithoutAnOutcome(t *testing.T) {
+	for name, st := range map[string]*fakeStore{
+		"the race wasn't saved":     {saveErr: errors.New("database down")},
+		"the outcome couldn't load": {outcomeErr: errors.New("database down")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				st.texts = []store.Text{foxText}
+				st.outcomes = map[uuid.UUID]store.RaceOutcome{ann.PlayerID: {Past: &store.PastRaces{BestWPM: 80, LastWPM: 80}}}
+				room, annClient, bobClient := startRace(t, st)
+				room.Leave(bobClient)
+				annClient.take()
+				room.Keystrokes(annClient, annClient.race(), typed(foxText.Body, 9000), time.Now().Add(9*time.Second), 0)
+				if got := ownOutcome(t, annClient); got != nil {
+					t.Errorf("outcome %v, want none", got)
+				}
+			})
+		})
+	}
 }

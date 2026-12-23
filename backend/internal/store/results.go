@@ -90,6 +90,23 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 	return res, created, nil
 }
 
+func (s *Store) PreviousBest(ctx context.Context, r Result) (*float64, error) {
+	if r.TestLength == nil {
+		return nil, nil
+	}
+	wpm, err := s.queries.PreviousBest(ctx, dbgen.PreviousBestParams{
+		PlayerID: r.PlayerID,
+		Mode:     r.Mode,
+		Length:   *r.TestLength,
+		BeforeAt: r.CreatedAt,
+		BeforeID: r.ID,
+	})
+	if err != nil || wpm == 0 {
+		return nil, err
+	}
+	return &wpm, nil
+}
+
 type ResultCursor struct {
 	CreatedAt time.Time
 	ID        uuid.UUID

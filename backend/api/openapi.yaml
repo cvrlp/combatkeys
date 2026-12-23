@@ -464,9 +464,9 @@ paths:
               $ref: "#/components/schemas/NewResult"
       responses:
         "200":
-          $ref: "#/components/responses/Result"
+          $ref: "#/components/responses/SavedResult"
         "201":
-          $ref: "#/components/responses/Result"
+          $ref: "#/components/responses/SavedResult"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -622,12 +622,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Player"
-    Result:
+    SavedResult:
       description: The result.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Result"
+            $ref: "#/components/schemas/SavedResult"
     Room:
       description: The room.
       content:
@@ -873,7 +873,6 @@ components:
 
     Result:
       type: object
-      additionalProperties: false
       required: [id, textId, mode, length, rulesVersion, wpm, rawWpm, accuracy, consistency, durationMs, vsGhosts, createdAt]
       properties:
         id:
@@ -916,6 +915,20 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    SavedResult:
+      allOf:
+        - $ref: "#/components/schemas/Result"
+        - type: object
+          required: [previousBest]
+          properties:
+            previousBest:
+              type: number
+              format: double
+              nullable: true
+              description: >
+                The player's highest wpm at this mode and length before this
+                result. Null for a first test and for passages.
 
     ResultList:
       type: object

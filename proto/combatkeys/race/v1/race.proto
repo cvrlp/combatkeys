@@ -146,9 +146,35 @@ message Placing {
   bool ghost = 8;
 }
 
+message RaceGoal {
+  RaceTitle title = 1;
+  int32 from = 2;
+  int32 rating = 3;
+}
+
+message RaceStanding {
+  uint32 races = 1;
+  int32 rating = 2;
+  RaceTitle title = 3;
+  RaceGoal next = 4;
+}
+
+message PastRaces {
+  double best_wpm = 1;
+  double last_wpm = 2;
+  double week_accuracy = 3;
+}
+
+message RaceOutcome {
+  RaceStanding before = 1;
+  RaceStanding after = 2;
+  PastRaces past = 3;
+}
+
 message RaceResults {
   string race_id = 1;
   repeated Placing placings = 2;
+  RaceOutcome mine = 3;
 }
 
 enum ErrorCode {

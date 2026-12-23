@@ -79,3 +79,11 @@ WHERE results.id = sqlc.arg(id)
       WHERE kept.player_id = sqlc.arg(player_id)
         AND kept.idempotency_key = results.idempotency_key
   );
+
+-- name: PreviousBest :one
+SELECT COALESCE(max(wpm), 0)::float8 AS wpm
+FROM results
+WHERE player_id = sqlc.arg(player_id)
+  AND mode = sqlc.arg(mode)
+  AND test_length = sqlc.arg(length)::integer
+  AND (created_at, id) < (sqlc.arg(before_at)::timestamptz, sqlc.arg(before_id)::uuid);

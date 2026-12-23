@@ -66,6 +66,7 @@ type race struct {
 	startAt   time.Time
 	racers    []*racer
 	finishers []*racer
+	outcomes  map[uuid.UUID]store.RaceOutcome
 }
 
 func newRace(text store.Text, startAt time.Time, seats []seat, ghosts []*racer) *race {
@@ -235,7 +236,7 @@ func (rc *race) rank() []*racer {
 	return ranked
 }
 
-func (rc *race) results(ranked []*racer) *racepb.RaceResults {
+func (rc *race) results(ranked []*racer, reader uuid.UUID) *racepb.ServerMessage {
 	placings := make([]*racepb.Placing, len(ranked))
 	for i, p := range ranked {
 		placings[i] = &racepb.Placing{PlayerId: p.PlayerID.String(), Nickname: p.Nickname, DidNotFinish: p.out, Ghost: p.ghost != nil}
@@ -247,7 +248,11 @@ func (rc *race) results(ranked []*racer) *racepb.RaceResults {
 			placings[i].Accuracy = stats.Accuracy
 		}
 	}
-	return &racepb.RaceResults{RaceId: rc.id.String(), Placings: placings}
+	results := &racepb.RaceResults{RaceId: rc.id.String(), Placings: placings}
+	if o, ok := rc.outcomes[reader]; ok {
+		results.Mine = toOutcome(o)
+	}
+	return &racepb.ServerMessage{Body: &racepb.ServerMessage_RaceResults{RaceResults: results}}
 }
 
 func (rc *race) record(roomCode, kind string, ranked []*racer) store.NewRace {

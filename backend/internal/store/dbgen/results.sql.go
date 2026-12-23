@@ -202,6 +202,36 @@ func (q *Queries) MoveResult(ctx context.Context, arg MoveResultParams) error {
 	return err
 }
 
+const previousBest = `-- name: PreviousBest :one
+SELECT COALESCE(max(wpm), 0)::float8 AS wpm
+FROM results
+WHERE player_id = $1
+  AND mode = $2
+  AND test_length = $3::integer
+  AND (created_at, id) < ($4::timestamptz, $5::uuid)
+`
+
+type PreviousBestParams struct {
+	PlayerID uuid.UUID
+	Mode     string
+	Length   int32
+	BeforeAt time.Time
+	BeforeID uuid.UUID
+}
+
+func (q *Queries) PreviousBest(ctx context.Context, arg PreviousBestParams) (float64, error) {
+	row := q.db.QueryRow(ctx, previousBest,
+		arg.PlayerID,
+		arg.Mode,
+		arg.Length,
+		arg.BeforeAt,
+		arg.BeforeID,
+	)
+	var wpm float64
+	err := row.Scan(&wpm)
+	return wpm, err
+}
+
 const resultByIdempotencyKey = `-- name: ResultByIdempotencyKey :one
 SELECT id, player_id, text_id, mode, rules_version, wpm, raw_wpm, accuracy, duration_ms, vs_ghosts, idempotency_key, created_at, race_id, test_length, consistency, cheat_check, removed_at
 FROM results

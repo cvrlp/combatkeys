@@ -3,6 +3,7 @@ package store_test
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -330,5 +331,85 @@ func TestRaceConstraints(t *testing.T) {
 		if !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "23") {
 			t.Errorf("%s: err = %v, want the database to reject it with a constraint violation (SQLSTATE 23...)", name, err)
 		}
+	}
+}
+
+func outcomesOf(t *testing.T, s *store.Store, r store.NewRace) map[uuid.UUID]store.RaceOutcome {
+	t.Helper()
+	outcomes, err := s.RaceOutcomes(t.Context(), r.ID)
+	if err != nil {
+		t.Fatalf("RaceOutcomes: %v", err)
+	}
+	return outcomes
+}
+
+func TestRaceOutcomesShowRatingChanges(t *testing.T) {
+	t.Parallel()
+	s, _, ann, ben := twoAccounts(t)
+	guest := newPlayer(t, s)
+	first := quickRace(placed(ann, 1), placed(ben, 2), placed(guest, 3))
+	saveRace(t, s, first)
+
+	outcomes := outcomesOf(t, s, first)
+	if len(outcomes) != 3 {
+		t.Fatalf("%d outcomes, want 3", len(outcomes))
+	}
+	if got, want := outcomes[ann.ID].Rating, (&store.RatingChange{Before: 1000, After: 1016, Races: 1}); !reflect.DeepEqual(got, want) {
+		t.Errorf("Ann's rating change %+v, want %+v", got, want)
+	}
+	if got := outcomes[guest.ID].Rating; got != nil {
+		t.Errorf("a guest's rating change %+v, want none", got)
+	}
+
+	friendly := newRace(placed(ann, 1), placed(ben, 2))
+	saveRace(t, s, friendly)
+	if got := outcomesOf(t, s, friendly)[ann.ID].Rating; got != nil {
+		t.Errorf("a private race's rating change %+v, want none", got)
+	}
+}
+
+func TestRaceOutcomesRememberEarlierRaces(t *testing.T) {
+	t.Parallel()
+	s, pool, ann, ben := twoAccounts(t)
+	typed := func(wpm, accuracy float64) store.NewRace {
+		p := placed(ann, 1)
+		p.Stats.WPM, p.Stats.Accuracy = wpm, accuracy
+		return newRace(p, placed(ben, 2))
+	}
+	check := func(what string, r store.NewRace, want *store.PastRaces) {
+		t.Helper()
+		if got := outcomesOf(t, s, r)[ann.ID].Past; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, want %+v", what, got, want)
+		}
+	}
+
+	first, second, third := typed(80, 0.99), typed(90, 0.97), typed(70, 0.95)
+	saveRace(t, s, first)
+	check("the first race", first, nil)
+
+	_, err := pool.Exec(t.Context(), "UPDATE results SET created_at = now() - interval '8 days'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveRace(t, s, second)
+	check("a race after a week away", second, &store.PastRaces{BestWPM: 80, LastWPM: 80})
+	saveRace(t, s, third)
+	check("the third race", third, &store.PastRaces{BestWPM: 90, LastWPM: 90, WeekAccuracy: 0.97})
+
+	saveResult(t, s, newResult(ann.ID, "a-typing-test"))
+	fourth := typed(60, 0.9)
+	saveRace(t, s, fourth)
+	check("a race after a typing test", fourth, &store.PastRaces{BestWPM: 90, LastWPM: 70, WeekAccuracy: 0.97})
+}
+
+func TestRaceOutcomesLeaveGhostsOut(t *testing.T) {
+	t.Parallel()
+	s, _, ann, _ := twoAccounts(t)
+	recording := saveResult(t, s, newResult(newPlayer(t, s).ID, "a-recording"))
+	race := quickRace(placed(ann, 1), store.NewRaceParticipant{Ghost: true, GhostResultID: recording.ID, Position: 2})
+	saveRace(t, s, race)
+	outcomes := outcomesOf(t, s, race)
+	if len(outcomes) != 1 || outcomes[ann.ID] != (store.RaceOutcome{}) {
+		t.Errorf("outcomes %+v, want only Ann's, with nothing to tell", outcomes)
 	}
 }
