@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
+	"github.com/cvrlp/combatkeys/backend/internal/rating"
 )
 
 func marshal(t *testing.T, m proto.Message) []byte {
@@ -74,5 +75,20 @@ func TestEncodeServerMessageSetsTheVersion(t *testing.T) {
 	}
 	if m.GetProtocolVersion() != 0 {
 		t.Errorf("encodeServerMessage changed the message it was given")
+	}
+}
+
+func TestEveryTitleIsInTheProtocol(t *testing.T) {
+	for title, want := range map[rating.Title]racepb.RaceTitle{
+		"":                 racepb.RaceTitle_RACE_TITLE_UNSPECIFIED,
+		rating.Keystarter:  racepb.RaceTitle_RACE_TITLE_KEYSTARTER,
+		rating.Typist:      racepb.RaceTitle_RACE_TITLE_TYPIST,
+		rating.Wordsmith:   racepb.RaceTitle_RACE_TITLE_WORDSMITH,
+		rating.Typemaster:  racepb.RaceTitle_RACE_TITLE_TYPEMASTER,
+		rating.GodOfTyping: racepb.RaceTitle_RACE_TITLE_GOD_OF_TYPING,
+	} {
+		if got := protocolTitles[title]; got != want {
+			t.Errorf("%q is sent as %v, want %v", title, got, want)
+		}
 	}
 }

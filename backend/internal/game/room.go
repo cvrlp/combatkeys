@@ -12,6 +12,7 @@ import (
 
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
+	"github.com/cvrlp/combatkeys/backend/internal/rating"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -25,6 +26,8 @@ var (
 type Member struct {
 	PlayerID uuid.UUID
 	Nickname string
+	Title    rating.Title
+	Rating   int
 }
 
 type Client interface {
@@ -571,7 +574,12 @@ func (r *Room) sendState() {
 	}
 	members := make([]*racepb.Member, len(r.seats))
 	for i, s := range r.seats {
-		members[i] = &racepb.Member{PlayerId: s.PlayerID.String(), Nickname: s.Nickname}
+		members[i] = &racepb.Member{
+			PlayerId: s.PlayerID.String(),
+			Nickname: s.Nickname,
+			Title:    protocolTitles[s.Title],
+			Rating:   int32(s.Rating),
+		}
 	}
 	state := &racepb.RoomState{
 		Code:         r.code,

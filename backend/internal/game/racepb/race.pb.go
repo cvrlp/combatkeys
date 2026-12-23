@@ -76,6 +76,64 @@ func (RacePhase) EnumDescriptor() ([]byte, []int) {
 	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{0}
 }
 
+type RaceTitle int32
+
+const (
+	RaceTitle_RACE_TITLE_UNSPECIFIED   RaceTitle = 0
+	RaceTitle_RACE_TITLE_KEYSTARTER    RaceTitle = 1
+	RaceTitle_RACE_TITLE_TYPIST        RaceTitle = 2
+	RaceTitle_RACE_TITLE_WORDSMITH     RaceTitle = 3
+	RaceTitle_RACE_TITLE_TYPEMASTER    RaceTitle = 4
+	RaceTitle_RACE_TITLE_GOD_OF_TYPING RaceTitle = 5
+)
+
+// Enum value maps for RaceTitle.
+var (
+	RaceTitle_name = map[int32]string{
+		0: "RACE_TITLE_UNSPECIFIED",
+		1: "RACE_TITLE_KEYSTARTER",
+		2: "RACE_TITLE_TYPIST",
+		3: "RACE_TITLE_WORDSMITH",
+		4: "RACE_TITLE_TYPEMASTER",
+		5: "RACE_TITLE_GOD_OF_TYPING",
+	}
+	RaceTitle_value = map[string]int32{
+		"RACE_TITLE_UNSPECIFIED":   0,
+		"RACE_TITLE_KEYSTARTER":    1,
+		"RACE_TITLE_TYPIST":        2,
+		"RACE_TITLE_WORDSMITH":     3,
+		"RACE_TITLE_TYPEMASTER":    4,
+		"RACE_TITLE_GOD_OF_TYPING": 5,
+	}
+)
+
+func (x RaceTitle) Enum() *RaceTitle {
+	p := new(RaceTitle)
+	*p = x
+	return p
+}
+
+func (x RaceTitle) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RaceTitle) Descriptor() protoreflect.EnumDescriptor {
+	return file_combatkeys_race_v1_race_proto_enumTypes[1].Descriptor()
+}
+
+func (RaceTitle) Type() protoreflect.EnumType {
+	return &file_combatkeys_race_v1_race_proto_enumTypes[1]
+}
+
+func (x RaceTitle) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RaceTitle.Descriptor instead.
+func (RaceTitle) EnumDescriptor() ([]byte, []int) {
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{1}
+}
+
 type ErrorCode int32
 
 const (
@@ -145,11 +203,11 @@ func (x ErrorCode) String() string {
 }
 
 func (ErrorCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_combatkeys_race_v1_race_proto_enumTypes[1].Descriptor()
+	return file_combatkeys_race_v1_race_proto_enumTypes[2].Descriptor()
 }
 
 func (ErrorCode) Type() protoreflect.EnumType {
-	return &file_combatkeys_race_v1_race_proto_enumTypes[1]
+	return &file_combatkeys_race_v1_race_proto_enumTypes[2]
 }
 
 func (x ErrorCode) Number() protoreflect.EnumNumber {
@@ -158,7 +216,7 @@ func (x ErrorCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ErrorCode.Descriptor instead.
 func (ErrorCode) EnumDescriptor() ([]byte, []int) {
-	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{1}
+	return file_combatkeys_race_v1_race_proto_rawDescGZIP(), []int{2}
 }
 
 type ClientMessage struct {
@@ -942,6 +1000,8 @@ type Member struct {
 	PlayerId      string                 `protobuf:"bytes,1,opt,name=player_id,json=playerId,proto3" json:"player_id,omitempty"`
 	Nickname      string                 `protobuf:"bytes,2,opt,name=nickname,proto3" json:"nickname,omitempty"`
 	GhostWpm      uint32                 `protobuf:"varint,3,opt,name=ghost_wpm,json=ghostWpm,proto3" json:"ghost_wpm,omitempty"`
+	Title         RaceTitle              `protobuf:"varint,4,opt,name=title,proto3,enum=combatkeys.race.v1.RaceTitle" json:"title,omitempty"`
+	Rating        int32                  `protobuf:"varint,5,opt,name=rating,proto3" json:"rating,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -993,6 +1053,20 @@ func (x *Member) GetNickname() string {
 func (x *Member) GetGhostWpm() uint32 {
 	if x != nil {
 		return x.GhostWpm
+	}
+	return 0
+}
+
+func (x *Member) GetTitle() RaceTitle {
+	if x != nil {
+		return x.Title
+	}
+	return RaceTitle_RACE_TITLE_UNSPECIFIED
+}
+
+func (x *Member) GetRating() int32 {
+	if x != nil {
+		return x.Rating
 	}
 	return 0
 }
@@ -1664,11 +1738,13 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vclient_time\x18\x01 \x01(\x01R\n" +
 	"clientTime\x12\x1f\n" +
 	"\vserver_time\x18\x02 \x01(\x03R\n" +
-	"serverTime\"^\n" +
+	"serverTime\"\xab\x01\n" +
 	"\x06Member\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1b\n" +
-	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\"\xe6\x01\n" +
+	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\x123\n" +
+	"\x05title\x18\x04 \x01(\x0e2\x1d.combatkeys.race.v1.RaceTitleR\x05title\x12\x16\n" +
+	"\x06rating\x18\x05 \x01(\x05R\x06rating\"\xe6\x01\n" +
 	"\tRoomState\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1d.combatkeys.race.v1.RacePhaseR\x05phase\x12$\n" +
@@ -1723,7 +1799,14 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\x12RACE_PHASE_WAITING\x10\x01\x12\x18\n" +
 	"\x14RACE_PHASE_COUNTDOWN\x10\x02\x12\x15\n" +
 	"\x11RACE_PHASE_RACING\x10\x03\x12\x17\n" +
-	"\x13RACE_PHASE_FINISHED\x10\x04*\xbb\x03\n" +
+	"\x13RACE_PHASE_FINISHED\x10\x04*\xac\x01\n" +
+	"\tRaceTitle\x12\x1a\n" +
+	"\x16RACE_TITLE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15RACE_TITLE_KEYSTARTER\x10\x01\x12\x15\n" +
+	"\x11RACE_TITLE_TYPIST\x10\x02\x12\x18\n" +
+	"\x14RACE_TITLE_WORDSMITH\x10\x03\x12\x19\n" +
+	"\x15RACE_TITLE_TYPEMASTER\x10\x04\x12\x1c\n" +
+	"\x18RACE_TITLE_GOD_OF_TYPING\x10\x05*\xbb\x03\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ERROR_CODE_BAD_REQUEST\x10\x01\x12#\n" +
@@ -1754,64 +1837,66 @@ func file_combatkeys_race_v1_race_proto_rawDescGZIP() []byte {
 	return file_combatkeys_race_v1_race_proto_rawDescData
 }
 
-var file_combatkeys_race_v1_race_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_combatkeys_race_v1_race_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_combatkeys_race_v1_race_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_combatkeys_race_v1_race_proto_goTypes = []any{
 	(RacePhase)(0),         // 0: combatkeys.race.v1.RacePhase
-	(ErrorCode)(0),         // 1: combatkeys.race.v1.ErrorCode
-	(*ClientMessage)(nil),  // 2: combatkeys.race.v1.ClientMessage
-	(*ServerMessage)(nil),  // 3: combatkeys.race.v1.ServerMessage
-	(*Hello)(nil),          // 4: combatkeys.race.v1.Hello
-	(*Ping)(nil),           // 5: combatkeys.race.v1.Ping
-	(*JoinRoom)(nil),       // 6: combatkeys.race.v1.JoinRoom
-	(*Ready)(nil),          // 7: combatkeys.race.v1.Ready
-	(*Keystroke)(nil),      // 8: combatkeys.race.v1.Keystroke
-	(*KeystrokeBatch)(nil), // 9: combatkeys.race.v1.KeystrokeBatch
-	(*Leave)(nil),          // 10: combatkeys.race.v1.Leave
-	(*Welcome)(nil),        // 11: combatkeys.race.v1.Welcome
-	(*Pong)(nil),           // 12: combatkeys.race.v1.Pong
-	(*Member)(nil),         // 13: combatkeys.race.v1.Member
-	(*RoomState)(nil),      // 14: combatkeys.race.v1.RoomState
-	(*Countdown)(nil),      // 15: combatkeys.race.v1.Countdown
-	(*RaceResumed)(nil),    // 16: combatkeys.race.v1.RaceResumed
-	(*PlayerProgress)(nil), // 17: combatkeys.race.v1.PlayerProgress
-	(*Progress)(nil),       // 18: combatkeys.race.v1.Progress
-	(*PlayerFinished)(nil), // 19: combatkeys.race.v1.PlayerFinished
-	(*Placing)(nil),        // 20: combatkeys.race.v1.Placing
-	(*RaceResults)(nil),    // 21: combatkeys.race.v1.RaceResults
-	(*Error)(nil),          // 22: combatkeys.race.v1.Error
+	(RaceTitle)(0),         // 1: combatkeys.race.v1.RaceTitle
+	(ErrorCode)(0),         // 2: combatkeys.race.v1.ErrorCode
+	(*ClientMessage)(nil),  // 3: combatkeys.race.v1.ClientMessage
+	(*ServerMessage)(nil),  // 4: combatkeys.race.v1.ServerMessage
+	(*Hello)(nil),          // 5: combatkeys.race.v1.Hello
+	(*Ping)(nil),           // 6: combatkeys.race.v1.Ping
+	(*JoinRoom)(nil),       // 7: combatkeys.race.v1.JoinRoom
+	(*Ready)(nil),          // 8: combatkeys.race.v1.Ready
+	(*Keystroke)(nil),      // 9: combatkeys.race.v1.Keystroke
+	(*KeystrokeBatch)(nil), // 10: combatkeys.race.v1.KeystrokeBatch
+	(*Leave)(nil),          // 11: combatkeys.race.v1.Leave
+	(*Welcome)(nil),        // 12: combatkeys.race.v1.Welcome
+	(*Pong)(nil),           // 13: combatkeys.race.v1.Pong
+	(*Member)(nil),         // 14: combatkeys.race.v1.Member
+	(*RoomState)(nil),      // 15: combatkeys.race.v1.RoomState
+	(*Countdown)(nil),      // 16: combatkeys.race.v1.Countdown
+	(*RaceResumed)(nil),    // 17: combatkeys.race.v1.RaceResumed
+	(*PlayerProgress)(nil), // 18: combatkeys.race.v1.PlayerProgress
+	(*Progress)(nil),       // 19: combatkeys.race.v1.Progress
+	(*PlayerFinished)(nil), // 20: combatkeys.race.v1.PlayerFinished
+	(*Placing)(nil),        // 21: combatkeys.race.v1.Placing
+	(*RaceResults)(nil),    // 22: combatkeys.race.v1.RaceResults
+	(*Error)(nil),          // 23: combatkeys.race.v1.Error
 }
 var file_combatkeys_race_v1_race_proto_depIdxs = []int32{
-	4,  // 0: combatkeys.race.v1.ClientMessage.hello:type_name -> combatkeys.race.v1.Hello
-	5,  // 1: combatkeys.race.v1.ClientMessage.ping:type_name -> combatkeys.race.v1.Ping
-	6,  // 2: combatkeys.race.v1.ClientMessage.join_room:type_name -> combatkeys.race.v1.JoinRoom
-	7,  // 3: combatkeys.race.v1.ClientMessage.ready:type_name -> combatkeys.race.v1.Ready
-	9,  // 4: combatkeys.race.v1.ClientMessage.keystroke_batch:type_name -> combatkeys.race.v1.KeystrokeBatch
-	10, // 5: combatkeys.race.v1.ClientMessage.leave:type_name -> combatkeys.race.v1.Leave
-	11, // 6: combatkeys.race.v1.ServerMessage.welcome:type_name -> combatkeys.race.v1.Welcome
-	12, // 7: combatkeys.race.v1.ServerMessage.pong:type_name -> combatkeys.race.v1.Pong
-	14, // 8: combatkeys.race.v1.ServerMessage.room_state:type_name -> combatkeys.race.v1.RoomState
-	15, // 9: combatkeys.race.v1.ServerMessage.countdown:type_name -> combatkeys.race.v1.Countdown
-	18, // 10: combatkeys.race.v1.ServerMessage.progress:type_name -> combatkeys.race.v1.Progress
-	19, // 11: combatkeys.race.v1.ServerMessage.player_finished:type_name -> combatkeys.race.v1.PlayerFinished
-	21, // 12: combatkeys.race.v1.ServerMessage.race_results:type_name -> combatkeys.race.v1.RaceResults
-	22, // 13: combatkeys.race.v1.ServerMessage.error:type_name -> combatkeys.race.v1.Error
-	16, // 14: combatkeys.race.v1.ServerMessage.race_resumed:type_name -> combatkeys.race.v1.RaceResumed
-	8,  // 15: combatkeys.race.v1.KeystrokeBatch.keystrokes:type_name -> combatkeys.race.v1.Keystroke
-	0,  // 16: combatkeys.race.v1.RoomState.phase:type_name -> combatkeys.race.v1.RacePhase
-	13, // 17: combatkeys.race.v1.RoomState.members:type_name -> combatkeys.race.v1.Member
-	13, // 18: combatkeys.race.v1.Countdown.ghosts:type_name -> combatkeys.race.v1.Member
-	15, // 19: combatkeys.race.v1.RaceResumed.race:type_name -> combatkeys.race.v1.Countdown
-	8,  // 20: combatkeys.race.v1.RaceResumed.keystrokes:type_name -> combatkeys.race.v1.Keystroke
-	13, // 21: combatkeys.race.v1.RaceResumed.racers:type_name -> combatkeys.race.v1.Member
-	17, // 22: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
-	20, // 23: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
-	1,  // 24: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	5,  // 0: combatkeys.race.v1.ClientMessage.hello:type_name -> combatkeys.race.v1.Hello
+	6,  // 1: combatkeys.race.v1.ClientMessage.ping:type_name -> combatkeys.race.v1.Ping
+	7,  // 2: combatkeys.race.v1.ClientMessage.join_room:type_name -> combatkeys.race.v1.JoinRoom
+	8,  // 3: combatkeys.race.v1.ClientMessage.ready:type_name -> combatkeys.race.v1.Ready
+	10, // 4: combatkeys.race.v1.ClientMessage.keystroke_batch:type_name -> combatkeys.race.v1.KeystrokeBatch
+	11, // 5: combatkeys.race.v1.ClientMessage.leave:type_name -> combatkeys.race.v1.Leave
+	12, // 6: combatkeys.race.v1.ServerMessage.welcome:type_name -> combatkeys.race.v1.Welcome
+	13, // 7: combatkeys.race.v1.ServerMessage.pong:type_name -> combatkeys.race.v1.Pong
+	15, // 8: combatkeys.race.v1.ServerMessage.room_state:type_name -> combatkeys.race.v1.RoomState
+	16, // 9: combatkeys.race.v1.ServerMessage.countdown:type_name -> combatkeys.race.v1.Countdown
+	19, // 10: combatkeys.race.v1.ServerMessage.progress:type_name -> combatkeys.race.v1.Progress
+	20, // 11: combatkeys.race.v1.ServerMessage.player_finished:type_name -> combatkeys.race.v1.PlayerFinished
+	22, // 12: combatkeys.race.v1.ServerMessage.race_results:type_name -> combatkeys.race.v1.RaceResults
+	23, // 13: combatkeys.race.v1.ServerMessage.error:type_name -> combatkeys.race.v1.Error
+	17, // 14: combatkeys.race.v1.ServerMessage.race_resumed:type_name -> combatkeys.race.v1.RaceResumed
+	9,  // 15: combatkeys.race.v1.KeystrokeBatch.keystrokes:type_name -> combatkeys.race.v1.Keystroke
+	1,  // 16: combatkeys.race.v1.Member.title:type_name -> combatkeys.race.v1.RaceTitle
+	0,  // 17: combatkeys.race.v1.RoomState.phase:type_name -> combatkeys.race.v1.RacePhase
+	14, // 18: combatkeys.race.v1.RoomState.members:type_name -> combatkeys.race.v1.Member
+	14, // 19: combatkeys.race.v1.Countdown.ghosts:type_name -> combatkeys.race.v1.Member
+	16, // 20: combatkeys.race.v1.RaceResumed.race:type_name -> combatkeys.race.v1.Countdown
+	9,  // 21: combatkeys.race.v1.RaceResumed.keystrokes:type_name -> combatkeys.race.v1.Keystroke
+	14, // 22: combatkeys.race.v1.RaceResumed.racers:type_name -> combatkeys.race.v1.Member
+	18, // 23: combatkeys.race.v1.Progress.players:type_name -> combatkeys.race.v1.PlayerProgress
+	21, // 24: combatkeys.race.v1.RaceResults.placings:type_name -> combatkeys.race.v1.Placing
+	2,  // 25: combatkeys.race.v1.Error.code:type_name -> combatkeys.race.v1.ErrorCode
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_combatkeys_race_v1_race_proto_init() }
@@ -1843,7 +1928,7 @@ func file_combatkeys_race_v1_race_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_combatkeys_race_v1_race_proto_rawDesc), len(file_combatkeys_race_v1_race_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,

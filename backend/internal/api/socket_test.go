@@ -190,6 +190,35 @@ func TestRenamingShowsInTheRoom(t *testing.T) {
 	}
 }
 
+func TestTheRoomShowsRanks(t *testing.T) {
+	t.Parallel()
+	srv, _, pool := newTestAPI(t, withAccounts(newFakeAccounts("ann", "bob")))
+	annClient, bobClient := newAccount(t, srv, "ann", "Ann"), newAccount(t, srv, "bob", "Bob")
+	setRaces(t, pool, me(t, srv, annClient).ID, 1049.6, 10, 4)
+	setRaces(t, pool, me(t, srv, bobClient).ID, 1300, 9, 4)
+	guest := newGuest(t, srv)
+
+	code := createRoom(t, srv, annClient).Code
+	watcher := enterRoom(t, srv, annClient, code)
+	enterRoom(t, srv, bobClient, code)
+	enterRoom(t, srv, guest, code)
+	room := watcher.waitFor(t, func(m *racepb.ServerMessage) bool { return len(m.GetRoomState().GetMembers()) == 3 }).GetRoomState()
+
+	for i, want := range []struct {
+		who    string
+		title  racepb.RaceTitle
+		rating int32
+	}{
+		{"an account with 10 rated races", racepb.RaceTitle_RACE_TITLE_WORDSMITH, 1050},
+		{"an account with 9 rated races", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0},
+		{"a guest", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0},
+	} {
+		if got := room.GetMembers()[i]; got.GetTitle() != want.title || got.GetRating() != want.rating {
+			t.Errorf("%s shows %v %d, want %v %d", want.who, got.GetTitle(), got.GetRating(), want.title, want.rating)
+		}
+	}
+}
+
 func TestRaceOverTheAPI(t *testing.T) {
 	t.Parallel()
 	pool := storetest.NewDB(t)

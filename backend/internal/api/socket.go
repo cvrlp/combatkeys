@@ -7,6 +7,8 @@ import (
 
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/rating"
+	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
 func (s *server) OpenRaceSocket(w http.ResponseWriter, r *http.Request) {
@@ -28,5 +30,13 @@ func (s *server) OpenRaceSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	s.games.Serve(r.Context(), conn, game.Member{PlayerID: p.ID, Nickname: p.Nickname})
+	s.games.Serve(r.Context(), conn, toMember(p))
+}
+
+func toMember(p store.Player) game.Member {
+	m := game.Member{PlayerID: p.ID, Nickname: p.Nickname}
+	if p.RatedRaces >= rating.PlacementRaces {
+		m.Title, m.Rating = rating.TitleOf(p.RaceRating), rating.Shown(p.RaceRating)
+	}
+	return m
 }

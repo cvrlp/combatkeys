@@ -76,10 +76,21 @@ enum RacePhase {
   RACE_PHASE_FINISHED = 4;
 }
 
+enum RaceTitle {
+  RACE_TITLE_UNSPECIFIED = 0;
+  RACE_TITLE_KEYSTARTER = 1;
+  RACE_TITLE_TYPIST = 2;
+  RACE_TITLE_WORDSMITH = 3;
+  RACE_TITLE_TYPEMASTER = 4;
+  RACE_TITLE_GOD_OF_TYPING = 5;
+}
+
 message Member {
   string player_id = 1;
   string nickname = 2;
   uint32 ghost_wpm = 3;
+  RaceTitle title = 4;
+  int32 rating = 5;
 }
 
 message RoomState {
