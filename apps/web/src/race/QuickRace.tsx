@@ -3,12 +3,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api, type Room } from "@/api/client";
 import { Alert, Connecting } from "@/components/Notice";
+import { PlayerGate } from "@/player/PlayerGate";
 import { isTextEntry } from "@/typing/keyboard";
+import { onRestartRequest } from "@/typing/restartRequest";
 import { ErrorCode, RacePhase } from "./gen/combatkeys/race/v1/race_pb";
 import { forgetRace, keepRace, keptRace } from "./keptRace";
-import { NoRace, useRestartRequest } from "./NoRace";
+import { NoRace } from "./NoRace";
 import { QuickRaceLobby } from "./QuickRaceLobby";
 import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
+import { RaceStart } from "./RaceStart";
 import { useRaceRoom } from "./useRaceRoom";
 import { refusal } from "./wording";
 
@@ -39,13 +42,31 @@ function newSearch(race: number): SearchState {
 }
 
 export function QuickRace() {
-  const [{ race, tries, problem }, setSearch] = useState(newSearch(1));
+  const [search, setSearch] = useState<SearchState | null>(null);
 
+  useEffect(() => () => setSearch(null), []);
+  useEffect(() => onRestartRequest(() => setSearch(null)), []);
+
+  if (!search) return <RaceStart onFind={() => setSearch(newSearch(1))} />;
+  return (
+    <>
+      <h1 className="sr-only">Quick race</h1>
+      <PlayerGate>
+        <Searches search={search} onChange={setSearch} />
+      </PlayerGate>
+    </>
+  );
+}
+
+interface SearchesProps {
+  search: SearchState;
+  onChange: (search: SearchState) => void;
+}
+
+function Searches({ search: { race, tries, problem }, onChange: setSearch }: SearchesProps) {
   function raceAgain() {
     setSearch(newSearch(race + 1));
   }
-
-  useEffect(() => () => setSearch((last) => newSearch(last.race + 1)), []);
 
   function missed() {
     if (tries < MAX_TRIES) setSearch({ race, tries: tries + 1, problem: null });
@@ -141,10 +162,6 @@ function QuickRaceRoom({ found, onMissed, onRaceAgain }: QuickRaceRoomProps) {
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
-
-  useRestartRequest(() => {
-    if (!waiting) onRaceAgain();
-  });
 
   if (missed) return <Connecting />;
   if (closed && error?.code === ErrorCode.UNSUPPORTED_PROTOCOL) {

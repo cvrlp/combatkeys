@@ -75,8 +75,8 @@ export function RaceLobby({
         <Members
           members={members}
           me={me}
-          hostId={hostId}
-          count={`${members.length} of ${maxPlayers}`}
+          heading={`${members.length} of ${maxPlayers}`}
+          detail={({ playerId }) => playerId === hostId && "host"}
         />
       )}
     </LobbyLayout>

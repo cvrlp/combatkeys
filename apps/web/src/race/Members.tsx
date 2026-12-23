@@ -1,31 +1,32 @@
+import type { ReactNode } from "react";
 import { Icon } from "@/components/Icon";
 import { RacerName, rowClass } from "./RacerRow";
-import type { RaceMember } from "./raceState";
+import type { RoomMember } from "./raceState";
 
 interface MembersProps {
-  members: readonly RaceMember[];
+  members: readonly RoomMember[];
   me: string | null;
-  hostId?: string;
-  count?: string;
+  heading: string;
+  detail: (member: RoomMember) => ReactNode;
   openPlaces?: number;
 }
 
-export function Members({ members, me, hostId, count, openPlaces = 0 }: MembersProps) {
+export function Members({ members, me, heading, detail, openPlaces = 0 }: MembersProps) {
   return (
     <table data-testid="members" className="w-full border-separate border-spacing-0">
       <thead className="text-xs text-muted">
         <tr className="*:px-2 *:py-2 *:font-normal sm:*:px-4">
           <th className="w-12 sm:w-16">#</th>
           <th className="text-left">racer</th>
-          <td className="text-right whitespace-nowrap tabular-nums">{count}</td>
+          <td className="text-right whitespace-nowrap tabular-nums">{heading}</td>
         </tr>
       </thead>
       <tbody>
-        {members.map(({ playerId, nickname }, i) => (
-          <tr key={playerId} className={rowClass(playerId === me)}>
+        {members.map((member, i) => (
+          <tr key={member.playerId} className={rowClass(member.playerId === me)}>
             <td className="text-center tabular-nums">{i + 1}</td>
-            <RacerName nickname={nickname} isMe={playerId === me} />
-            <td className="text-right text-sm text-muted">{playerId === hostId && "host"}</td>
+            <RacerName nickname={member.nickname} isMe={member.playerId === me} />
+            <td className="text-right text-sm text-muted">{detail(member)}</td>
           </tr>
         ))}
         {Array.from({ length: openPlaces }, (_, i) => (

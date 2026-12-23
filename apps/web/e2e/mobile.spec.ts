@@ -11,7 +11,7 @@ test("asks for a keyboard before a quick race too", async ({ page }) => {
   await page.goto("/race");
   await expect(page.getByTestId("keyboard-required")).toBeVisible();
   await page.getByRole("button", { name: "I have a keyboard" }).click();
-  await expect(page.getByTestId("ghost-consent")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find a race" })).toBeVisible();
 });
 
 test("the page fits a small phone screen without sideways scrolling", async ({ page }) => {

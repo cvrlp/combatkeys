@@ -1,6 +1,7 @@
 import { Button } from "@/components/Button";
 import { Readout } from "@/components/Readout";
 import { LobbyLayout } from "./LobbyLayout";
+import { MemberRank } from "./MemberRank";
 import { Members } from "./Members";
 import { MyResult } from "./MyResult";
 import { Standings } from "./Standings";
@@ -48,7 +49,13 @@ export function QuickRaceLobby({ room, places, onRaceAgain }: QuickRaceLobbyProp
         </>
       }
     >
-      <Members members={members} me={me} openPlaces={openPlaces} />
+      <Members
+        members={members}
+        me={me}
+        openPlaces={openPlaces}
+        heading="rank"
+        detail={({ rank }) => rank && <MemberRank rank={rank} />}
+      />
     </LobbyLayout>
   );
 }

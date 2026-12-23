@@ -1,7 +1,10 @@
+import type { RaceTitle } from "@/api/client";
 import {
   RacePhase,
+  RaceTitle as SentTitle,
   type Countdown,
   type ErrorCode,
+  type Member,
   type Placing,
   type ServerMessage,
 } from "./gen/combatkeys/race/v1/race_pb";
@@ -9,6 +12,15 @@ import {
 export interface RaceMember {
   playerId: string;
   nickname: string;
+}
+
+export interface Rank {
+  title: RaceTitle;
+  rating: number;
+}
+
+export interface RoomMember extends RaceMember {
+  rank: Rank | null;
 }
 
 export interface Racer extends RaceMember {
@@ -29,7 +41,7 @@ export interface RaceView {
   code: string;
   phase: RacePhase;
   hostId: string;
-  members: RaceMember[];
+  members: RoomMember[];
   startsAt: number | null;
   raceId: string;
   race: Race | null;
@@ -49,6 +61,15 @@ export const initialRaceView: RaceView = {
   error: null,
 };
 
+const TITLE_OF: Record<SentTitle, RaceTitle | null> = {
+  [SentTitle.UNSPECIFIED]: null,
+  [SentTitle.KEYSTARTER]: "keystarter",
+  [SentTitle.TYPIST]: "typist",
+  [SentTitle.WORDSMITH]: "wordsmith",
+  [SentTitle.TYPEMASTER]: "typemaster",
+  [SentTitle.GOD_OF_TYPING]: "god_of_typing",
+};
+
 export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
   switch (body.case) {
     case "roomState": {
@@ -60,7 +81,7 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
         code,
         phase,
         hostId: hostPlayerId,
-        members: members.map(({ playerId, nickname }) => ({ playerId, nickname })),
+        members: members.map(toRoomMember),
         startsAt: Number(startsAt) || null,
       };
     }
@@ -100,6 +121,11 @@ export function reduceRace(view: RaceView, { body }: ServerMessage): RaceView {
     default:
       return view;
   }
+}
+
+function toRoomMember({ playerId, nickname, title: sent, rating }: Member): RoomMember {
+  const title = TITLE_OF[sent] ?? null;
+  return { playerId, nickname, rank: title && { title, rating } };
 }
 
 function startRace(countdown: Countdown, members: readonly RaceMember[]): Race {

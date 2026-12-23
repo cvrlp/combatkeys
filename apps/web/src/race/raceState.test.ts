@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { ErrorCode, RacePhase, ServerMessageSchema } from "./gen/combatkeys/race/v1/race_pb";
+import { ErrorCode, RacePhase, RaceTitle, ServerMessageSchema } from "./gen/combatkeys/race/v1/race_pb";
 import { initialRaceView, reduceRace, type RaceView } from "./raceState";
 
 type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
@@ -71,13 +71,36 @@ describe("reduceRace", () => {
       code: "K7M2QX",
       phase: RacePhase.WAITING,
       hostId: "ana-id",
-      members: [ana, ben],
+      members: [
+        { ...ana, rank: null },
+        { ...ben, rank: null },
+      ],
       startsAt: null,
       raceId: "race-0",
       race: null,
       results: null,
       error: null,
     });
+  });
+
+  it("knows the rank of each ranked member", () => {
+    const ranks = [
+      [RaceTitle.KEYSTARTER, "keystarter"],
+      [RaceTitle.TYPIST, "typist"],
+      [RaceTitle.WORDSMITH, "wordsmith"],
+      [RaceTitle.TYPEMASTER, "typemaster"],
+      [RaceTitle.GOD_OF_TYPING, "god_of_typing"],
+    ] as const;
+    for (const [sent, title] of ranks) {
+      const { members } = after(initialRaceView, {
+        case: "roomState",
+        value: { members: [{ ...ana, title: sent, rating: 1050 }, ben] },
+      });
+      expect(members).toEqual([
+        { ...ana, rank: { title, rating: 1050 } },
+        { ...ben, rank: null },
+      ]);
+    }
   });
 
   it("knows when a quick race starts, until the wait is over", () => {
@@ -122,7 +145,7 @@ describe("reduceRace", () => {
       ["Ana", null],
       ["Ghost · 55 WPM", 55],
     ]);
-    expect(view.members).toEqual([ana, ben]);
+    expect(view.members).toMatchObject([ana, ben]);
   });
 
   it("moves the racers without changing the previous view", () => {

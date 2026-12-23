@@ -1,0 +1,62 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { RacePanel } from "@/account/RacePanel";
+import { useProfile } from "@/account/useProfile";
+import { RankKey } from "@/components/RankKey";
+import { useKnownPlayer } from "@/player/useKnownPlayer";
+
+const NOTE = "text-sm text-muted";
+
+export function MyRank() {
+  const player = useKnownPlayer();
+  if (player === undefined) return <Panel />;
+  if (player?.kind !== "user") return <GuestRank />;
+  return <AccountRank key={player.nickname} name={player.nickname} />;
+}
+
+function Panel({ children }: { children?: ReactNode }) {
+  return (
+    <section
+      aria-label="races"
+      className="flex min-h-36 items-center gap-3 rounded-xl bg-stripe p-5 sm:gap-5"
+    >
+      {children}
+    </section>
+  );
+}
+
+function GuestRank() {
+  return (
+    <Panel>
+      <RankKey title={null} className="-ml-2 size-20 sm:ml-0 sm:size-26" />
+      <div className="space-y-1">
+        <p className="text-2xl">no rank yet</p>
+        <p className={NOTE}>
+          <Link href="/sign-in?next=/race" className="text-accent transition-colors hover:text-fg">
+            Create an account
+          </Link>{" "}
+          to earn a rank in quick races.
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
+function AccountRank({ name }: { name: string }) {
+  const { profile, failed } = useProfile(name);
+  if (failed) {
+    return (
+      <Panel>
+        <p className={NOTE}>Couldn&apos;t load your rank.</p>
+      </Panel>
+    );
+  }
+  return (
+    <>
+      {profile ? <RacePanel race={profile.race} /> : <Panel />}
+      <p className={NOTE}>
+        Your rating changes when you race another account. Ghosts and guests don&apos;t count.
+      </p>
+    </>
+  );
+}

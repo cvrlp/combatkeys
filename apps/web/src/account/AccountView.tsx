@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import type { User } from "firebase/auth";
-import { api, type Profile } from "@/api/client";
 import { Icon } from "@/components/Icon";
 import { BestResults } from "./BestResults";
 import { FAILURE, HEADING } from "./form";
@@ -13,6 +12,7 @@ import { firebaseUser, methodsOf, sendVerification } from "./manage";
 import { ProfileHeader } from "./ProfileHeader";
 import { signOut } from "./signIn";
 import { useAccount } from "./useAccount";
+import { useProfile } from "./useProfile";
 import { SETTINGS } from "./wording";
 
 const ACTION =
@@ -69,30 +69,9 @@ export function AccountView() {
   const id = useId();
   const router = useRouter();
   const player = useAccount("/account");
-  const name = player?.nickname;
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { profile, failed: loadFailed } = useProfile(player?.nickname);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
-
-  useEffect(() => {
-    if (!name) return;
-    let live = true;
-    async function load(of: string) {
-      try {
-        const { data } = await api.GET("/v1/players/{name}", { params: { path: { name: of } } });
-        if (!live) return;
-        if (!data) throw new Error("GET /v1/players/{name} failed");
-        setProfile(data);
-      } catch {
-        if (live) setLoadFailed(true);
-      }
-    }
-    void load(name);
-    return () => {
-      live = false;
-    };
-  }, [name]);
 
   if (!player) return null;
 
