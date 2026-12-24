@@ -20,7 +20,7 @@ export function RoomKeys({ members, me, hostId, places }: RoomKeysProps) {
       <ul
         data-testid="members"
         aria-label="racers"
-        className={`grid sm:grid-cols-4 sm:gap-y-5 ${places > 4 ? "xl:grid-cols-8" : ""}`}
+        className={`grid sm:grid-cols-4 sm:gap-y-5 sm:max-md:text-sm ${places > 4 ? "xl:grid-cols-8 xl:max-[90rem]:text-sm" : ""}`}
       >
         {members.map((member) => (
           <MemberKey

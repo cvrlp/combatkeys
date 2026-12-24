@@ -16,12 +16,13 @@ export function EditableName({ nickname, suffix }: { nickname: string; suffix?: 
       onClick={() => setView("editing")}
       className="group min-w-0 cursor-pointer [text-align:inherit] wrap-anywhere decoration-muted underline-offset-4 outline-none focus-visible:underline"
     >
-      {nickname}{" "}
+      {nickname}
+      {suffix && " "}
       <span className="whitespace-nowrap text-muted">
         {suffix}
         <Icon
           name="pencil"
-          className={`mb-0.5 inline size-3.5 transition-colors group-hover:text-accent group-focus-visible:text-accent ${suffix ? "ml-2" : "-mr-5 ml-1.5"}`}
+          className={`mb-0.5 ml-2 inline size-3.5 transition-colors group-hover:text-accent group-focus-visible:text-accent ${suffix ? "" : "-mr-5.5"}`}
         />
       </span>
     </button>

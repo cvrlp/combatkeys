@@ -37,15 +37,23 @@ async function openNameBox(page: Page) {
 
 async function expectPencilBesideName(page: Page) {
   const button = page.getByTitle("Change your name");
-  const lines = await button.evaluate((element) => {
+  const widthsWherePencilDrops = await button.evaluate((element) => {
+    const space = element.parentElement!;
+    const pencil = element.querySelector("svg")!;
     const name = document.createRange();
     name.selectNodeContents(element.firstChild!);
-    const pencil = element.querySelector("svg")!.getBoundingClientRect();
-    const { top, bottom } = [...name.getClientRects()].at(-1)!;
-    return { top, bottom, pencil: pencil.top + pencil.height / 2 };
+    const dropped: number[] = [];
+    for (let width = 60; width <= 200; width++) {
+      space.style.width = `${width}px`;
+      const lastLine = [...name.getClientRects()].at(-1)!;
+      const { top, height } = pencil.getBoundingClientRect();
+      const middle = top + height / 2;
+      if (middle < lastLine.top || middle > lastLine.bottom) dropped.push(width);
+    }
+    space.style.width = "";
+    return dropped;
   });
-  expect(lines.pencil).toBeGreaterThan(lines.top);
-  expect(lines.pencil).toBeLessThan(lines.bottom);
+  expect(widthsWherePencilDrops).toEqual([]);
 }
 
 test("two guests race through a private link, even if one clock is 30 s fast", async ({
@@ -215,6 +223,32 @@ test("a new name shows for everyone, between races too, and is kept for the next
   await host.goto("/");
   await host.getByRole("button", { name: "Race a friend" }).click();
   await expect(members(host)).toContainText("Typist_1");
+});
+
+test("on a small laptop, the pencil doesn't touch the next racer's long name", async ({
+  page: host,
+  browser,
+}) => {
+  await host.setViewportSize({ width: 1280, height: 720 });
+  const guest = await (await browser.newContext()).newPage();
+  await openRoom(guest, await createRoom(host));
+  for (const [page, name] of [
+    [host, "FearlessPaladin42"],
+    [guest, "FearlessPaladin43"],
+  ] as const) {
+    await openNameBox(page);
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await expect(members(host)).toContainText([name]);
+  }
+
+  const pencil = (await host.getByTitle("Change your name").locator("svg").boundingBox())!;
+  const nextName = await host.getByText("FearlessPaladin43").evaluate((element) => {
+    const name = document.createRange();
+    name.selectNodeContents(element.firstChild!);
+    return name.getBoundingClientRect().left;
+  });
+  expect(pencil.x + pencil.width).toBeLessThan(nextName);
 });
 
 test("a name that isn't allowed stays in the box, and Esc brings the old one back", async ({
