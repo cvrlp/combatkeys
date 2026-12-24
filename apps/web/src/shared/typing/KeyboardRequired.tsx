@@ -10,7 +10,12 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export function KeyboardRequired({ children }: { children: ReactNode }) {
+interface KeyboardRequiredProps {
+  notice?: ReactNode;
+  children: ReactNode;
+}
+
+export function KeyboardRequired({ notice = <Notice />, children }: KeyboardRequiredProps) {
   const touchOnly = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(TOUCH_ONLY).matches,
@@ -21,10 +26,7 @@ export function KeyboardRequired({ children }: { children: ReactNode }) {
   if (touchOnly && !dismissed) {
     return (
       <div data-testid="keyboard-required" className="max-w-sm space-y-4 text-center">
-        <p className="text-lg">CombatKeys needs a physical keyboard.</p>
-        <p className="text-sm text-muted">
-          On-screen keyboards don&apos;t report keys reliably enough for fair results.
-        </p>
+        {notice}
         <button
           type="button"
           onClick={() => setDismissed(true)}
@@ -36,4 +38,15 @@ export function KeyboardRequired({ children }: { children: ReactNode }) {
     );
   }
   return children;
+}
+
+function Notice() {
+  return (
+    <>
+      <p className="text-lg">CombatKeys needs a physical keyboard.</p>
+      <p className="text-sm text-muted">
+        On-screen keyboards don&apos;t report keys reliably enough for fair results.
+      </p>
+    </>
+  );
 }

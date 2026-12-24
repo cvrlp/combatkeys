@@ -10,9 +10,13 @@ const ubuntu = Ubuntu({
   weight: ["400", "500"],
 });
 
+const address = process.env.SITE_ADDRESS;
+
 export const metadata: Metadata = {
+  metadataBase: address ? new URL(address) : null,
   title: "CombatKeys",
   description: "Typing tests and live typing races.",
+  openGraph: { siteName: "CombatKeys", type: "website" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
