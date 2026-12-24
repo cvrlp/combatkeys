@@ -190,13 +190,22 @@ func TestInfo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
 		room := startRoom(t, cfg, &fakeStore{})
-		join(t, room, ann)
-		join(t, room, bob)
-
-		want := game.RoomInfo{Code: roomCode, Players: 2, MaxPlayers: cfg.MaxPlayers}
-		if info, err := room.Info(); err != nil || info != want {
-			t.Errorf("Info = %+v, %v; want %+v", info, err, want)
+		expect := func(when string, players int, host string) {
+			t.Helper()
+			want := game.RoomInfo{Code: roomCode, Players: players, MaxPlayers: cfg.MaxPlayers, Host: host}
+			if info, err := room.Info(); err != nil || info != want {
+				t.Errorf("%s: Info = %+v, %v; want %+v", when, info, err, want)
+			}
 		}
+
+		expect("nobody is here", 0, "")
+		join(t, room, bob)
+		annClient := join(t, room, ann)
+		expect("the creator is here", 2, "Ann")
+		room.Rename(annClient, "Annie")
+		expect("the creator has a new name", 2, "Annie")
+		room.Leave(annClient)
+		expect("the creator left", 1, "Bob")
 	})
 }
 

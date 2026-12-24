@@ -28,8 +28,8 @@ func TestCreateAndGetRoom(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newTestAPI(t, testConfig)
 	room := createRoom(t, srv, newGuest(t, srv))
-	if !roomCodePattern.MatchString(room.Code) || room.Players != 0 || room.MaxPlayers != 8 {
-		t.Errorf("created %+v, want a 6-character code, 0 players and room for 8", room)
+	if !roomCodePattern.MatchString(room.Code) || room.Players != 0 || room.MaxPlayers != 8 || room.Host != nil {
+		t.Errorf("created %+v, want a 6-character code, 0 players, room for 8 and no host yet", room)
 	}
 
 	for _, code := range []string{room.Code, strings.ToLower(room.Code)} {
@@ -43,6 +43,19 @@ func TestCreateAndGetRoom(t *testing.T) {
 	}
 	for _, code := range []string{"nope", "ZZZZZZ", "K7M2Q%2F"} {
 		wantError(t, do(t, srv, http.MethodGet, "/v1/rooms/"+code, nil, nil), http.StatusNotFound, apigen.ErrorCodeRoomNotFound)
+	}
+}
+
+func TestTheRoomNamesItsHost(t *testing.T) {
+	t.Parallel()
+	srv, _, _ := newTestAPI(t, testConfig)
+	host := newGuest(t, srv)
+	code := createRoom(t, srv, host).Code
+	enterRoom(t, srv, host, code)
+
+	room := decode[apigen.Room](t, do(t, srv, http.MethodGet, "/v1/rooms/"+code, nil, nil))
+	if name := me(t, srv, host).Nickname; room.Host == nil || *room.Host != name || room.Players != 1 {
+		t.Errorf("GET /v1/rooms/%s = %+v, want 1 player and the host %q", code, room, name)
 	}
 }
 

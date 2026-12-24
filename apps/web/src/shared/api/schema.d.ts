@@ -650,6 +650,8 @@ export interface components {
             code: string;
             players: number;
             maxPlayers: number;
+            /** @description The name of the player who can start the race. Null while nobody is in the room, and always null for quick races. */
+            host: string | null;
         };
     };
     responses: {

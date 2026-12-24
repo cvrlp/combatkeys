@@ -208,13 +208,14 @@ func TestTheRoomShowsRanks(t *testing.T) {
 		who    string
 		title  racepb.RaceTitle
 		rating int32
+		guest  bool
 	}{
-		{"an account with 10 rated races", racepb.RaceTitle_RACE_TITLE_WORDSMITH, 1050},
-		{"an account with 9 rated races", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0},
-		{"a guest", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0},
+		{"an account with 10 rated races", racepb.RaceTitle_RACE_TITLE_WORDSMITH, 1050, false},
+		{"an account with 9 rated races", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0, false},
+		{"a guest", racepb.RaceTitle_RACE_TITLE_UNSPECIFIED, 0, true},
 	} {
-		if got := room.GetMembers()[i]; got.GetTitle() != want.title || got.GetRating() != want.rating {
-			t.Errorf("%s shows %v %d, want %v %d", want.who, got.GetTitle(), got.GetRating(), want.title, want.rating)
+		if got := room.GetMembers()[i]; got.GetTitle() != want.title || got.GetRating() != want.rating || got.GetGuest() != want.guest {
+			t.Errorf("%s shows %v, want %+v", want.who, got, want)
 		}
 	}
 }

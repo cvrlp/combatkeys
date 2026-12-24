@@ -34,7 +34,7 @@ func (s *server) OpenRaceSocket(w http.ResponseWriter, r *http.Request) {
 }
 
 func toMember(p store.Player) game.Member {
-	m := game.Member{PlayerID: p.ID, Nickname: p.Nickname}
+	m := game.Member{PlayerID: p.ID, Nickname: p.Nickname, Guest: p.Kind == store.KindGuest}
 	if p.RatedRaces >= rating.PlacementRaces {
 		m.Title, m.Rating = rating.TitleOf(p.RaceRating), rating.Shown(p.RaceRating)
 	}

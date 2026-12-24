@@ -515,9 +515,12 @@ type ResultMode string
 
 // Room defines model for Room.
 type Room struct {
-	Code       string `json:"code"`
-	MaxPlayers int    `json:"maxPlayers"`
-	Players    int    `json:"players"`
+	Code string `json:"code"`
+
+	// Host The name of the player who can start the race. Null while nobody is in the room, and always null for quick races.
+	Host       *string `json:"host"`
+	MaxPlayers int     `json:"maxPlayers"`
+	Players    int     `json:"players"`
 }
 
 // SavedResult defines model for SavedResult.

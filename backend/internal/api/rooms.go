@@ -63,5 +63,9 @@ func (s *server) GetRoom(w http.ResponseWriter, r *http.Request, code string) {
 }
 
 func toAPIRoom(info game.RoomInfo) apigen.Room {
-	return apigen.Room{Code: info.Code, Players: info.Players, MaxPlayers: info.MaxPlayers}
+	room := apigen.Room{Code: info.Code, Players: info.Players, MaxPlayers: info.MaxPlayers}
+	if info.Host != "" {
+		room.Host = &info.Host
+	}
+	return room
 }

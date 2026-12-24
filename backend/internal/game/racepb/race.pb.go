@@ -1002,6 +1002,7 @@ type Member struct {
 	GhostWpm      uint32                 `protobuf:"varint,3,opt,name=ghost_wpm,json=ghostWpm,proto3" json:"ghost_wpm,omitempty"`
 	Title         RaceTitle              `protobuf:"varint,4,opt,name=title,proto3,enum=combatkeys.race.v1.RaceTitle" json:"title,omitempty"`
 	Rating        int32                  `protobuf:"varint,5,opt,name=rating,proto3" json:"rating,omitempty"`
+	Guest         bool                   `protobuf:"varint,6,opt,name=guest,proto3" json:"guest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1069,6 +1070,13 @@ func (x *Member) GetRating() int32 {
 		return x.Rating
 	}
 	return 0
+}
+
+func (x *Member) GetGuest() bool {
+	if x != nil {
+		return x.Guest
+	}
+	return false
 }
 
 type RoomState struct {
@@ -1994,13 +2002,14 @@ const file_combatkeys_race_v1_race_proto_rawDesc = "" +
 	"\vclient_time\x18\x01 \x01(\x01R\n" +
 	"clientTime\x12\x1f\n" +
 	"\vserver_time\x18\x02 \x01(\x03R\n" +
-	"serverTime\"\xab\x01\n" +
+	"serverTime\"\xc1\x01\n" +
 	"\x06Member\x12\x1b\n" +
 	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\x12\x1a\n" +
 	"\bnickname\x18\x02 \x01(\tR\bnickname\x12\x1b\n" +
 	"\tghost_wpm\x18\x03 \x01(\rR\bghostWpm\x123\n" +
 	"\x05title\x18\x04 \x01(\x0e2\x1d.combatkeys.race.v1.RaceTitleR\x05title\x12\x16\n" +
-	"\x06rating\x18\x05 \x01(\x05R\x06rating\"\xe6\x01\n" +
+	"\x06rating\x18\x05 \x01(\x05R\x06rating\x12\x14\n" +
+	"\x05guest\x18\x06 \x01(\bR\x05guest\"\xe6\x01\n" +
 	"\tRoomState\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x123\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1d.combatkeys.race.v1.RacePhaseR\x05phase\x12$\n" +

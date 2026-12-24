@@ -28,6 +28,7 @@ type Member struct {
 	Nickname string
 	Title    rating.Title
 	Rating   int
+	Guest    bool
 }
 
 type Client interface {
@@ -47,6 +48,7 @@ type RoomInfo struct {
 	Code       string
 	Players    int
 	MaxPlayers int
+	Host       string
 }
 
 type seat struct {
@@ -181,7 +183,11 @@ func (r *Room) Drain() {
 
 func (r *Room) Info() (RoomInfo, error) {
 	info, ok := ask(r, func() RoomInfo {
-		return RoomInfo{Code: r.code, Players: len(r.seats), MaxPlayers: r.cfg.MaxPlayers}
+		info := RoomInfo{Code: r.code, Players: len(r.seats), MaxPlayers: r.cfg.MaxPlayers}
+		if host := r.host(); host != nil {
+			info.Host = host.Nickname
+		}
+		return info
 	})
 	if !ok {
 		return RoomInfo{}, ErrRoomClosed
@@ -353,7 +359,7 @@ func (r *Room) ready(c Client, withGhosts bool) {
 	if i < 0 {
 		return
 	}
-	if r.seats[i].PlayerID.String() != r.host() {
+	if host := r.host(); host == nil || host.PlayerID != r.seats[i].PlayerID {
 		c.Send(errorMessage(racepb.ErrorCode_ERROR_CODE_NOT_HOST, "only the host can start a race"))
 		return
 	}
@@ -563,14 +569,11 @@ func (r *Room) kind() string {
 	return "private"
 }
 
-func (r *Room) host() string {
-	if r.public {
-		return ""
+func (r *Room) host() *Member {
+	if r.public || len(r.seats) == 0 {
+		return nil
 	}
-	if slices.ContainsFunc(r.seats, func(s seat) bool { return s.PlayerID == r.creator }) {
-		return r.creator.String()
-	}
-	return r.seats[0].PlayerID.String()
+	return &r.seats[max(r.seatOfPlayer(r.creator), 0)].Member
 }
 
 func (r *Room) sendState() {
@@ -584,13 +587,16 @@ func (r *Room) sendState() {
 			Nickname: s.Nickname,
 			Title:    protocolTitles[s.Title],
 			Rating:   int32(s.Rating),
+			Guest:    s.Guest,
 		}
 	}
 	state := &racepb.RoomState{
-		Code:         r.code,
-		Phase:        r.phase,
-		HostPlayerId: r.host(),
-		Members:      members,
+		Code:    r.code,
+		Phase:   r.phase,
+		Members: members,
+	}
+	if host := r.host(); host != nil {
+		state.HostPlayerId = host.PlayerID.String()
 	}
 	if !r.waitUntil.IsZero() {
 		state.StartsAt = r.waitUntil.UnixMilli()
