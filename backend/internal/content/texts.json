@@ -64,5 +64,545 @@
     "body": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer's wife.",
     "source": "The Wonderful Wizard of Oz, L. Frank Baum (https://www.gutenberg.org/ebooks/55)",
     "license": "public-domain"
+  },
+  {
+    "id": "sherlock-holmes-1",
+    "body": "To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex.",
+    "source": "The Adventures of Sherlock Holmes, Arthur Conan Doyle (https://www.gutenberg.org/ebooks/1661)",
+    "license": "public-domain"
+  },
+  {
+    "id": "hound-of-the-baskervilles-1",
+    "body": "The longer one stays here the more does the spirit of the moor sink into one's soul, its vastness, and also its grim charm.",
+    "source": "The Hound of the Baskervilles, Arthur Conan Doyle (https://www.gutenberg.org/ebooks/2852)",
+    "license": "public-domain"
+  },
+  {
+    "id": "war-of-the-worlds-1",
+    "body": "At most terrestrial men fancied there might be other men upon Mars, perhaps inferior to themselves and ready to welcome a missionary enterprise.",
+    "source": "The War of the Worlds, H. G. Wells (https://www.gutenberg.org/ebooks/36)",
+    "license": "public-domain"
+  },
+  {
+    "id": "time-machine-1",
+    "body": "As I put on pace, night followed day like the flapping of a black wing. The dim suggestion of the laboratory seemed presently to fall away from me, and I saw the sun hopping swiftly across the sky, leaping it every minute, and every minute marking a day.",
+    "source": "The Time Machine, H. G. Wells (https://www.gutenberg.org/ebooks/35)",
+    "license": "public-domain"
+  },
+  {
+    "id": "treasure-island-1",
+    "body": "How that personage haunted my dreams, I need scarcely tell you. On stormy nights, when the wind shook the four corners of the house and the surf roared along the cove and up the cliffs, I would see him in a thousand forms, and with a thousand diabolical expressions.",
+    "source": "Treasure Island, Robert Louis Stevenson (https://www.gutenberg.org/ebooks/120)",
+    "license": "public-domain"
+  },
+  {
+    "id": "jekyll-and-hyde-1",
+    "body": "Mr. Utterson the lawyer was a man of a rugged countenance that was never lighted by a smile; cold, scanty and embarrassed in discourse; backward in sentiment; lean, long, dusty, dreary and yet somehow lovable.",
+    "source": "The Strange Case of Dr. Jekyll and Mr. Hyde, Robert Louis Stevenson (https://www.gutenberg.org/ebooks/43)",
+    "license": "public-domain"
+  },
+  {
+    "id": "dracula-1",
+    "body": "The castle is on the very edge of a terrible precipice. A stone falling from the window would fall a thousand feet without touching anything! As far as the eye can reach is a sea of green tree tops, with occasionally a deep rift where there is a chasm.",
+    "source": "Dracula, Bram Stoker (https://www.gutenberg.org/ebooks/345)",
+    "license": "public-domain"
+  },
+  {
+    "id": "great-expectations-1",
+    "body": "That was a memorable day to me, for it made great changes in me. But it is the same with any life. Imagine one selected day struck out of it, and think how different its course would have been.",
+    "source": "Great Expectations, Charles Dickens (https://www.gutenberg.org/ebooks/1400)",
+    "license": "public-domain"
+  },
+  {
+    "id": "david-copperfield-1",
+    "body": "Whether I shall turn out to be the hero of my own life, or whether that station will be held by anybody else, these pages must show.",
+    "source": "David Copperfield, Charles Dickens (https://www.gutenberg.org/ebooks/766)",
+    "license": "public-domain"
+  },
+  {
+    "id": "christmas-carol-1",
+    "body": "External heat and cold had little influence on Scrooge. No warmth could warm, no wintry weather chill him. No wind that blew was bitterer than he, no falling snow was more intent upon its purpose, no pelting rain less open to entreaty. Foul weather didn't know where to have him.",
+    "source": "A Christmas Carol, Charles Dickens (https://www.gutenberg.org/ebooks/46)",
+    "license": "public-domain"
+  },
+  {
+    "id": "wuthering-heights-1",
+    "body": "I lingered round them, under that benign sky: watched the moths fluttering among the heath and harebells, listened to the soft wind breathing through the grass, and wondered how any one could ever imagine unquiet slumbers for the sleepers in that quiet earth.",
+    "source": "Wuthering Heights, Emily Bronte (https://www.gutenberg.org/ebooks/768)",
+    "license": "public-domain"
+  },
+  {
+    "id": "emma-1",
+    "body": "Emma Woodhouse, handsome, clever, and rich, with a comfortable home and happy disposition, seemed to unite some of the best blessings of existence; and had lived nearly twenty-one years in the world with very little to distress or vex her.",
+    "source": "Emma, Jane Austen (https://www.gutenberg.org/ebooks/158)",
+    "license": "public-domain"
+  },
+  {
+    "id": "little-women-1",
+    "body": "There are many Beths in the world, shy and quiet, sitting in corners till needed, and living for others so cheerfully that no one sees the sacrifices till the little cricket on the hearth stops chirping, and the sweet, sunshiny presence vanishes, leaving silence and shadow behind.",
+    "source": "Little Women, Louisa May Alcott (https://www.gutenberg.org/ebooks/514)",
+    "license": "public-domain"
+  },
+  {
+    "id": "secret-garden-1",
+    "body": "One of the strange things about living in the world is that it is only now and then one is quite sure one is going to live forever and ever and ever.",
+    "source": "The Secret Garden, Frances Hodgson Burnett (https://www.gutenberg.org/ebooks/113)",
+    "license": "public-domain"
+  },
+  {
+    "id": "little-princess-1",
+    "body": "Once on a dark winter's day, when the yellow fog hung so thick and heavy in the streets of London that the lamps were lighted and the shop windows blazed with gas as they do at night, an odd-looking little girl sat in a cab with her father and was driven rather slowly through the big thoroughfares.",
+    "source": "A Little Princess, Frances Hodgson Burnett (https://www.gutenberg.org/ebooks/146)",
+    "license": "public-domain"
+  },
+  {
+    "id": "wind-in-the-willows-1",
+    "body": "The Mole had been working very hard all the morning, spring-cleaning his little home. First with brooms, then with dusters; then on ladders and steps and chairs, with a brush and a pail of whitewash; till he had dust in his throat and eyes, and splashes of whitewash all over his black fur, and an aching back and weary arms.",
+    "source": "The Wind in the Willows, Kenneth Grahame (https://www.gutenberg.org/ebooks/289)",
+    "license": "public-domain"
+  },
+  {
+    "id": "jungle-book-1",
+    "body": "It was seven o'clock of a very warm evening in the Seeonee hills when Father Wolf woke up from his day's rest, scratched himself, yawned, and spread out his paws one after the other to get rid of the sleepy feeling in their tips.",
+    "source": "The Jungle Book, Rudyard Kipling (https://www.gutenberg.org/ebooks/236)",
+    "license": "public-domain"
+  },
+  {
+    "id": "peter-pan-1",
+    "body": "All children, except one, grow up. They soon know that they will grow up, and the way Wendy knew was this. One day when she was two years old she was playing in a garden, and she plucked another flower and ran with it to her mother.",
+    "source": "Peter Pan, J. M. Barrie (https://www.gutenberg.org/ebooks/16)",
+    "license": "public-domain"
+  },
+  {
+    "id": "call-of-the-wild-1",
+    "body": "There is an ecstasy that marks the summit of life, and beyond which life cannot rise. And such is the paradox of living, this ecstasy comes when one is most alive, and it comes as a complete forgetfulness that one is alive.",
+    "source": "The Call of the Wild, Jack London (https://www.gutenberg.org/ebooks/215)",
+    "license": "public-domain"
+  },
+  {
+    "id": "white-fang-1",
+    "body": "Dark spruce forest frowned on either side the frozen waterway. The trees had been stripped by a recent wind of their white covering of frost, and they seemed to lean towards each other, black and ominous, in the fading light. A vast silence reigned over the land.",
+    "source": "White Fang, Jack London (https://www.gutenberg.org/ebooks/910)",
+    "license": "public-domain"
+  },
+  {
+    "id": "around-the-world-1",
+    "body": "Phileas Fogg was seated squarely in his armchair, his feet close together like those of a grenadier on parade, his hands resting on his knees, his body straight, his head erect; he was steadily watching a complicated clock which indicated the hours, the minutes, the seconds, the days, the months, and the years.",
+    "source": "Around the World in Eighty Days, Jules Verne, translated by George M. Towle (https://www.gutenberg.org/ebooks/103)",
+    "license": "public-domain"
+  },
+  {
+    "id": "twenty-thousand-leagues-1",
+    "body": "The sea is everything. It covers seven-tenths of the terrestrial globe. Its breath is pure and healthy. It is an immense desert, where man is never lonely, for he feels life stirring on all sides. The sea is only the embodiment of a supernatural and wonderful existence.",
+    "source": "Twenty Thousand Leagues under the Sea, Jules Verne (https://www.gutenberg.org/ebooks/164)",
+    "license": "public-domain"
+  },
+  {
+    "id": "walden-1",
+    "body": "I went to the woods because I wished to live deliberately, to front only the essential facts of life, and see if I could not learn what it had to teach, and not, when I came to die, discover that I had not lived.",
+    "source": "Walden, Henry David Thoreau (https://www.gutenberg.org/ebooks/205)",
+    "license": "public-domain"
+  },
+  {
+    "id": "walden-2",
+    "body": "I learned this, at least, by my experiment; that if one advances confidently in the direction of his dreams, and endeavors to live the life which he has imagined, he will meet with a success unexpected in common hours.",
+    "source": "Walden, Henry David Thoreau (https://www.gutenberg.org/ebooks/205)",
+    "license": "public-domain"
+  },
+  {
+    "id": "tom-sawyer-1",
+    "body": "Saturday morning was come, and all the summer world was bright and fresh, and brimming with life. There was a song in every heart; and if the heart was young the music issued at the lips. There was cheer in every face and a spring in every step.",
+    "source": "The Adventures of Tom Sawyer, Mark Twain (https://www.gutenberg.org/ebooks/74)",
+    "license": "public-domain"
+  },
+  {
+    "id": "monte-cristo-1",
+    "body": "There is neither happiness nor misery in the world; there is only the comparison of one state with another, nothing more. He who has felt the deepest grief is best able to experience supreme happiness.",
+    "source": "The Count of Monte Cristo, Alexandre Dumas (https://www.gutenberg.org/ebooks/1184)",
+    "license": "public-domain"
+  },
+  {
+    "id": "middlemarch-1",
+    "body": "If we had a keen vision and feeling of all ordinary human life, it would be like hearing the grass grow and the squirrel's heart beat, and we should die of that roar which lies on the other side of silence. As it is, the quickest of us walk about well wadded with stupidity.",
+    "source": "Middlemarch, George Eliot (https://www.gutenberg.org/ebooks/145)",
+    "license": "public-domain"
+  },
+  {
+    "id": "robinson-crusoe-1",
+    "body": "It happened one day, about noon, going towards my boat, I was exceedingly surprised with the print of a man's naked foot on the shore, which was very plain to be seen on the sand. I stood like one thunderstruck, or as if I had seen an apparition.",
+    "source": "Robinson Crusoe, Daniel Defoe (https://www.gutenberg.org/ebooks/521)",
+    "license": "public-domain"
+  },
+  {
+    "id": "gullivers-travels-1",
+    "body": "I lay down on the grass, which was very short and soft, where I slept sounder than ever I remembered to have done in my life, and, as I reckoned, about nine hours; for when I awaked, it was just day-light.",
+    "source": "Gulliver's Travels, Jonathan Swift (https://www.gutenberg.org/ebooks/829)",
+    "license": "public-domain"
+  },
+  {
+    "id": "study-in-scarlet-1",
+    "body": "I consider that a man's brain originally is like a little empty attic, and you have to stock it with such furniture as you choose.",
+    "source": "A Study in Scarlet, Arthur Conan Doyle (https://www.gutenberg.org/ebooks/244)",
+    "license": "public-domain"
+  },
+  {
+    "id": "invisible-man-1",
+    "body": "The stranger came early in February, one wintry day, through a biting wind and a driving snow, the last snowfall of the year, over the down, walking from Bramblehurst railway station, and carrying a little black portmanteau in his thickly gloved hand.",
+    "source": "The Invisible Man, H. G. Wells (https://www.gutenberg.org/ebooks/5230)",
+    "license": "public-domain"
+  },
+  {
+    "id": "black-beauty-1",
+    "body": "The first place that I can well remember was a large pleasant meadow with a pond of clear water in it. Some shady trees leaned over it, and rushes and water-lilies grew at the deep end.",
+    "source": "Black Beauty, Anna Sewell (https://www.gutenberg.org/ebooks/271)",
+    "license": "public-domain"
+  },
+  {
+    "id": "odyssey-1",
+    "body": "Tell me, O Muse, of that ingenious hero who travelled far and wide after he had sacked the famous town of Troy.",
+    "source": "The Odyssey, Homer, translated by Samuel Butler (https://www.gutenberg.org/ebooks/1727)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-awakening-1",
+    "body": "The voice of the sea is seductive; never ceasing, whispering, clamoring, murmuring, inviting the soul to wander for a spell in abysses of solitude; to lose itself in mazes of inward contemplation. The voice of the sea speaks to the soul.",
+    "source": "The Awakening, Kate Chopin (https://www.gutenberg.org/ebooks/160)",
+    "license": "public-domain"
+  },
+  {
+    "id": "three-men-in-a-boat-1",
+    "body": "I like work: it fascinates me. I can sit and look at it for hours. I love to keep it by me: the idea of getting rid of it nearly breaks my heart.",
+    "source": "Three Men in a Boat, Jerome K. Jerome (https://www.gutenberg.org/ebooks/308)",
+    "license": "public-domain"
+  },
+  {
+    "id": "dubliners-1",
+    "body": "A few light taps upon the pane made him turn to the window. It had begun to snow again. He watched sleepily the flakes, silver and dark, falling obliquely against the lamplight. The time had come for him to set out on his journey westward.",
+    "source": "Dubliners, James Joyce (https://www.gutenberg.org/ebooks/2814)",
+    "license": "public-domain"
+  },
+  {
+    "id": "my-antonia-1",
+    "body": "As I looked about me I felt that the grass was the country, as the water is the sea. The red of the grass made all the great prairie the colour of winestains, or of certain seaweeds when they are first washed up. And there was so much motion in it; the whole country seemed, somehow, to be running.",
+    "source": "My Antonia, Willa Cather (https://www.gutenberg.org/ebooks/242)",
+    "license": "public-domain"
+  },
+  {
+    "id": "ethan-frome-1",
+    "body": "The village lay under two feet of snow, with drifts at the windy corners. In a sky of iron the points of the Dipper hung like icicles and Orion flashed his cold fires.",
+    "source": "Ethan Frome, Edith Wharton (https://www.gutenberg.org/ebooks/4517)",
+    "license": "public-domain"
+  },
+  {
+    "id": "o-pioneers-1",
+    "body": "One January day, thirty years ago, the little town of Hanover, anchored on a windy Nebraska tableland, was trying not to be blown away. A mist of fine snowflakes was curling and eddying about the cluster of low drab buildings huddled on the gray prairie, under a gray sky.",
+    "source": "O Pioneers!, Willa Cather (https://www.gutenberg.org/ebooks/24)",
+    "license": "public-domain"
+  },
+  {
+    "id": "night-of-the-living-dead-1",
+    "body": "I know you're afraid. I'm afraid too. But we have to try to board the house up together. Now, I'm going to board up the windows and the doors. Do you understand? We'll be all right here. We'll be all right here until someone comes to rescue us. But we have to work together.",
+    "source": "Night of the Living Dead (1968 film), George A. Romero (https://en.wikisource.org/wiki/Night_of_the_Living_Dead)",
+    "license": "public-domain"
+  },
+  {
+    "id": "night-of-the-living-dead-2",
+    "body": "Look, the cellar. The cellar-there's only one door, right? Just one door-that's all we have to protect. Tom and I fixed it so it locks and boards from the inside. But up here-all these windows-why, we'd never know where they were gonna hit us next!",
+    "source": "Night of the Living Dead (1968 film), George A. Romero (https://en.wikisource.org/wiki/Night_of_the_Living_Dead)",
+    "license": "public-domain"
+  },
+  {
+    "id": "night-of-the-living-dead-3",
+    "body": "That's my point! Only there's not going to be five, or even ten. There's gonna be twenty, thirty, maybe a hundred of those things. And as soon as they know we're here, this place is gonna be crawling with them!",
+    "source": "Night of the Living Dead (1968 film), George A. Romero (https://en.wikisource.org/wiki/Night_of_the_Living_Dead)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-cocoanuts-1",
+    "body": "I'll make you all a promise. If you'll all stick with me and work hard, we'll forget about money. Let's get together and we'll make a regular hotel out of this place! I'll put writing paper in the hotel, and next year, if you behave yourselves, I'll put in envelopes.",
+    "source": "The Cocoanuts (1929 film), the Marx Brothers (https://en.wikisource.org/wiki/The_Cocoanuts_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-cocoanuts-2",
+    "body": "Think-think of the opportunities here in Florida. Three years ago I came to Florida without a nickel in my pocket. And now I've got a nickel in my pocket.",
+    "source": "The Cocoanuts (1929 film), the Marx Brothers (https://en.wikisource.org/wiki/The_Cocoanuts_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-cocoanuts-3",
+    "body": "I want you to be free. Remember there's nothing like Liberty, except Colliers and The Saturday Evening Post. Be free, my friends! One for all and all for me, and me for you, and three for five, and six for a quarter!",
+    "source": "The Cocoanuts (1929 film), the Marx Brothers (https://en.wikisource.org/wiki/The_Cocoanuts_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-cocoanuts-4",
+    "body": "Now, I can let you have three lots watering the front, or I can let you have three lots fronting the water.",
+    "source": "The Cocoanuts (1929 film), the Marx Brothers (https://en.wikisource.org/wiki/The_Cocoanuts_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-jazz-singer-1",
+    "body": "Wait a minute. Wait a minute. You ain't heard nothing yet. Wait a minute, I tell you. You ain't heard nothing. You wanna hear \"Toot, Toot, Tootsie\"? All right, hold on, hold on.",
+    "source": "The Jazz Singer (1927 film), Alan Crosland (https://en.wikisource.org/wiki/The_Jazz_Singer_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-mark-of-zorro-1",
+    "body": "Oppression-by its very nature-creates the power that crushes it. A champion arises-a champion of the oppressed-whether it be a Cromwell or someone unrecorded, he will be there. He is born.",
+    "source": "The Mark of Zorro (1920 film), Fred Niblo (https://en.wikisource.org/wiki/The_Mark_of_Zorro_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-vampire-bat-1",
+    "body": "The whole village is in terror. We live in closed houses, behind locked doors and bolted shutters, not daring to close our eyes, fearful lest this unseen silent death may find us in our sleep, for it is then that it strikes, swiftly, silently, ghastly.",
+    "source": "The Vampire Bat (1933 film), Frank R. Strayer (https://en.wikisource.org/wiki/The_Vampire_Bat)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-vampire-bat-2",
+    "body": "Well, all the records in the world can't make me believe in vampires. There are bloodsucking bats, yes-in South America, thousands of miles from here, but not in Kleinschloss.",
+    "source": "The Vampire Bat (1933 film), Frank R. Strayer (https://en.wikisource.org/wiki/The_Vampire_Bat)",
+    "license": "public-domain"
+  },
+  {
+    "id": "killers-from-space-1",
+    "body": "There were feeble attempts to stop us, but we were prepared for such contingencies. Now that our Sun is about to completely expire, we must move again in order to survive. Yours is the only planet in the Solar System capable of supporting our civilization.",
+    "source": "Killers from Space (1954 film), W. Lee Wilder (https://en.wikisource.org/wiki/Killers_from_Space)",
+    "license": "public-domain"
+  },
+  {
+    "id": "princess-of-mars-1",
+    "body": "I opened my eyes upon a strange and weird landscape. I knew that I was on Mars; not once did I question either my sanity or my wakefulness. I was not asleep, no need for pinching here; my inner consciousness told me as plainly that I was upon Mars as your conscious mind tells you that you are upon Earth. You do not question the fact; neither did I.",
+    "source": "A Princess of Mars, Edgar Rice Burroughs (https://www.gutenberg.org/ebooks/62)",
+    "license": "public-domain"
+  },
+  {
+    "id": "princess-of-mars-2",
+    "body": "I am a very old man; how old I do not know. Possibly I am a hundred, possibly more; but I cannot tell because I have never aged as other men, nor do I remember any childhood. So far as I can recollect I have always been a man, a man of about thirty.",
+    "source": "A Princess of Mars, Edgar Rice Burroughs (https://www.gutenberg.org/ebooks/62)",
+    "license": "public-domain"
+  },
+  {
+    "id": "armageddon-2419-1",
+    "body": "They were belts, strapped high under the arms, containing an amount of inertron adjusted to the wearer's weight and purposes. In effect they made a man weigh as little as he desired; two pounds if he liked.",
+    "source": "Armageddon 2419 A.D., Philip Francis Nowlan (https://www.gutenberg.org/ebooks/32530)",
+    "license": "public-domain"
+  },
+  {
+    "id": "tarzan-of-the-apes-1",
+    "body": "\"I am Tarzan,\" he cried. \"I am a great killer. Let all respect Tarzan of the Apes and Kala, his mother. There be none among you as mighty as Tarzan. Let his enemies beware.\"",
+    "source": "Tarzan of the Apes, Edgar Rice Burroughs (https://www.gutenberg.org/ebooks/78)",
+    "license": "public-domain"
+  },
+  {
+    "id": "call-of-cthulhu-1",
+    "body": "The most merciful thing in the world, I think, is the inability of the human mind to correlate all its contents. We live on a placid island of ignorance in the midst of black seas of infinity, and it was not meant that we should voyage far.",
+    "source": "The Call of Cthulhu, H. P. Lovecraft (https://www.gutenberg.org/ebooks/68283)",
+    "license": "public-domain"
+  },
+  {
+    "id": "winnie-the-pooh-1",
+    "body": "Here is Edward Bear, coming downstairs now, bump, bump, bump, on the back of his head, behind Christopher Robin. It is, as far as he knows, the only way of coming downstairs, but sometimes he feels that there really is another way, if only he could stop bumping for a moment and think of it.",
+    "source": "Winnie-the-Pooh, A. A. Milne (https://www.gutenberg.org/ebooks/67098)",
+    "license": "public-domain"
+  },
+  {
+    "id": "winnie-the-pooh-2",
+    "body": "\"When you wake up in the morning, Pooh,\" said Piglet at last, \"what's the first thing you say to yourself?\" \"What's for breakfast?\" said Pooh. \"What do you say, Piglet?\" \"I say, I wonder what's going to happen exciting to-day?\" said Piglet. Pooh nodded thoughtfully. \"It's the same thing,\" he said.",
+    "source": "Winnie-the-Pooh, A. A. Milne (https://www.gutenberg.org/ebooks/67098)",
+    "license": "public-domain"
+  },
+  {
+    "id": "scarlet-pimpernel-1",
+    "body": "We seek him here, we seek him there, Those Frenchies seek him everywhere. Is he in heaven?-Is he in hell? That demmed, elusive Pimpernel?",
+    "source": "The Scarlet Pimpernel, Baroness Orczy (https://www.gutenberg.org/ebooks/60)",
+    "license": "public-domain"
+  },
+  {
+    "id": "phantom-of-the-opera-1",
+    "body": "The Opera ghost really existed. He was not, as was long believed, a creature of the imagination of the artists, the superstition of the managers, or a product of the absurd and impressionable brains of the young ladies of the ballet, their mothers, the box-keepers, the cloak-room attendants or the concierge.",
+    "source": "The Phantom of the Opera, Gaston Leroux (https://www.gutenberg.org/ebooks/175)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-lost-world-1",
+    "body": "It was a fearsome walk, and one which will be with me so long as memory holds. In the great moonlight clearings I slunk along among the shadows on the margin. In the jungle I crept forward, stopping with a beating heart whenever I heard, as I often did, the crash of breaking branches as some wild beast went past.",
+    "source": "The Lost World, Arthur Conan Doyle (https://www.gutenberg.org/ebooks/139)",
+    "license": "public-domain"
+  },
+  {
+    "id": "sleepy-hollow-1",
+    "body": "The dominant spirit, however, that haunts this enchanted region, and seems to be commander-in-chief of all the powers of the air, is the apparition of a figure on horseback, without a head.",
+    "source": "The Legend of Sleepy Hollow, Washington Irving (https://www.gutenberg.org/ebooks/41)",
+    "license": "public-domain"
+  },
+  {
+    "id": "center-of-the-earth-1",
+    "body": "Descend into the crater of Yocul of Sneffels, which the shade of Scartaris caresses, before the kalends of July, audacious traveler, and you will reach the centre of the earth.",
+    "source": "A Journey to the Centre of the Earth, Jules Verne (https://www.gutenberg.org/ebooks/18857)",
+    "license": "public-domain"
+  },
+  {
+    "id": "king-solomons-mines-1",
+    "body": "I am a timid man, and dislike violence; moreover, I am almost sick of adventure. I wonder why I am going to write this book: it is not in my line.",
+    "source": "King Solomon's Mines, H. Rider Haggard (https://www.gutenberg.org/ebooks/2166)",
+    "license": "public-domain"
+  },
+  {
+    "id": "metropolis-1",
+    "body": "Between the brain that plans and the hands that build there must be a mediator. It is the heart that must bring about an understanding between them.",
+    "source": "Metropolis (1927 film), Fritz Lang (https://en.wikisource.org/wiki/Metropolis_%28film%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "hamlet-1",
+    "body": "To be, or not to be, that is the question: Whether 'tis nobler in the mind to suffer The slings and arrows of outrageous fortune, Or to take arms against a sea of troubles, And by opposing end them?",
+    "source": "Hamlet, William Shakespeare (https://www.gutenberg.org/ebooks/1524)",
+    "license": "public-domain"
+  },
+  {
+    "id": "romeo-and-juliet-1",
+    "body": "But soft, what light through yonder window breaks? It is the east, and Juliet is the sun! Arise fair sun and kill the envious moon, Who is already sick and pale with grief, That thou her maid art far more fair than she.",
+    "source": "Romeo and Juliet, William Shakespeare (https://www.gutenberg.org/ebooks/1513)",
+    "license": "public-domain"
+  },
+  {
+    "id": "macbeth-1",
+    "body": "Tomorrow, and tomorrow, and tomorrow, Creeps in this petty pace from day to day, To the last syllable of recorded time; And all our yesterdays have lighted fools The way to dusty death.",
+    "source": "Macbeth, William Shakespeare (https://www.gutenberg.org/ebooks/1533)",
+    "license": "public-domain"
+  },
+  {
+    "id": "julius-caesar-1",
+    "body": "Friends, Romans, countrymen, lend me your ears; I come to bury Caesar, not to praise him. The evil that men do lives after them, The good is oft interred with their bones; So let it be with Caesar.",
+    "source": "Julius Caesar, William Shakespeare (https://www.gutenberg.org/ebooks/1522)",
+    "license": "public-domain"
+  },
+  {
+    "id": "importance-of-being-earnest-1",
+    "body": "To lose one parent, Mr. Worthing, may be regarded as a misfortune; to lose both looks like carelessness. Who was your father? He was evidently a man of some wealth.",
+    "source": "The Importance of Being Earnest, Oscar Wilde (https://www.gutenberg.org/ebooks/844)",
+    "license": "public-domain"
+  },
+  {
+    "id": "the-raven-1",
+    "body": "Once upon a midnight dreary, while I pondered, weak and weary, Over many a quaint and curious volume of forgotten lore, While I nodded, nearly napping, suddenly there came a tapping, As of some one gently rapping, rapping at my chamber door.",
+    "source": "The Raven, Edgar Allan Poe (https://www.gutenberg.org/ebooks/17192)",
+    "license": "public-domain"
+  },
+  {
+    "id": "gettysburg-address-1",
+    "body": "Four score and seven years ago our fathers brought forth, on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal.",
+    "source": "Gettysburg Address, Abraham Lincoln (https://en.wikisource.org/wiki/Gettysburg_Address_%28Bliss_copy%29)",
+    "license": "public-domain"
+  },
+  {
+    "id": "kennedy-inaugural-address-1",
+    "body": "And so, my fellow Americans: ask not what your country can do for you-ask what you can do for your country. My fellow citizens of the world: ask not what America will do for you, but what together we can do for the freedom of man.",
+    "source": "Inaugural Address, John F. Kennedy (https://en.wikisource.org/wiki/John_F._Kennedy%27s_Inaugural_Address)",
+    "license": "public-domain"
+  },
+  {
+    "id": "we-choose-to-go-to-the-moon-1",
+    "body": "We choose to go to the moon in this decade and do the other things, not because they are easy, but because they are hard, because that goal will serve to organize and measure the best of our energies and skills, because that challenge is one that we are willing to accept, one we are unwilling to postpone, and one which we intend to win, and the others, too.",
+    "source": "Speech at Rice University, John F. Kennedy (https://en.wikisource.org/wiki/We_choose_to_go_to_the_moon)",
+    "license": "public-domain"
+  },
+  {
+    "id": "roosevelt-inaugural-address-1",
+    "body": "So, first of all, let me assert my firm belief that the only thing we have to fear is fear itself-nameless, unreasoning, unjustified terror which paralyzes needed efforts to convert retreat into advance.",
+    "source": "First Inaugural Address, Franklin D. Roosevelt (https://www.gutenberg.org/ebooks/104)",
+    "license": "public-domain"
+  },
+  {
+    "id": "space-battle-1",
+    "body": "\"Shields are gone and the left engine is on fire,\" said the robot. \"On the bright side, the coffee machine still works.\" Captain Reyes pulled the ship into a spin and laughed. \"Then we're not beaten yet. Put everything we have into the front guns, and hold on to your coffee.\"",
+    "source": "Space battle, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "lost-planet-1",
+    "body": "The old freighter dropped out of light speed with a cough and a shower of sparks. Below them turned a green planet that wasn't on any map. \"That's impossible,\" said the pilot. \"No,\" said the girl in the back seat. \"That's home.\"",
+    "source": "Lost planet, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "night-flight-1",
+    "body": "Every night the city called for a hero, and every night Maya finished her homework first. Then she opened the window, stepped onto the ledge and let go. For one second she fell like anyone else would. After that, she flew.",
+    "source": "Night flight, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "the-heist-1",
+    "body": "\"Six guards, four cameras, two locked doors and one very angry dog,\" said Finn, closing the folder. \"We have ninety seconds to get the diamond and walk out smiling.\" Nobody spoke. Then the driver raised a hand. \"What kind of dog?\"",
+    "source": "The heist, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "missing-person-1",
+    "body": "She walked into my office with wet shoes and a dry smile. \"I need you to find a man,\" she said. \"Who is he?\" I asked. She put an old photograph on my desk, and my coffee went cold. The man in the picture was me.",
+    "source": "Missing person, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "eleven-seconds-1",
+    "body": "\"Red wire or blue wire?\" whispered the voice in her ear. The timer said eleven seconds. Agent Cole wiped the sweat from her eyes and looked again. \"Both of them are green,\" she said. There was a long silence on the line. \"Then run.\"",
+    "source": "Eleven seconds, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "book-of-spells-1",
+    "body": "The book of spells had been asleep for three hundred years, and it woke up in a bad mood. \"Don't bend my pages,\" it said. \"Don't drink tea near me, and never, ever read page ninety aloud.\" Tom looked down at his finger. It was resting on page ninety.",
+    "source": "Book of spells, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "lights-out-1",
+    "body": "The lights went out on the top floor first, then on the floor below it, then on the next. Something was coming down the stairs, and it was not in a hurry. Nina locked the door, pushed the desk against it and held her breath. Then someone behind her said, \"Thank you.\"",
+    "source": "Lights out, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "high-noon-1",
+    "body": "By noon the street was empty, except for two people and a dog that didn't know any better. The stranger pushed back her hat. \"You can still ride out of here,\" she said. The outlaw smiled. \"So can you.\" Somewhere above them, the church bell began to ring.",
+    "source": "High noon, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "first-mistake-1",
+    "body": "The robot looked at the painting for a very long time. \"It has mistakes,\" it said at last. \"Of course it has,\" said the old man. \"A person made it.\" The robot picked up a brush, closed its eyes the way he had taught it, and made its first mistake.",
+    "source": "First mistake, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "late-home-1",
+    "body": "\"When are we?\" asked Leo, climbing out of the machine. His sister pointed at the sky, where two moons were rising over a broken bridge. \"Late,\" she said. \"We're about a thousand years late, and I think Mom is going to notice.\"",
+    "source": "Late home, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "the-count-1",
+    "body": "Nobody in the arena thought he would get up. The count reached six, then seven. He could hear his sister shouting from the cheap seats, louder than twenty thousand people. At eight he found one knee. At nine he found his feet, and the whole building found its voice.",
+    "source": "The count, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "fake-map-1",
+    "body": "\"That map is a fake,\" said the captain. \"The island isn't there, the treasure isn't there, and the man who drew it has never seen the sea.\" She folded it carefully and put it in her coat. \"So why,\" she asked, \"are three ships following us?\"",
+    "source": "Fake map, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "no-brakes-1",
+    "body": "Two corners left and no brakes. Kim dropped a gear, kissed the wall and came out of the smoke half a car length ahead. \"That was insane!\" yelled the radio. \"Thanks,\" she said. \"Now tell me how I'm supposed to stop.\"",
+    "source": "No brakes, written for CombatKeys",
+    "license": "original"
+  },
+  {
+    "id": "the-dragon-1",
+    "body": "The dragon opened one golden eye. \"You've come for the crown,\" it said. \"They always come for the crown.\" The farm girl shook her head and held up a small, shivering lizard with wings. \"I found him in our barn,\" she said. \"I think he's yours.\"",
+    "source": "The dragon, written for CombatKeys",
+    "license": "original"
   }
 ]
