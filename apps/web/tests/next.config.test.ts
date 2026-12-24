@@ -12,6 +12,14 @@ const ask = (path: string, headers = {}) =>
     headers,
   });
 
+describe("other sites", () => {
+  it.each(["/", "/sign-in", "/account/settings"])("can't show %s inside their pages", async (path) => {
+    const { headers } = await ask(path, { "x-visitor": "unsigned" });
+    expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    expect(headers.get("x-frame-options")).toBe("DENY");
+  });
+});
+
 describe("the site's own address", () => {
   afterEach(() => vi.unstubAllEnvs());
 
