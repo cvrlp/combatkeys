@@ -104,3 +104,23 @@ test("the navbar fits the narrowest window", async ({ page }) => {
   await expect(page.getByTestId("typing-area")).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
+
+test("an address without a page says so in our own colors", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const response = await page.goto("/no/such/page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading")).toHaveText("There's no page at this address.");
+  await expect(page.getByRole("link", { name: "Back to the typing test" })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(12, 12, 12)");
+});
+
+for (const [path, title] of [
+  ["/", "CombatKeys"],
+  ["/race", "Quick race · CombatKeys"],
+  ["/race/friend", "Race your friends · CombatKeys"],
+]) {
+  test(`the browser tab of ${path} says ${title}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+  });
+}
