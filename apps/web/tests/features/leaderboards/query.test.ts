@@ -37,7 +37,7 @@ describe("parseQuery", () => {
     ["a length that isn't a test", { mode: "time", length: "45" }],
     ["a length of the other kind of test", { mode: "words", length: "60" }],
     ["a length written another way", { mode: "time", length: "15.0" }],
-    ["the book passages", { mode: "passage" }],
+    ["the passages", { mode: "passage" }],
     ["a mode without a length", { mode: "words" }],
     ["a repeated part", { mode: ["words", "time"], length: "25" }],
     ["an unknown period", { period: "week" }],

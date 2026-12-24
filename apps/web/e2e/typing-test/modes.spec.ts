@@ -10,7 +10,7 @@ const CHOICES = [
   "10 words",
   "25 words",
   "50 words",
-  "Book passage",
+  "Passage",
 ];
 
 function picker(page: Page) {
@@ -77,17 +77,24 @@ test("every choice loads its own test", async ({ page }) => {
     await expectWords(page, words);
     await expectChosen(page, CHOICES[i]);
   }
-  await choice(page, "Book passage").click();
-  await expectChosen(page, "Book passage");
+  await choice(page, "Passage").click();
+  await expectChosen(page, "Passage");
   await expect(area).toHaveAttribute("data-text-id", /.+/);
   await expect(area.locator("[data-place]")).toHaveCount(0);
 });
 
-test("a picked passage shows its book and asks about ghosts at the end", async ({ page }) => {
+test("a picked passage shows its source and asks about ghosts at the end", async ({ page }) => {
+  await page.route("**/v1/texts/random*", async (route) => {
+    const response = await route.fetch();
+    const source = "Metropolis (1927 film), Fritz Lang (https://en.wikisource.org/wiki/Metropolis)";
+    await route.fulfill({ response, json: { ...(await response.json()), source } });
+  });
   const { area } = await openTypingTest(page, "words-10");
-  await choice(page, "Book passage").click();
+  await choice(page, "Passage").click();
   await expect(area).toHaveAttribute("data-text-id", /.+/);
-  await expect(page.locator("main")).toContainText("gutenberg.org");
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Metropolis (1927 film), Fritz Lang" }),
+  ).toHaveAttribute("href", "https://en.wikisource.org/wiki/Metropolis");
   await page.keyboard.type((await area.getAttribute("data-text"))!);
   await expect(page.getByTestId("ghost-consent")).toBeVisible();
 });
@@ -128,7 +135,7 @@ test("if the picked test can't load, the old one and its choice stay", async ({ 
   await page.route("**/v1/words?**", (route) => route.abort());
   await choice(page, "25 words").click();
   await expect(page.getByText("Couldn't load new words.")).toBeVisible();
-  await expectChosen(page, "Book passage");
+  await expectChosen(page, "Passage");
   await expect(area).toHaveAttribute("data-text", text);
   expect(await modeCookie(page)).toBe("passage");
 
@@ -166,7 +173,7 @@ test("the picker fits the narrowest window", async ({ page }) => {
     await openTypingTest(page, "time-60");
     await expectNoSidewaysScroll(page);
     for (const name of CHOICES) await expect(choice(page, name)).toBeInViewport({ ratio: 1 });
-    for (const label of ["time", "words", "book"]) {
+    for (const label of ["time", "words", "text"]) {
       await expect(picker(page).getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
     }
   }
@@ -208,14 +215,14 @@ async function markPositions(page: Page, name: string) {
 
 test("the gold line slides across to the picked choice", async ({ page }) => {
   await openTypingTest(page, "time-15");
-  const { start, between, end, target } = await markPositions(page, "Book passage");
+  const { start, between, end, target } = await markPositions(page, "Passage");
   expect(between.length).toBeGreaterThan(3);
   expect(between).toEqual(between.toSorted((a, b) => a - b));
   expect(between[0]).toBeGreaterThan(start);
   expect(end).toBeCloseTo(target, 0);
 
   const mark = (await page.getByTestId("picker-mark").boundingBox())!;
-  const button = (await choice(page, "Book passage").boundingBox())!;
+  const button = (await choice(page, "Passage").boundingBox())!;
   expect(mark.width).toBeCloseTo(button.width, 0);
   expect(mark.y + mark.height).toBeCloseTo(button.y + button.height, 0);
 });
@@ -223,7 +230,7 @@ test("the gold line slides across to the picked choice", async ({ page }) => {
 test("the gold line jumps with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openTypingTest(page, "time-15");
-  const { between, end, target } = await markPositions(page, "Book passage");
+  const { between, end, target } = await markPositions(page, "Passage");
   expect(between).toEqual([]);
   expect(end).toBeCloseTo(target, 0);
 });

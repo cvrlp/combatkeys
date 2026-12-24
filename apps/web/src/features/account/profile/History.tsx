@@ -38,7 +38,7 @@ const GROUPS: readonly { label: string; filters: readonly Filter[] }[] = [
       length,
     })),
   },
-  { label: "book", filters: [{ shown: "passage", name: "passages", mode: "solo" }] },
+  { label: "text", filters: [{ shown: "passage", name: "passages", mode: "solo" }] },
   { label: "", filters: [{ shown: "races", name: "races", mode: "race" }] },
 ];
 

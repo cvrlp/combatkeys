@@ -16,6 +16,7 @@ import { PassageView } from "@/shared/typing/PassageView";
 import { useFocusMode } from "@/shared/typing/useFocusMode";
 import { fetchTest, type Test } from "./fetchTest";
 import { ModePicker } from "./ModePicker";
+import { passageSource, type PassageSource } from "./passageSource";
 import type { TestRun } from "./run";
 import { SaveStatus } from "./SaveStatus";
 import { SpeedLine } from "./SpeedLine";
@@ -194,7 +195,7 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
           </button>
           {run.kind === "passage" && (
             <p className="min-w-0 text-sm wrap-break-word text-muted sm:col-start-1 sm:row-start-1">
-              {run.test.text.source}
+              <Source {...passageSource(run.test.text.source)} />
             </p>
           )}
           {failed && (
@@ -211,6 +212,15 @@ export function TypingTest({ initialTest }: { initialTest: Test }) {
         <SaveStatus {...save} />
       </div>
     </section>
+  );
+}
+
+function Source({ name, address }: PassageSource) {
+  if (!address) return name;
+  return (
+    <a href={address} target="_blank" rel="noreferrer" className="transition-colors hover:text-accent">
+      {name}
+    </a>
   );
 }
 

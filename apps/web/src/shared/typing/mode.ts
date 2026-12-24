@@ -30,6 +30,6 @@ export function rememberMode(mode: Mode) {
 }
 
 export function fullName(mode: Mode): string {
-  if (mode.kind === "passage") return "Book passage";
+  if (mode.kind === "passage") return "Passage";
   return `${mode.length} ${mode.kind === "time" ? "seconds" : "words"}`;
 }

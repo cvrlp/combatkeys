@@ -4,7 +4,7 @@ import { MODES, fullName, modeToString, type Mode } from "@/shared/typing/mode";
 const GROUPS = [
   { kind: "time", label: "time" },
   { kind: "words", label: "words" },
-  { kind: "passage", label: "book" },
+  { kind: "passage", label: "text" },
 ] as const;
 
 interface ModePickerProps {
