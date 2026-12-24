@@ -51,6 +51,7 @@ func recordWithRules(t *testing.T, s *store.Store, p store.Player, text content.
 		RulesVersion:   rules,
 		Stats:          engine.Stats{DurationMs: 10_000, WPM: wpm, RawWPM: wpm, Accuracy: 1, Progress: 1},
 		Events:         typed(text.Body, wpm, 0),
+		Checks:         passed(),
 	})
 }
 

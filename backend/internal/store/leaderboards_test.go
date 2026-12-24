@@ -162,9 +162,9 @@ func TestLeaderboardSkipsFailedResults(t *testing.T) {
 	syncTexts(t, s, textA)
 	ann, bob, script := placedAccount(t, s, "Ann"), placedAccount(t, s, "Bob"), placedAccount(t, s, "Script")
 	for _, p := range []store.Player{ann, script} {
-		for _, gaps := range [][]int64{evenGaps, burstGaps} {
+		for _, verdict := range []string{"too_even", "too_fast"} {
 			r := scored(newWordsResult(p.ID, "time", 60), 200, 1, 60_000)
-			r.Events = keysWithGaps(gaps)
+			r.Checks.Verdict = verdict
 			saveResult(t, s, r)
 		}
 	}
@@ -186,7 +186,7 @@ func TestLeaderboardNeedsThirtyMinutes(t *testing.T) {
 
 	saveRace(t, s, newRace(finisher(ann.ID, 1, 40_000)))
 	failed := newWordsResult(ann.ID, "words", 50)
-	failed.Events = keysWithGaps(evenGaps)
+	failed.Checks.Verdict = "too_even"
 	saveResult(t, s, scored(failed, 90, 1, 100_000))
 	removed := typedFor(t, s, ann.ID, 100_000)
 	exec(t, pool, "UPDATE results SET removed_at = now() WHERE id = $1", removed.ID)

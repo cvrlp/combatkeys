@@ -32,6 +32,7 @@ func newResult(playerID uuid.UUID, key string) store.NewResult {
 		RulesVersion:   engine.RulesVersion,
 		Stats:          engine.Stats{DurationMs: 260, WPM: 92.3, RawWPM: 138.5, Accuracy: 0.6667, Progress: 0.1},
 		Events:         sampleEvents,
+		Checks:         passed(),
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -34,10 +35,11 @@ type Config struct {
 }
 
 type server struct {
-	store *store.Store
-	games *game.Service
-	cfg   Config
-	log   *slog.Logger
+	store   *store.Store
+	results *results.Service
+	games   *game.Service
+	cfg     Config
+	log     *slog.Logger
 }
 
 var _ apigen.ServerInterface = (*server)(nil)
@@ -49,7 +51,7 @@ func NewHandler(st *store.Store, games *game.Service, cfg Config, log *slog.Logg
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	s := &server{store: st, games: games, cfg: cfg, log: log}
+	s := &server{store: st, results: results.New(st), games: games, cfg: cfg, log: log}
 	routes := apigen.HandlerWithOptions(s, apigen.StdHTTPServerOptions{
 		ErrorHandlerFunc: invalidParams,
 	})

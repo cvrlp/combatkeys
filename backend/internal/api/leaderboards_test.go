@@ -16,6 +16,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/rating"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -251,7 +252,7 @@ func TestGetRaceLeaderboard(t *testing.T) {
 			Events:   typePerfectly("ab", 100),
 		}
 	}
-	err := st.SaveRace(t.Context(), store.NewRace{
+	err := results.New(st).SaveRace(t.Context(), store.NewRace{
 		ID: uuid.New(), RoomCode: "K7M2QX", Kind: "public", TextID: sampleTextID, RulesVersion: engine.RulesVersion,
 		StartedAt: now, FinishedAt: now.Add(time.Minute),
 		Participants: []store.NewRaceParticipant{finished(ann, 1, 81.5), finished(cat, 2, 60)},

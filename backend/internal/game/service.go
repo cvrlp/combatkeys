@@ -13,10 +13,11 @@ import (
 const codeAttempts = 5
 
 type Service struct {
-	rooms RoomDirectory
-	store Store
-	cfg   Config
-	log   *slog.Logger
+	rooms   RoomDirectory
+	store   Store
+	results Results
+	cfg     Config
+	log     *slog.Logger
 
 	mu          sync.Mutex
 	connections map[uuid.UUID]int
@@ -29,10 +30,11 @@ type Service struct {
 	quick   *Room
 }
 
-func NewService(st Store, cfg Config, log *slog.Logger) *Service {
+func NewService(st Store, res Results, cfg Config, log *slog.Logger) *Service {
 	return &Service{
 		rooms:       NewMemoryDirectory(cfg.MaxRooms),
 		store:       st,
+		results:     res,
 		cfg:         cfg,
 		log:         log,
 		connections: make(map[uuid.UUID]int),
@@ -42,7 +44,7 @@ func NewService(st Store, cfg Config, log *slog.Logger) *Service {
 }
 
 func (s *Service) CreatePrivateRoom(host uuid.UUID) (string, error) {
-	room, err := s.openRoom(func(code string) *Room { return NewRoom(code, host, s.store, s.cfg, s.log) })
+	room, err := s.openRoom(func(code string) *Room { return NewRoom(code, host, s.store, s.results, s.cfg, s.log) })
 	if err != nil {
 		return "", err
 	}
@@ -53,7 +55,7 @@ func (s *Service) QuickRace() (RoomInfo, error) {
 	s.quickMu.Lock()
 	defer s.quickMu.Unlock()
 	if s.quick == nil || !s.quick.HasSpace() {
-		room, err := s.openRoom(func(code string) *Room { return NewPublicRoom(code, s.store, s.cfg, s.log) })
+		room, err := s.openRoom(func(code string) *Room { return NewPublicRoom(code, s.store, s.results, s.cfg, s.log) })
 		if err != nil {
 			return RoomInfo{}, err
 		}

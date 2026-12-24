@@ -10,6 +10,7 @@ import (
 
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -66,7 +67,7 @@ func TestFirebaseIsToldEvenIfTheVisitorLeaves(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, c.method, c.path, nil)
 			req.Header.Set("Cookie", cookie.Get("Cookie"))
 			req.Header.Set("Authorization", "Bearer ann")
-			games := game.NewService(st, game.DefaultConfig(), slog.New(slog.DiscardHandler))
+			games := game.NewService(st, results.New(st), game.DefaultConfig(), slog.New(slog.DiscardHandler))
 			rec := httptest.NewRecorder()
 			api.NewHandler(st, games, cfg, slog.New(slog.DiscardHandler)).ServeHTTP(rec, req)
 

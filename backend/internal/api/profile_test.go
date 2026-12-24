@@ -24,6 +24,7 @@ func savedTest(t *testing.T, st *store.Store, playerID uuid.UUID, mode string, l
 		IdempotencyKey: uuid.NewString(),
 		Stats:          engine.Stats{WPM: wpm, RawWPM: wpm, Accuracy: 0.97, DurationMs: durationMs, Progress: 1},
 		Events:         typePerfectly("ab", 100),
+		Checks:         &store.Checks{Consistency: 90, Verdict: "passed"},
 	}
 	if mode == "solo" {
 		r.TextID = new(sampleTextID)

@@ -30,7 +30,7 @@ func (d *crowdedDirectory) Remove(string) {}
 func TestCreatePrivateRoomTriesOtherCodes(t *testing.T) {
 	for taken, want := range map[int]error{4: nil, 5: ErrCodeTaken} {
 		synctest.Test(t, func(t *testing.T) {
-			svc := NewService(nil, DefaultConfig(), slog.New(slog.DiscardHandler))
+			svc := NewService(nil, nil, DefaultConfig(), slog.New(slog.DiscardHandler))
 			svc.rooms = &crowdedDirectory{MemoryDirectory: NewMemoryDirectory(10), taken: taken}
 			if _, err := svc.CreatePrivateRoom(uuid.New()); !errors.Is(err, want) {
 				t.Errorf("after %d codes in use: err = %v, want %v", taken, err, want)
@@ -42,7 +42,7 @@ func TestCreatePrivateRoomTriesOtherCodes(t *testing.T) {
 
 func TestARoomThatJustClosedIsNotFound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		svc := NewService(nil, DefaultConfig(), slog.New(slog.DiscardHandler))
+		svc := NewService(nil, nil, DefaultConfig(), slog.New(slog.DiscardHandler))
 		svc.rooms = &crowdedDirectory{MemoryDirectory: NewMemoryDirectory(10)}
 		code, err := svc.CreatePrivateRoom(uuid.New())
 		if err != nil {
@@ -70,7 +70,7 @@ func (d *slowDirectory) Lookup(code string) (*Room, error) {
 }
 
 func TestRenamingWhileJoiningIsNotLost(t *testing.T) {
-	svc := NewService(nil, DefaultConfig(), slog.New(slog.DiscardHandler))
+	svc := NewService(nil, nil, DefaultConfig(), slog.New(slog.DiscardHandler))
 	ann := Member{PlayerID: uuid.New(), Nickname: "Ann"}
 	renamed := make(chan struct{})
 	svc.rooms = &slowDirectory{MemoryDirectory: NewMemoryDirectory(1), duringLookup: func() {
@@ -102,7 +102,7 @@ func TestRenamingWhileJoiningIsNotLost(t *testing.T) {
 }
 
 func TestClosedConnectionsAreForgotten(t *testing.T) {
-	svc := NewService(nil, DefaultConfig(), slog.New(slog.DiscardHandler))
+	svc := NewService(nil, nil, DefaultConfig(), slog.New(slog.DiscardHandler))
 	release, _ := svc.AcquireConnection(uuid.New())
 	release()
 	if len(svc.connections) != 0 {

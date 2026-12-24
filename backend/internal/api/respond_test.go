@@ -13,6 +13,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -52,7 +53,7 @@ func TestAVisitorWhoLeavesIsNotAnError(t *testing.T) {
 			log := slog.New(slog.NewJSONHandler(&logs, nil))
 			cfg := withAccounts(newFakeAccounts())
 			cfg.Accounts = failingAccounts{newFakeAccounts(), c.err}
-			h := api.NewHandler(st, game.NewService(st, game.DefaultConfig(), slog.New(slog.DiscardHandler)), cfg, log)
+			h := api.NewHandler(st, game.NewService(st, results.New(st), game.DefaultConfig(), slog.New(slog.DiscardHandler)), cfg, log)
 
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()

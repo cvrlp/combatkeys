@@ -14,9 +14,9 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
-func startPublicRoom(t *testing.T, st game.Store) *game.Room {
+func startPublicRoom(t *testing.T, st *fakeStore) *game.Room {
 	t.Helper()
-	return runRoom(t, game.NewPublicRoom(roomCode, st, game.DefaultConfig(), slog.New(slog.DiscardHandler)))
+	return runRoom(t, game.NewPublicRoom(roomCode, st, st, game.DefaultConfig(), slog.New(slog.DiscardHandler)))
 }
 
 func (c *fakeClient) expectWait(t *testing.T, want time.Duration, members string) {

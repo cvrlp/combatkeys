@@ -17,6 +17,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/game/racepb"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -209,7 +210,7 @@ func TestSignInOffersTheLastGuestResult(t *testing.T) {
 		counted := getWords(t, srv, "words", 10)
 		words := submitTest(t, srv, browser, "words", wordsBody(counted, typePerfectly(strings.Join(counted.Words, " "), 100)))
 		guest := me(t, srv, browser)
-		err := st.SaveRace(t.Context(), store.NewRace{
+		err := results.New(st).SaveRace(t.Context(), store.NewRace{
 			ID:           uuid.New(),
 			RoomCode:     "K7M2QX",
 			Kind:         "private",

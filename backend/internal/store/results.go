@@ -25,6 +25,7 @@ type NewResult struct {
 	RulesVersion   int
 	Stats          engine.Stats
 	Events         []engine.Keystroke
+	Checks         *Checks
 }
 
 func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, error) {
@@ -42,7 +43,7 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 		words = new(strings.Join(r.Words, " "))
 	}
 
-	consistency, verdict := checks(r.Events, r.Stats.DurationMs)
+	consistency, verdict := r.Checks.columns()
 
 	var res Result
 	created := false
@@ -59,8 +60,8 @@ func (s *Store) SaveResult(ctx context.Context, r NewResult) (Result, bool, erro
 			Accuracy:       r.Stats.Accuracy,
 			DurationMs:     int32(r.Stats.DurationMs),
 			IdempotencyKey: &r.IdempotencyKey,
-			Consistency:    &consistency,
-			CheatCheck:     new(string(verdict)),
+			Consistency:    consistency,
+			CheatCheck:     verdict,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			res, err = q.ResultByIdempotencyKey(ctx, dbgen.ResultByIdempotencyKeyParams{

@@ -18,6 +18,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/rating"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -88,6 +89,7 @@ func saveRaces(ctx context.Context, getenv func(string) string, races int, names
 	}
 	defer pool.Close()
 	st := store.New(pool)
+	service := results.New(st)
 
 	ids, err := accountIDs(ctx, st, names)
 	if err != nil {
@@ -102,7 +104,7 @@ func saveRaces(ctx context.Context, getenv func(string) string, races int, names
 		if err != nil {
 			return err
 		}
-		if err := st.SaveRace(ctx, race); err != nil {
+		if err := service.SaveRace(ctx, race); err != nil {
 			return err
 		}
 	}

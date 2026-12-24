@@ -20,6 +20,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/captcha"
 	"github.com/cvrlp/combatkeys/backend/internal/frontdoor"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/retention"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/visitor"
@@ -76,7 +77,7 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 
 	st := store.New(pool)
-	games := game.NewService(st, game.DefaultConfig(), logger)
+	games := game.NewService(st, results.New(st), game.DefaultConfig(), logger)
 	visitors := visitor.New(cfg.clientIPHeader, []byte(cfg.visitorKey))
 	apiConfig := api.Config{
 		WebOrigin:    cfg.webOrigin,

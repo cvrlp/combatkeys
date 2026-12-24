@@ -32,6 +32,7 @@ func finisher(playerID uuid.UUID, position int, durationMs int64) store.NewRaceP
 		Position: position,
 		Stats:    engine.Stats{DurationMs: durationMs, WPM: 60, RawWPM: 64, Accuracy: 0.95, Progress: 1},
 		Events:   raceEvents,
+		Checks:   passed(),
 	}
 }
 
@@ -50,7 +51,7 @@ func newRace(participants ...store.NewRaceParticipant) store.NewRace {
 
 func saveRace(t *testing.T, s *store.Store, r store.NewRace) {
 	t.Helper()
-	if err := s.SaveRace(t.Context(), r); err != nil {
+	if err := s.SaveRace(t.Context(), r, nil); err != nil {
 		t.Fatalf("SaveRace: %v", err)
 	}
 }
@@ -157,7 +158,7 @@ func TestSaveRaceIsAllOrNothing(t *testing.T) {
 	b := newPlayer(t, s)
 
 	race := newRace(finisher(a.ID, 1, 30_000), finisher(b.ID, 1, 41_500))
-	if err := s.SaveRace(t.Context(), race); err == nil {
+	if err := s.SaveRace(t.Context(), race, nil); err == nil {
 		t.Fatal("SaveRace succeeded although two racers share position 1")
 	}
 	for _, table := range []string{"races", "race_participants", "results", "keystrokes", "anticheat_jobs"} {
@@ -348,13 +349,13 @@ func TestRaceOutcomesShowRatingChanges(t *testing.T) {
 	s, _, ann, ben := twoAccounts(t)
 	guest := newPlayer(t, s)
 	first := quickRace(placed(ann, 1), placed(ben, 2), placed(guest, 3))
-	saveRace(t, s, first)
+	saveRatedRace(t, s, first, tenPointsFrom(ben, ann))
 
 	outcomes := outcomesOf(t, s, first)
 	if len(outcomes) != 3 {
 		t.Fatalf("%d outcomes, want 3", len(outcomes))
 	}
-	if got, want := outcomes[ann.ID].Rating, (&store.RatingChange{Before: 1000, After: 1016, Races: 1}); !reflect.DeepEqual(got, want) {
+	if got, want := outcomes[ann.ID].Rating, (&store.RatingChange{Before: 1000, After: 1010, Races: 1}); !reflect.DeepEqual(got, want) {
 		t.Errorf("Ann's rating change %+v, want %+v", got, want)
 	}
 	if got := outcomes[guest.ID].Rating; got != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/content"
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -99,6 +100,9 @@ func saveTest(t *testing.T, st *store.Store, playerID uuid.UUID, wpm float64, ga
 		Events:         keys,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := results.New(st).Rescore(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return res

@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -30,8 +31,24 @@ func leaver(p store.Player) store.NewRaceParticipant {
 }
 
 func scripted(p store.NewRaceParticipant) store.NewRaceParticipant {
-	p.Events = keysWithGaps(evenGaps)
+	p.Checks = &store.Checks{Consistency: 100, Verdict: "too_even"}
 	return p
+}
+
+func tenPointsFrom(loser, winner store.Player) store.RateRace {
+	return func(current map[uuid.UUID]float64) []store.NewRating {
+		return []store.NewRating{
+			{PlayerID: winner.ID, Rating: current[winner.ID] + 10, Won: true},
+			{PlayerID: loser.ID, Rating: current[loser.ID] - 10},
+		}
+	}
+}
+
+func saveRatedRace(t *testing.T, s *store.Store, r store.NewRace, rate store.RateRace) {
+	t.Helper()
+	if err := s.SaveRace(t.Context(), r, rate); err != nil {
+		t.Fatalf("SaveRace: %v", err)
+	}
 }
 
 func wantRating(t *testing.T, pool *pgxpool.Pool, p store.Player, want float64, races, wins int) {
@@ -76,121 +93,43 @@ func TestNewAccountsStartUnrated(t *testing.T) {
 	wantRating(t, pool, ann, rating.Start, 0, 0)
 }
 
-func TestQuickRaceRatesAccounts(t *testing.T) {
+func TestSaveRaceSavesTheNewRatings(t *testing.T) {
 	t.Parallel()
 	s, pool, ann, ben := twoAccounts(t)
-	first := quickRace(placed(ann, 1), placed(ben, 2))
-	saveRace(t, s, first)
-	wantRating(t, pool, ann, 1016, 1, 1)
-	wantRating(t, pool, ben, 984, 1, 0)
-	wantChange(t, pool, first, ann, "1000 to 1016")
-	wantChange(t, pool, first, ben, "1000 to 984")
+	first, second := quickRace(placed(ann, 1), placed(ben, 2)), quickRace(placed(ben, 1), placed(ann, 2))
+	saveRatedRace(t, s, first, tenPointsFrom(ben, ann))
+	wantRating(t, pool, ann, 1010, 1, 1)
+	wantRating(t, pool, ben, 990, 1, 0)
+	saveRatedRace(t, s, second, tenPointsFrom(ann, ben))
+	wantRating(t, pool, ann, 1000, 2, 1)
+	wantRating(t, pool, ben, 1000, 2, 1)
+	wantChange(t, pool, first, ann, "1000 to 1010")
+	wantChange(t, pool, second, ann, "1010 to 1000")
 
-	second := quickRace(placed(ben, 1), placed(ann, 2))
-	saveRace(t, s, second)
-	wantRating(t, pool, ann, 998.53, 2, 1)
-	wantRating(t, pool, ben, 1001.47, 2, 1)
-	wantChange(t, pool, second, ann, "1016 to 999")
+	unrated := quickRace(placed(ann, 1), placed(ben, 2))
+	saveRace(t, s, unrated)
+	wantRating(t, pool, ann, 1000, 2, 1)
+	wantChange(t, pool, unrated, ann, "unrated")
 }
 
-func TestPrivateRaceIsntRated(t *testing.T) {
+func TestOnlyAccountsInGoodStandingCanBeRated(t *testing.T) {
 	t.Parallel()
 	s, pool, ann, ben := twoAccounts(t)
-	race := newRace(placed(ann, 1), placed(ben, 2))
-	saveRace(t, s, race)
-	for _, p := range []store.Player{ann, ben} {
-		wantRating(t, pool, p, 1000, 0, 0)
-		wantChange(t, pool, race, p, "unrated")
-	}
-}
-
-func TestRaceAgainstGhostsAndGuestsIsntRated(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	guest := newPlayer(t, s)
-	race := quickRace(placed(ann, 1), placed(guest, 2), ghost(record(t, s, ben, textA, 60), 3, 40_000))
-	saveRace(t, s, race)
-	for _, p := range []store.Player{ann, ben, guest} {
-		wantRating(t, pool, p, 1000, 0, 0)
-	}
-	wantChange(t, pool, race, ann, "unrated")
-}
-
-func TestGhostFirstMeansNoWin(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	saveRace(t, s, quickRace(ghost(record(t, s, ben, textA, 90), 1, 20_000), placed(ann, 2), placed(ben, 3)))
-	wantRating(t, pool, ann, 1016, 1, 0)
-	wantRating(t, pool, ben, 984, 1, 0)
-}
-
-func TestGuestFirstMeansNoWin(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	guest := newPlayer(t, s)
-	race := quickRace(placed(guest, 1), placed(ann, 2), placed(ben, 3))
-	saveRace(t, s, race)
-	wantRating(t, pool, ann, 1016, 1, 0)
-	wantRating(t, pool, ben, 984, 1, 0)
-	wantRating(t, pool, guest, 1000, 0, 0)
-	wantChange(t, pool, race, guest, "unrated")
-}
-
-func TestLeavingCosts(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	race := quickRace(placed(ann, 1), leaver(ben))
-	saveRace(t, s, race)
-	wantRating(t, pool, ann, 1016, 1, 1)
-	wantRating(t, pool, ben, 984, 1, 0)
-	wantChange(t, pool, race, ben, "1000 to 984")
-}
-
-func TestFailedCheatCheckIsLeftOut(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	cheat := signedUp(t, s, "uid-cheat", "Cheat")
-
-	race := quickRace(scripted(placed(cheat, 1)), placed(ann, 2), placed(ben, 3))
-	saveRace(t, s, race)
-	wantRating(t, pool, cheat, 1000, 0, 0)
-	wantChange(t, pool, race, cheat, "unrated")
-	wantRating(t, pool, ann, 1016, 1, 0)
-	wantRating(t, pool, ben, 984, 1, 0)
-
-	alone := quickRace(placed(ann, 1), scripted(placed(cheat, 2)))
-	saveRace(t, s, alone)
-	wantRating(t, pool, ann, 1016, 1, 0)
-	wantChange(t, pool, alone, ann, "unrated")
-}
-
-func TestBannedAndDeletedAreLeftOut(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, ben := twoAccounts(t)
-	banned, deleted := signedUp(t, s, "uid-banned", "Banned"), signedUp(t, s, "uid-deleted", "Deleted")
-	ban(t, s, "Banned", raceStart)
+	guest, deleted := newPlayer(t, s), signedUp(t, s, "uid-deleted", "Deleted")
+	source := record(t, s, signedUp(t, s, "uid-ghost", "Ghost"), textA, 60)
+	ban(t, s, "Ben", raceStart)
+	exec(t, pool, "UPDATE players SET race_rating = 1200 WHERE id = $1", ann.ID)
 	exec(t, pool, "DELETE FROM players WHERE id = $1", deleted.ID)
 
-	saveRace(t, s, quickRace(placed(banned, 1), placed(deleted, 2), placed(ann, 3), placed(ben, 4)))
-	wantRating(t, pool, banned, 1000, 0, 0)
-	wantRating(t, pool, ann, 1016, 1, 0)
-	wantRating(t, pool, ben, 984, 1, 0)
-
-	saveRace(t, s, quickRace(placed(ann, 1), placed(banned, 2)))
-	wantRating(t, pool, ann, 1016, 1, 0)
-}
-
-func TestGuestWhoSignedUpIsRated(t *testing.T) {
-	t.Parallel()
-	s, pool, ann, _ := twoAccounts(t)
-	guest := newPlayer(t, s)
-	race := quickRace(placed(guest, 1), placed(ann, 2))
-	if _, err := s.CreateAccount(t.Context(), guest.ID, newAccount("uid-cat", "Cat")); err != nil {
-		t.Fatal(err)
-	}
-	saveRace(t, s, race)
-	wantRating(t, pool, guest, 1016, 1, 1)
-	wantRating(t, pool, ann, 984, 1, 0)
+	race := quickRace(placed(ann, 1), placed(ben, 2), placed(guest, 3), placed(deleted, 4), ghost(source, 5, 40_000))
+	saveRatedRace(t, s, race, func(current map[uuid.UUID]float64) []store.NewRating {
+		if want := map[uuid.UUID]float64{ann.ID: 1200}; !maps.Equal(current, want) {
+			t.Errorf("ratings to change %v, want only Ann's: %v", current, want)
+		}
+		return nil
+	})
+	wantRating(t, pool, ann, 1200, 0, 0)
+	wantChange(t, pool, race, ann, "unrated")
 }
 
 func TestTwoRacesAtOnce(t *testing.T) {
@@ -201,13 +140,13 @@ func TestTwoRacesAtOnce(t *testing.T) {
 	errs := make(chan error, races)
 	var saves sync.WaitGroup
 	for i := range races {
-		race := quickRace(placed(ann, 1), placed(ben, 2))
+		race, rate := quickRace(placed(ann, 1), placed(ben, 2)), tenPointsFrom(ben, ann)
 		if i%2 == 1 {
-			race = quickRace(placed(ben, 1), placed(ann, 2))
+			race, rate = quickRace(placed(ben, 1), placed(ann, 2)), tenPointsFrom(ann, ben)
 		}
 		saves.Go(func() {
 			<-start
-			errs <- s.SaveRace(t.Context(), race)
+			errs <- s.SaveRace(t.Context(), race, rate)
 		})
 	}
 	close(start)
@@ -237,19 +176,20 @@ func TestTwoRacesAtOnce(t *testing.T) {
 func TestFailedSaveChangesNoRating(t *testing.T) {
 	t.Parallel()
 	s, pool, ann, ben := twoAccounts(t)
+	rate := tenPointsFrom(ben, ann)
 	race := quickRace(placed(ann, 1), placed(ben, 2))
-	saveRace(t, s, race)
-	if err := s.SaveRace(t.Context(), race); err == nil {
+	saveRatedRace(t, s, race, rate)
+	if err := s.SaveRace(t.Context(), race, rate); err == nil {
 		t.Error("saving a race twice worked, want an error")
 	}
-	wantRating(t, pool, ann, 1016, 1, 1)
-	wantRating(t, pool, ben, 984, 1, 0)
+	wantRating(t, pool, ann, 1010, 1, 1)
+	wantRating(t, pool, ben, 990, 1, 0)
 
 	broken := quickRace(placed(ann, 1), placed(ben, 1))
-	if err := s.SaveRace(t.Context(), broken); err == nil {
+	if err := s.SaveRace(t.Context(), broken, rate); err == nil {
 		t.Error("two first places were saved, want an error")
 	}
-	wantRating(t, pool, ann, 1016, 1, 1)
+	wantRating(t, pool, ann, 1010, 1, 1)
 }
 
 func TestARaceWaitsForABan(t *testing.T) {
@@ -262,8 +202,14 @@ func TestARaceWaitsForABan(t *testing.T) {
 	if _, err := tx.Exec(t.Context(), "UPDATE players SET banned_at = now() WHERE id = $1", ben.ID); err != nil {
 		t.Fatal(err)
 	}
+	var rated map[uuid.UUID]float64
 	saved := make(chan error, 1)
-	go func() { saved <- s.SaveRace(t.Context(), quickRace(placed(ann, 1), placed(ben, 2))) }()
+	go func() {
+		saved <- s.SaveRace(t.Context(), quickRace(placed(ann, 1), placed(ben, 2)), func(current map[uuid.UUID]float64) []store.NewRating {
+			rated = current
+			return nil
+		})
+	}()
 	time.Sleep(300 * time.Millisecond)
 	if err := tx.Commit(t.Context()); err != nil {
 		t.Fatal(err)
@@ -271,8 +217,9 @@ func TestARaceWaitsForABan(t *testing.T) {
 	if err := <-saved; err != nil {
 		t.Fatalf("SaveRace: %v", err)
 	}
-	wantRating(t, pool, ann, 1000, 0, 0)
-	wantRating(t, pool, ben, 1000, 0, 0)
+	if _, found := rated[ben.ID]; found || len(rated) != 1 {
+		t.Errorf("ratings to change %v, want only Ann's: Ben was banned first", rated)
+	}
 }
 
 func TestGuestsCantHaveARating(t *testing.T) {
@@ -379,14 +326,14 @@ func TestRaceLeaderboardNeedsTenRaces(t *testing.T) {
 	for _, p := range []store.Player{ann, ben} {
 		exec(t, pool, "UPDATE players SET rated_races = 8 WHERE id = $1", p.ID)
 	}
-	saveRace(t, s, quickRace(placed(ann, 1), placed(ben, 2)))
+	saveRatedRace(t, s, quickRace(placed(ann, 1), placed(ben, 2)), tenPointsFrom(ben, ann))
 	wantRaceRows(t, s, 0, 10)
 	wantRaceRank(t, s, "Ann", 0)
-	if got := profile(t, s, "Ann").Race; got.Races != 9 || got.Wins != 1 || got.Rating != 1016 {
-		t.Errorf("after 9 races: %+v, want 9 races, 1 win, rating 1016", got)
+	if got := profile(t, s, "Ann").Race; got.Races != 9 || got.Wins != 1 || got.Rating != 1010 {
+		t.Errorf("after 9 races: %+v, want 9 races, 1 win, rating 1010", got)
 	}
 
-	saveRace(t, s, quickRace(placed(ann, 1), leaver(ben)))
+	saveRatedRace(t, s, quickRace(placed(ann, 1), leaver(ben)), tenPointsFrom(ben, ann))
 	if entries := raceLeaderboard(t, s, 0, 10); len(entries) != 2 || entries[0].Name != "Ann" || entries[0].Races != 10 {
 		t.Errorf("after 10 races: %+v, want Ann, then Ben", entries)
 	}

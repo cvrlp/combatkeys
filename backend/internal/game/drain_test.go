@@ -76,7 +76,7 @@ func TestADrainWaitsForTheRaceAndItsResults(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
 		st := &fakeStore{texts: []store.Text{foxText}}
-		svc := game.NewService(st, cfg, slog.New(slog.DiscardHandler))
+		svc := game.NewService(st, st, cfg, slog.New(slog.DiscardHandler))
 		code := createRoom(t, svc)
 		room, annClient := enterRoom(t, svc, code, ann)
 		_, bobClient := enterRoom(t, svc, code, bob)

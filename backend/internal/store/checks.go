@@ -6,43 +6,51 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cvrlp/combatkeys/backend/internal/cheat"
 	"github.com/cvrlp/combatkeys/backend/internal/engine"
 	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
 )
 
-const rescoreBatch = 500
-
-func checks(events []engine.Keystroke, durationMs int64) (float64, cheat.Verdict) {
-	return engine.Consistency(events, durationMs), cheat.Check(events)
+type Checks struct {
+	Consistency float64
+	Verdict     string
 }
 
-func (s *Store) Rescore(ctx context.Context) (int, error) {
-	total := 0
-	for {
-		rows, err := s.queries.UncheckedResults(ctx, rescoreBatch)
-		if err != nil || len(rows) == 0 {
-			return total, err
-		}
-
-		params := dbgen.SetChecksParams{
-			Ids:           make([]uuid.UUID, len(rows)),
-			Consistencies: make([]float64, len(rows)),
-			Verdicts:      make([]string, len(rows)),
-		}
-		for i, row := range rows {
-			events, err := decodeEvents(row.Events)
-			if err != nil {
-				return total, fmt.Errorf("read the keystrokes of result %s: %w", row.ID, err)
-			}
-			consistency, verdict := checks(events, int64(row.DurationMs))
-			params.Ids[i], params.Consistencies[i], params.Verdicts[i] = row.ID, consistency, string(verdict)
-		}
-
-		changed, err := s.queries.SetChecks(ctx, params)
-		if err != nil {
-			return total, err
-		}
-		total += int(changed)
+func (c *Checks) columns() (consistency *float64, verdict *string) {
+	if c == nil {
+		return nil, nil
 	}
+	return &c.Consistency, &c.Verdict
+}
+
+type UncheckedResult struct {
+	ID         uuid.UUID
+	DurationMs int64
+	Events     []engine.Keystroke
+}
+
+func (s *Store) UncheckedResults(ctx context.Context, limit int) ([]UncheckedResult, error) {
+	rows, err := s.queries.UncheckedResults(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	unchecked := make([]UncheckedResult, len(rows))
+	for i, row := range rows {
+		events, err := decodeEvents(row.Events)
+		if err != nil {
+			return nil, fmt.Errorf("read the keystrokes of result %s: %w", row.ID, err)
+		}
+		unchecked[i] = UncheckedResult{ID: row.ID, DurationMs: int64(row.DurationMs), Events: events}
+	}
+	return unchecked, nil
+}
+
+func (s *Store) SetChecks(ctx context.Context, checks map[uuid.UUID]Checks) (int, error) {
+	var params dbgen.SetChecksParams
+	for id, c := range checks {
+		params.Ids = append(params.Ids, id)
+		params.Consistencies = append(params.Consistencies, c.Consistency)
+		params.Verdicts = append(params.Verdicts, c.Verdict)
+	}
+	changed, err := s.queries.SetChecks(ctx, params)
+	return int(changed), err
 }

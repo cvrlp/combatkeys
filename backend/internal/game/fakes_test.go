@@ -240,9 +240,9 @@ func describe(m *racepb.ServerMessage) string {
 	}
 }
 
-func startRoom(t *testing.T, cfg game.Config, st game.Store) *game.Room {
+func startRoom(t *testing.T, cfg game.Config, st *fakeStore) *game.Room {
 	t.Helper()
-	return runRoom(t, game.NewRoom(roomCode, ann.PlayerID, st, cfg, slog.New(slog.DiscardHandler)))
+	return runRoom(t, game.NewRoom(roomCode, ann.PlayerID, st, st, cfg, slog.New(slog.DiscardHandler)))
 }
 
 func runRoom(t *testing.T, room *game.Room) *game.Room {

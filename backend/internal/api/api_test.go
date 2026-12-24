@@ -15,6 +15,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 	"github.com/cvrlp/combatkeys/backend/internal/store/storetest"
 )
@@ -37,7 +38,7 @@ func newTestServer(t *testing.T, st *store.Store, cfg api.Config) *httptest.Serv
 
 func newGameServer(t *testing.T, st *store.Store, cfg api.Config, gameCfg game.Config) *httptest.Server {
 	t.Helper()
-	return newServerWith(t, st, cfg, game.NewService(st, gameCfg, slog.New(slog.DiscardHandler)))
+	return newServerWith(t, st, cfg, game.NewService(st, results.New(st), gameCfg, slog.New(slog.DiscardHandler)))
 }
 
 func newServerWith(t *testing.T, st *store.Store, cfg api.Config, games *game.Service) *httptest.Server {
@@ -51,7 +52,7 @@ func newServerWith(t *testing.T, st *store.Store, cfg api.Config, games *game.Se
 func newDrainedAPI(t *testing.T) *httptest.Server {
 	t.Helper()
 	st := store.New(storetest.NewDB(t))
-	games := game.NewService(st, game.DefaultConfig(), slog.New(slog.DiscardHandler))
+	games := game.NewService(st, results.New(st), game.DefaultConfig(), slog.New(slog.DiscardHandler))
 	if err := games.Drain(t.Context()); err != nil {
 		t.Fatalf("Drain: %v", err)
 	}

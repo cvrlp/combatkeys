@@ -13,7 +13,8 @@ import (
 )
 
 func newService(cfg game.Config) *game.Service {
-	return game.NewService(&fakeStore{texts: []store.Text{foxText}}, cfg, slog.New(slog.DiscardHandler))
+	st := &fakeStore{texts: []store.Text{foxText}}
+	return game.NewService(st, st, cfg, slog.New(slog.DiscardHandler))
 }
 
 func createRoom(t *testing.T, svc *game.Service) string {
@@ -67,7 +68,7 @@ func TestACrashClosesOnlyItsRoom(t *testing.T) {
 		cfg.MaxRooms = 2
 		st := &fakeStore{texts: []store.Text{foxText}}
 		var logs bytes.Buffer
-		svc := game.NewService(st, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+		svc := game.NewService(st, st, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
 		enter := func(code string, m game.Member) (*game.Room, *fakeClient) {
 			t.Helper()
 			c := &fakeClient{}

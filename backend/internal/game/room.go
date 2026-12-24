@@ -40,8 +40,11 @@ type Store interface {
 	RandomText(ctx context.Context, excludeID string) (store.Text, error)
 	PickRecordings(ctx context.Context, q store.RecordingQuery) (store.Text, []store.Recording, error)
 	AverageWPM(ctx context.Context, players []uuid.UUID) (map[uuid.UUID]float64, error)
-	SaveRace(ctx context.Context, r store.NewRace) error
 	RaceOutcomes(ctx context.Context, raceID uuid.UUID) (map[uuid.UUID]store.RaceOutcome, error)
+}
+
+type Results interface {
+	SaveRace(ctx context.Context, r store.NewRace) error
 }
 
 type RoomInfo struct {
@@ -61,6 +64,7 @@ type Room struct {
 	creator uuid.UUID
 	public  bool
 	store   Store
+	results Results
 	cfg     Config
 	log     *slog.Logger
 
@@ -81,11 +85,12 @@ type Room struct {
 	stopped   bool
 }
 
-func NewRoom(code string, creator uuid.UUID, st Store, cfg Config, log *slog.Logger) *Room {
+func NewRoom(code string, creator uuid.UUID, st Store, res Results, cfg Config, log *slog.Logger) *Room {
 	return &Room{
 		code:     code,
 		creator:  creator,
 		store:    st,
+		results:  res,
 		cfg:      cfg,
 		log:      log.With("room", code),
 		commands: make(chan func()),
@@ -94,9 +99,9 @@ func NewRoom(code string, creator uuid.UUID, st Store, cfg Config, log *slog.Log
 	}
 }
 
-func NewPublicRoom(code string, st Store, cfg Config, log *slog.Logger) *Room {
+func NewPublicRoom(code string, st Store, res Results, cfg Config, log *slog.Logger) *Room {
 	cfg.MaxPlayers = cfg.RaceSize
-	r := NewRoom(code, uuid.Nil, st, cfg, log)
+	r := NewRoom(code, uuid.Nil, st, res, cfg, log)
 	r.public = true
 	return r
 }
@@ -529,7 +534,7 @@ func (r *Room) finishRace() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if err := r.store.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked)); err != nil {
+	if err := r.results.SaveRace(ctx, r.race.record(r.code, r.kind(), ranked)); err != nil {
 		r.log.Error("could not save the race", "race", r.race.id, "err", err)
 	} else if r.race.outcomes, err = r.store.RaceOutcomes(ctx, r.race.id); err != nil {
 		r.log.Error("could not load the race's outcomes", "race", r.race.id, "err", err)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
 )
 
@@ -18,12 +19,13 @@ type Accounts interface {
 
 type Admin struct {
 	store    *store.Store
+	results  *results.Service
 	accounts Accounts
 	now      func() time.Time
 }
 
 func New(st *store.Store, accounts Accounts, now func() time.Time) *Admin {
-	return &Admin{store: st, accounts: accounts, now: now}
+	return &Admin{store: st, results: results.New(st), accounts: accounts, now: now}
 }
 
 func (a *Admin) Ban(ctx context.Context, username string) error {
@@ -68,7 +70,7 @@ func (a *Admin) Recent(ctx context.Context, limit int) ([]store.RecentEntry, err
 }
 
 func (a *Admin) Rescore(ctx context.Context) (int, error) {
-	return a.store.Rescore(ctx)
+	return a.results.Rescore(ctx)
 }
 
 func accountError(username string, err error) error {

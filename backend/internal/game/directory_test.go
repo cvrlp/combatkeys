@@ -11,7 +11,8 @@ import (
 )
 
 func idleRoom(code string) *game.Room {
-	return game.NewRoom(code, uuid.New(), &fakeStore{}, game.DefaultConfig(), slog.New(slog.DiscardHandler))
+	st := &fakeStore{}
+	return game.NewRoom(code, uuid.New(), st, st, game.DefaultConfig(), slog.New(slog.DiscardHandler))
 }
 
 func TestMemoryDirectory(t *testing.T) {

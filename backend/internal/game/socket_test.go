@@ -358,7 +358,7 @@ func TestTwoPlayersRaceOverSockets(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
 		st := &fakeStore{texts: []store.Text{foxText}}
-		svc := game.NewService(st, cfg, slog.New(slog.DiscardHandler))
+		svc := game.NewService(st, st, cfg, slog.New(slog.DiscardHandler))
 		code := createRoom(t, svc)
 		annTab, bobTab := openTab(t, svc, ann), openTab(t, svc, bob)
 		bobTab.send(t, hello(), joinRoom(code))
@@ -572,7 +572,8 @@ func TestAStalledTabDoesNotHoldUpTheRoom(t *testing.T) {
 				cfg := game.DefaultConfig()
 				cfg.SendBuffer = 2
 				var logs bytes.Buffer
-				svc := game.NewService(&fakeStore{}, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+				st := &fakeStore{}
+				svc := game.NewService(st, st, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
 				code := createRoom(t, svc)
 				annTab, bobTab, catTab := openTab(t, svc, ann), openTab(t, svc, bob), openTab(t, svc, cat)
 				annTab.enter(t, code)
@@ -634,7 +635,7 @@ func TestSignOutClosesEveryConnectionOfThePlayer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cfg := game.DefaultConfig()
 		st := &fakeStore{texts: []store.Text{foxText}}
-		svc := game.NewService(st, cfg, slog.New(slog.DiscardHandler))
+		svc := game.NewService(st, st, cfg, slog.New(slog.DiscardHandler))
 		racing, lobby := createRoom(t, svc), createRoom(t, svc)
 		annRacing, annWaiting, annIdle, bobTab := openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, ann), openTab(t, svc, bob)
 		annRacing.enter(t, racing)

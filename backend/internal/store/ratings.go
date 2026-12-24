@@ -7,12 +7,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cvrlp/combatkeys/backend/internal/cheat"
 	"github.com/cvrlp/combatkeys/backend/internal/rating"
 	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
 )
-
-const ratedKind = "public"
 
 type RaceEntry struct {
 	Rank       int
@@ -30,12 +27,17 @@ type RaceRecord struct {
 	Rank   *int
 }
 
-func lockRatings(ctx context.Context, q *dbgen.Queries, r NewRace) (map[uuid.UUID]float64, error) {
-	if r.Kind != ratedKind {
-		return nil, nil
-	}
+type NewRating struct {
+	PlayerID uuid.UUID
+	Rating   float64
+	Won      bool
+}
+
+type RateRace func(current map[uuid.UUID]float64) []NewRating
+
+func lockRatings(ctx context.Context, q *dbgen.Queries, participants []NewRaceParticipant) (map[uuid.UUID]float64, error) {
 	var ids []uuid.UUID
-	for _, p := range r.Participants {
+	for _, p := range participants {
 		if !p.Ghost {
 			ids = append(ids, p.PlayerID)
 		}
@@ -44,38 +46,24 @@ func lockRatings(ctx context.Context, q *dbgen.Queries, r NewRace) (map[uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	ratings := make(map[uuid.UUID]float64, len(rows))
+	current := make(map[uuid.UUID]float64, len(rows))
 	for _, row := range rows {
-		ratings[row.ID] = row.RaceRating
+		current[row.ID] = row.RaceRating
 	}
-	return ratings, nil
+	return current, nil
 }
 
-func rateRace(ctx context.Context, q *dbgen.Queries, raceID uuid.UUID, participants []checkedParticipant, ratings map[uuid.UUID]float64) error {
-	var ids []uuid.UUID
-	var racers []rating.Racer
-	for _, p := range participants {
-		current, rated := ratings[p.PlayerID]
-		if !rated || p.Position > 0 && p.verdict != cheat.Passed {
-			continue
-		}
-		ids = append(ids, p.PlayerID)
-		racers = append(racers, rating.Racer{Rating: current, Position: p.Position})
-	}
-	if len(racers) < 2 {
-		return nil
-	}
-
-	for i, updated := range rating.Rate(racers) {
-		err := q.SetRating(ctx, dbgen.SetRatingParams{PlayerID: ids[i], Rating: updated, Won: racers[i].Position == 1})
+func saveRatings(ctx context.Context, q *dbgen.Queries, raceID uuid.UUID, before map[uuid.UUID]float64, changes []NewRating) error {
+	for _, c := range changes {
+		err := q.SetRating(ctx, dbgen.SetRatingParams{PlayerID: c.PlayerID, Rating: c.Rating, Won: c.Won})
 		if err != nil {
 			return err
 		}
 		err = q.RecordRatingChange(ctx, dbgen.RecordRatingChangeParams{
 			RaceID:       raceID,
-			PlayerID:     ids[i],
-			RatingBefore: racers[i].Rating,
-			RatingAfter:  updated,
+			PlayerID:     c.PlayerID,
+			RatingBefore: before[c.PlayerID],
+			RatingAfter:  c.Rating,
 		})
 		if err != nil {
 			return err
