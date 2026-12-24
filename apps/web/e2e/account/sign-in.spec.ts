@@ -83,7 +83,7 @@ test("a guest who creates an account keeps their test, and races without the pen
 
   await createRoom(page);
   const me = members(page).filter({ hasText: username });
-  await expect(me).toContainText("(you)");
+  await expect(me).toContainText("you · host · no rank yet");
   await expect(me.getByTitle("Change your name")).toHaveCount(0);
 });
 

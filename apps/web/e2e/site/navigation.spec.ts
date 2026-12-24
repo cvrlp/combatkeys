@@ -7,11 +7,7 @@ function logo(page: Page) {
 
 async function openLobby(page: Page) {
   await page.getByRole("button", { name: "Race a friend" }).click();
-  const consent = page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" });
-  const members = page.getByTestId("members").filter({ visible: true });
-  await expect(consent.or(members)).toBeVisible();
-  if (await consent.isVisible()) await consent.click();
-  await expect(members).toBeVisible();
+  await expect(page.getByTestId("members").filter({ visible: true })).toBeVisible();
 }
 
 async function holdPages(page: Page) {

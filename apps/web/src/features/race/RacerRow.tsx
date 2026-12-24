@@ -15,7 +15,7 @@ export function RacerName({ nickname, isMe }: { nickname: string; isMe: boolean 
       <div className="flex gap-2">
         <Icon name="person" className="mt-1 size-4 opacity-60" />
         {isMe && me?.kind !== "user" ? (
-          <EditableName nickname={nickname} />
+          <EditableName nickname={nickname} suffix="(you)" />
         ) : (
           <span className="min-w-0 wrap-anywhere">
             {nickname}

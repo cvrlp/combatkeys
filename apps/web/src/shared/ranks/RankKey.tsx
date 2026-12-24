@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { RaceTitle } from "@/shared/api/client";
 
 interface Look {
@@ -9,8 +9,14 @@ interface Look {
   glow?: boolean;
 }
 
+const PLAIN: Look = {
+  edge: "stroke-untyped",
+  top: "fill-none stroke-untyped",
+  mark: "stroke-muted",
+};
+
 const LOOKS: Record<RaceTitle, Look> = {
-  keystarter: { edge: "stroke-untyped", top: "fill-none stroke-untyped", mark: "stroke-muted" },
+  keystarter: PLAIN,
   typist: {
     edge: "stroke-bronze",
     top: "fill-bronze/15 stroke-bronze",
@@ -53,24 +59,56 @@ function KeyEdge({ className }: { className: string }) {
   return <rect x="16" y="8" width="48" height="48" rx="11" className={className} />;
 }
 
-interface RankKeyProps {
-  title: RaceTitle | null;
+export function OpenKey({ className }: { className?: string }) {
+  return (
+    <svg viewBox={FRAME} aria-hidden="true" className={`shrink-0 ${className}`}>
+      <g fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="5 6">
+        <KeyEdge className="stroke-line" />
+      </g>
+    </svg>
+  );
+}
+
+interface KeyProps {
   className?: string;
   pressed?: boolean;
 }
 
-export function RankKey({ title, className, pressed }: RankKeyProps) {
-  const glow = useId();
-  if (title === null) {
-    return (
-      <svg viewBox={FRAME} aria-hidden="true" className={`shrink-0 ${className}`}>
-        <g fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="5 6">
-          <KeyEdge className="stroke-line" />
-        </g>
-      </svg>
-    );
-  }
+export function GuestKey(props: KeyProps) {
+  return (
+    <Keycap look={PLAIN} {...props}>
+      <g
+        transform="translate(29.2 17.2) scale(.9)"
+        strokeWidth="2.6"
+        className={`fill-none ${PLAIN.mark}`}
+      >
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M5 20a7 7 0 0 1 14 0" />
+      </g>
+    </Keycap>
+  );
+}
+
+export function RankKey({ title, ...props }: KeyProps & { title: RaceTitle | null }) {
+  if (title === null) return <Keycap look={PLAIN} {...props} />;
   const look = LOOKS[title];
+  return (
+    <Keycap look={look} {...props}>
+      <path
+        d="M34.8 23.3l-5.2 5.2 5.2 5.2M40 23.3v10.4M50.4 23.3l-5.2 5.2 5.2 5.2"
+        className={`fill-none ${look.mark}`}
+      />
+    </Keycap>
+  );
+}
+
+function Keycap({
+  look,
+  className,
+  pressed,
+  children,
+}: KeyProps & { look: Look; children?: ReactNode }) {
+  const glow = useId();
   return (
     <svg
       viewBox={FRAME}
@@ -92,10 +130,7 @@ export function RankKey({ title, className, pressed }: RankKeyProps) {
       <KeyEdge className={`${look.side ?? "fill-none"} ${look.edge}`} />
       <g className={pressed ? "motion-safe:animate-press" : undefined}>
         <rect x="23" y="11.5" width="34" height="34" rx="7" className={look.top} />
-        <path
-          d="M34.8 23.3l-5.2 5.2 5.2 5.2M40 23.3v10.4M50.4 23.3l-5.2 5.2 5.2 5.2"
-          className={`fill-none ${look.mark}`}
-        />
+        {children}
       </g>
     </svg>
   );

@@ -17,13 +17,9 @@ export interface RaceMember {
   nickname: string;
 }
 
-export interface Rank {
-  title: RaceTitle;
-  rating: number;
-}
-
 export interface RoomMember extends RaceMember {
-  rank: Rank | null;
+  guest: boolean;
+  title: RaceTitle | null;
 }
 
 export interface Racer extends RaceMember {
@@ -172,9 +168,8 @@ function toStanding({ races, rating, title: sent, next }: RaceStanding): Standin
   };
 }
 
-function toRoomMember({ playerId, nickname, title: sent, rating }: Member): RoomMember {
-  const title = TITLE_OF[sent] ?? null;
-  return { playerId, nickname, rank: title && { title, rating } };
+function toRoomMember({ playerId, nickname, guest, title }: Member): RoomMember {
+  return { playerId, nickname, guest, title: TITLE_OF[title] ?? null };
 }
 
 function startRace(countdown: Countdown, members: readonly RaceMember[]): Race {

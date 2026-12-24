@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetRace, keepRace, keptRace } from "@/features/race/connection/keptRace";
 
-const room = { code: "K7M2QX", players: 1, maxPlayers: 4 };
+const room = { code: "K7M2QX", players: 1, maxPlayers: 4, host: null };
 
 describe("keptRace", () => {
   let stored: Map<string, string>;

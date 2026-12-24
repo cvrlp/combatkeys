@@ -9,7 +9,6 @@ import {
 } from "../../src/features/race/gen/combatkeys/race/v1/race_pb";
 import { runTestRaces } from "../support/backend";
 import {
-  agreeToGhosts,
   API,
   attribute,
   breakableConnection,
@@ -18,6 +17,7 @@ import {
   finishRace,
   ghostMarks,
   members,
+  openPlaces,
   passage,
   pretendServer,
   refuse,
@@ -57,7 +57,6 @@ function findButton(page: Page) {
 async function enterQuickRace(page: Page) {
   await page.goto("/race");
   await findButton(page).click();
-  await agreeToGhosts(page);
 }
 
 async function findFromNavbar(page: Page) {
@@ -68,8 +67,8 @@ async function findFromNavbar(page: Page) {
 async function expectWaiting(page: Page, people: number) {
   await expect(page.getByTestId("racers")).toHaveText(`${people} / 4`);
   await expect(page.getByTestId("ghosts-join-in")).toHaveText(/^[1-5]s$/);
-  await expect(members(page)).toHaveCount(4);
-  await expect(page.getByRole("cell", { name: "open", exact: true })).toHaveCount(4 - people);
+  await expect(members(page)).toHaveCount(people);
+  await expect(openPlaces(page)).toHaveCount(4 - people);
 }
 
 async function typeLikeAPerson(page: Page) {
@@ -97,11 +96,9 @@ test("opening the page finds no race and makes no guest until the button is pres
     "/sign-in?next=/race",
   );
   await page.waitForTimeout(1000);
-  await expect(page.getByTestId("ghost-consent")).toHaveCount(0);
   expect(asked).toEqual([]);
 
   await findButton(page).click();
-  await agreeToGhosts(page);
   await expectWaiting(page, 1);
   expect(asked).toEqual(["/v1/session", "/v1/quick-race"]);
 });
@@ -146,14 +143,11 @@ test("ranked accounts see their rank before the race, and each other's in the wa
   await expect(races.getByRole("definition")).toHaveText([/^#\d+$/, "10", "10"]);
 
   await findButton(page).click();
-  await agreeToGhosts(page);
   await enterQuickRace(rival);
   await expectWaiting(page, 2);
   await expect(members(page)).toContainText([
-    `${mine.title}${mine.rating}`,
-    `${theirs.title}${theirs.rating}`,
-    "open",
-    "open",
+    `${first.username}you · ${mine.title}`,
+    `${second.username}${theirs.title}`,
   ]);
 });
 
@@ -164,7 +158,6 @@ test("a visitor who can't load their rank can still race", async ({ page }) => {
   await page.goto("/race");
   await expect(page.getByRole("region", { name: "races" })).toHaveText("Couldn't load your rank.");
   await findButton(page).click();
-  await agreeToGhosts(page);
   await expectWaiting(page, 1);
 });
 
@@ -177,9 +170,8 @@ test("a lone visitor races three ghosts, and Esc starts another race", async ({ 
   await flag(page).click();
   await expect(page).toHaveURL(/\/race$/);
   await findButton(page).click();
-  await agreeToGhosts(page);
   await expectWaiting(page, 1);
-  await expect(members(page).first()).toContainText("(you)");
+  await expect(members(page)).toContainText("you · guest");
   await expect(page.getByRole("main").getByRole("switch")).toHaveCount(0);
   for (const name of ["Copy link", "Start race"]) {
     await expect(page.getByRole("button", { name })).toHaveCount(0);
@@ -224,10 +216,7 @@ test("two visitors race each other and meet again, even if one clock is 30 s fas
   for (const visitor of [page, rival]) {
     await visitor.goto("/race");
     await findButton(visitor).click();
-    await expect(visitor.getByTestId("ghost-consent")).toBeVisible();
-  }
-  await agreeToGhosts(page);
-  await agreeToGhosts(rival);
+    }
   await expectWaiting(page, 2);
   await expectWaiting(rival, 2);
 
@@ -568,7 +557,8 @@ test("a quick race fits a narrow window without sideways scrolling", async ({ pa
   await expect(findButton(page)).toBeVisible();
   await expectNoSidewaysScroll(page);
   await enterQuickRace(page);
-  await expectWaiting(page, 1);
+  await expect(members(page)).toHaveCount(1);
+  await expect(page.getByText("3 places open")).toBeVisible();
   await expectNoSidewaysScroll(page);
   await finishRace(page);
   await expectNoSidewaysScroll(page);

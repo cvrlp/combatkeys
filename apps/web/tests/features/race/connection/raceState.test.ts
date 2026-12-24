@@ -77,8 +77,8 @@ describe("reduceRace", () => {
       phase: RacePhase.WAITING,
       hostId: "ana-id",
       members: [
-        { ...ana, rank: null },
-        { ...ben, rank: null },
+        { ...ana, guest: false, title: null },
+        { ...ben, guest: false, title: null },
       ],
       startsAt: null,
       raceId: "race-0",
@@ -87,6 +87,14 @@ describe("reduceRace", () => {
       outcome: null,
       error: null,
     });
+  });
+
+  it("knows who is a guest", () => {
+    const { members } = after(initialRaceView, {
+      case: "roomState",
+      value: { members: [{ ...ana, guest: true }, ben] },
+    });
+    expect(members.map(({ guest }) => guest)).toEqual([true, false]);
   });
 
   it("knows the rank of each ranked member", () => {
@@ -102,10 +110,7 @@ describe("reduceRace", () => {
         case: "roomState",
         value: { members: [{ ...ana, title: sent, rating: 1050 }, ben] },
       });
-      expect(members).toEqual([
-        { ...ana, rank: { title, rating: 1050 } },
-        { ...ben, rank: null },
-      ]);
+      expect(members.map((member) => member.title)).toEqual([title, null]);
     }
   });
 

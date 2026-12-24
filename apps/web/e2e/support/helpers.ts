@@ -101,17 +101,16 @@ export async function openRoom(page: Page, link: string) {
   await enterRoom(page);
 }
 
-export async function agreeToGhosts(page: Page) {
-  await page.getByTestId("ghost-consent").getByRole("button", { name: "Yes" }).click();
-}
-
 async function enterRoom(page: Page) {
-  await agreeToGhosts(page);
   await expect(page.getByTestId("members")).toBeVisible();
 }
 
 export function members(page: Page) {
-  return page.getByTestId("members").locator("tbody tr");
+  return page.getByTestId("members").getByRole("listitem").filter({ hasNotText: /^open$/ });
+}
+
+export function openPlaces(page: Page) {
+  return page.getByTestId("members").getByRole("listitem").filter({ hasText: /^open$/ });
 }
 
 export function passage(page: Page) {

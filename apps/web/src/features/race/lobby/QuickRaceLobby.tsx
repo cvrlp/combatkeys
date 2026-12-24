@@ -1,14 +1,15 @@
 import type { RaceRoomState } from "@/features/race/connection/useRaceRoom";
 import { useSecondsUntil } from "@/features/race/connection/useSecondsUntil";
 import { celebrate, isWin } from "@/features/race/results/celebration";
+import { GhostQuestion } from "@/features/race/results/GhostQuestion";
 import { MyResult } from "@/features/race/results/MyResult";
 import { RaceOutcomeView } from "@/features/race/results/RaceOutcomeView";
+import { ResultsLayout } from "@/features/race/results/ResultsLayout";
 import { Standings } from "@/features/race/results/Standings";
 import { Button } from "@/shared/components/Button";
 import { Readout } from "@/shared/components/Readout";
-import { LobbyLayout } from "./LobbyLayout";
-import { MemberRank } from "./MemberRank";
-import { Members } from "./Members";
+import { RoomKeys } from "./RoomKeys";
+import { WaitingLayout } from "./WaitingLayout";
 
 interface QuickRaceLobbyProps {
   room: RaceRoomState;
@@ -24,7 +25,7 @@ export function QuickRaceLobby({ room, places, onRaceAgain }: QuickRaceLobbyProp
     const myPlacing = results.find((placing) => placing.playerId === me);
     const moment = myPlacing ? celebrate(myPlacing, results.length, outcome) : null;
     return (
-      <LobbyLayout
+      <ResultsLayout
         won={myPlacing && isWin(myPlacing, results.length)}
         readouts={
           myPlacing && <MyResult placing={myPlacing} racers={results.length} moment={moment} />
@@ -40,30 +41,21 @@ export function QuickRaceLobby({ room, places, onRaceAgain }: QuickRaceLobbyProp
       >
         {myPlacing && outcome && <RaceOutcomeView placing={myPlacing} outcome={outcome} />}
         <Standings members={members} me={me} placings={results} />
-      </LobbyLayout>
+        {myPlacing && <GhostQuestion />}
+      </ResultsLayout>
     );
   }
 
-  const openPlaces = places - members.length;
   return (
-    <LobbyLayout
-      readouts={
-        <>
-          <Readout label="racers" value={`${members.length} / ${places}`} testId="racers" />
-          {startsAt !== null && openPlaces > 0 && (
-            <GhostsJoinIn key={startsAt} time={serverToLocal(startsAt)} />
-          )}
-        </>
-      }
-    >
-      <Members
-        members={members}
-        me={me}
-        openPlaces={openPlaces}
-        heading="rank"
-        detail={({ rank }) => rank && <MemberRank rank={rank} />}
-      />
-    </LobbyLayout>
+    <WaitingLayout>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 sm:gap-x-16">
+        <Readout label="racers" value={`${members.length} / ${places}`} testId="racers" />
+        {startsAt !== null && members.length < places && (
+          <GhostsJoinIn key={startsAt} time={serverToLocal(startsAt)} />
+        )}
+      </dl>
+      <RoomKeys members={members} me={me} places={places} />
+    </WaitingLayout>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Button } from "@/shared/components/Button";
+import { Button, type ButtonLook } from "@/shared/components/Button";
 
-export function CopyLink({ link }: { link: string }) {
+export function CopyLink({ link, look }: { link: string; look: ButtonLook }) {
   const [copied, setCopied] = useState<"no" | "yes" | "blocked">("no");
 
   async function copy() {
@@ -15,7 +15,7 @@ export function CopyLink({ link }: { link: string }) {
 
   return (
     <>
-      <Button look="secondary" icon="link" onClick={copy}>
+      <Button look={look} icon="link" onClick={copy}>
         {copied === "yes" ? "Copied" : "Copy link"}
       </Button>
       {copied === "blocked" && (
@@ -26,7 +26,7 @@ export function CopyLink({ link }: { link: string }) {
           autoFocus
           value={link}
           onFocus={(e) => e.currentTarget.select()}
-          className="order-last min-w-0 basis-full rounded-lg bg-raised px-3 py-2 text-sm"
+          className="order-last min-w-0 basis-full rounded-lg bg-surface px-3 py-2 text-sm ring-1 ring-line"
         />
       )}
     </>

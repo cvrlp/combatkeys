@@ -8,6 +8,7 @@ import {
   expectNoSidewaysScroll,
   finishRace,
   members,
+  openPlaces,
   openRoom,
   passage,
   pretendServer,
@@ -30,8 +31,21 @@ function nameBox(page: Page) {
 }
 
 async function openNameBox(page: Page) {
-  await page.getByRole("button", { name: "(you)" }).click();
+  await page.getByTitle("Change your name").click();
   await expect(nameBox(page)).toBeFocused();
+}
+
+async function expectPencilBesideName(page: Page) {
+  const button = page.getByTitle("Change your name");
+  const lines = await button.evaluate((element) => {
+    const name = document.createRange();
+    name.selectNodeContents(element.firstChild!);
+    const pencil = element.querySelector("svg")!.getBoundingClientRect();
+    const { top, bottom } = [...name.getClientRects()].at(-1)!;
+    return { top, bottom, pencil: pencil.top + pencil.height / 2 };
+  });
+  expect(lines.pencil).toBeGreaterThan(lines.top);
+  expect(lines.pencil).toBeLessThan(lines.bottom);
 }
 
 test("two guests race through a private link, even if one clock is 30 s fast", async ({
@@ -45,18 +59,27 @@ test("two guests race through a private link, even if one clock is 30 s fast", a
   });
   const link = await createRoom(host);
   await expect(host.getByRole("button", { name: "Race a friend" })).not.toBeFocused();
+  await expect(host.getByRole("heading", { name: "race your friends" })).toBeVisible();
+  await expect(openPlaces(host)).toHaveCount(7);
   await openRoom(guest, link);
   await expect(members(host)).toHaveCount(2);
   await expect(members(guest)).toHaveCount(2);
   await expect(guest.getByTestId("start-race")).toHaveCount(0);
-  await expect(members(host).first()).toContainText("host");
-  await expect(host.getByTestId("members")).toContainText("2 of 8");
+  await expect(openPlaces(host)).toHaveCount(6);
+  await expectPencilBesideName(host);
   const hostName = await nickname(host);
   const guestName = await nickname(guest);
-  await expect(members(host).getByRole("cell", { name: "(you)" })).toHaveText(`${hostName} (you)`);
-  await expect(members(guest).getByRole("cell", { name: "(you)" })).toHaveText(
-    `${guestName} (you)`,
-  );
+  await expect(members(host)).toHaveText([
+    new RegExp(`^${hostName}.*you · host · guest$`),
+    `${guestName}guest`,
+  ]);
+  await expect(members(guest)).toHaveText([
+    `${hostName}host · guest`,
+    new RegExp(`^${guestName}.*you · guest$`),
+  ]);
+  await expect(
+    guest.getByRole("heading", { name: `${hostName} invited you to a race` }),
+  ).toBeVisible();
 
   await host.getByTestId("start-race").click();
   await expect(guest.getByTestId("countdown")).toBeVisible();
@@ -165,9 +188,9 @@ test("a new name shows for everyone, between races too, and is kept for the next
   await expect(members(host)).toHaveCount(2);
   await expect(nameBox(host)).toHaveValue("Typist_1");
   await host.keyboard.press("Enter");
-  await expect(members(guest).first().getByRole("cell").nth(1)).toHaveText("Typist_1");
+  await expect(members(guest).first()).toHaveText("Typist_1host · guest");
   await expect(guest.getByText("Waiting for Typist_1 to start.")).toBeVisible();
-  const renamed = host.getByRole("button", { name: "Typist_1 (you)" });
+  const renamed = host.getByRole("button", { name: "Typist_1", exact: true });
   await expect(renamed).toBeFocused();
 
   await host.getByTestId("start-race").click();
@@ -191,7 +214,7 @@ test("a new name shows for everyone, between races too, and is kept for the next
 
   await host.goto("/");
   await host.getByRole("button", { name: "Race a friend" }).click();
-  await expect(members(host).getByRole("cell").nth(1)).toHaveText("Typist_1 (you)");
+  await expect(members(host)).toContainText("Typist_1");
 });
 
 test("a name that isn't allowed stays in the box, and Esc brings the old one back", async ({
@@ -215,7 +238,7 @@ test("a name that isn't allowed stays in the box, and Esc brings the old one bac
 
   await page.keyboard.press("Escape");
   await expect(nameBox(page)).toHaveCount(0);
-  await expect(members(page).getByRole("cell").nth(1)).toHaveText(`${oldName} (you)`);
+  await expect(members(page)).toContainText(oldName);
   expect(await nickname(page)).toBe(oldName);
 
   await openNameBox(page);
@@ -241,12 +264,13 @@ test("a name that can't be saved can be tried again", async ({ page }) => {
   await expect(nameBox(page)).toHaveAttribute("aria-invalid", "true");
   await page.unroute(`${API}/v1/me`);
   await page.keyboard.press("Enter");
-  await expect(members(page).getByRole("cell").nth(1)).toHaveText("Typist_1 (you)");
+  await expect(members(page)).toContainText("Typist_1");
 });
 
 test("the invite link can be copied", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const link = await createRoom(page);
+  await expect(page.getByRole("main")).toContainText(`invite link${link.replace("http://", "")}`);
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
@@ -261,6 +285,32 @@ test("if the browser blocks copying, the link can be copied by hand", async ({ p
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByTestId("invite-link")).toHaveValue(link);
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(link);
+});
+
+test("the ghost question waits until after a race, and comes back until it's answered", async ({
+  page,
+}) => {
+  const question = page.getByTestId("ghost-consent");
+  const answer = async () => (await (await page.request.get(`${API}/v1/me`)).json()).ghostConsent;
+  await createRoom(page);
+  await expect(question).toHaveCount(0);
+  await page.getByTestId("start-race").click();
+  await finishRace(page);
+  await expect(question).toContainText("Can other people race against your ghost?");
+
+  await page.getByTestId("rematch").click();
+  await waitForStart(page);
+  await expect(question).toHaveCount(0);
+  await finishRace(page);
+  expect(await answer()).toBeNull();
+
+  await page.route(`${API}/v1/me`, (route) => route.abort());
+  await question.getByRole("button", { name: "No" }).click();
+  await expect(page.getByText("Couldn't save your answer. Try again.")).toBeVisible();
+  await page.unroute(`${API}/v1/me`);
+  await question.getByRole("button", { name: "No" }).click();
+  await expect(question).toHaveCount(0);
+  expect(await answer()).toBe(false);
 });
 
 test("a lowercase link opens the room", async ({ page: host, browser }) => {
@@ -301,7 +351,6 @@ test("someone who joins during a race waits for the next one", async ({ page: ho
   await expect(host.getByTestId("countdown")).toBeVisible();
 
   await guest.goto(link);
-  await guest.getByTestId("ghost-consent").getByRole("button", { name: "No" }).click();
   await expect(guest.getByText("A race is in progress. You'll join the next one.")).toBeVisible();
   await waitForStart(host);
   await host.keyboard.type(await attribute(host, "data-text"), { delay: 50 });
@@ -317,6 +366,8 @@ test("someone who joins during a race waits for the next one", async ({ page: ho
   ]);
   await expect(guest.getByTestId("room-code")).toHaveText(link.slice(-6));
   await expect(host.getByTestId("room-code")).toHaveCount(0);
+  await expect(host.getByTestId("ghost-consent")).toBeVisible();
+  await expect(guest.getByTestId("ghost-consent")).toHaveCount(0);
 });
 
 test("someone who doesn't finish is listed last, without numbers", async ({ page: host, browser }) => {

@@ -4,10 +4,13 @@ import { Icon, type IconName } from "./Icon";
 const LOOK = {
   primary: "bg-accent font-medium text-surface hover:bg-fg",
   secondary: "bg-raised text-accent hover:bg-accent hover:text-surface",
+  inset: "bg-surface text-accent hover:bg-accent hover:text-surface",
 };
 
+export type ButtonLook = keyof typeof LOOK;
+
 interface ButtonProps extends Omit<ComponentProps<"button">, "type" | "className"> {
-  look: keyof typeof LOOK;
+  look: ButtonLook;
   icon: IconName;
 }
 

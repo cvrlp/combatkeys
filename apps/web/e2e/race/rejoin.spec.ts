@@ -5,7 +5,6 @@ import {
   ServerMessageSchema,
 } from "../../src/features/race/gen/combatkeys/race/v1/race_pb";
 import {
-  agreeToGhosts,
   API,
   attribute,
   breakableConnection,
@@ -264,7 +263,6 @@ test("a page from before an update asks for a reload", async ({ page }) => {
   const message = page.getByText("The site has been updated. Reload the page to race.");
   await page.goto("/race");
   await page.getByRole("button", { name: "Find a race" }).click();
-  await agreeToGhosts(page);
   await expect(message).toBeVisible();
 
   await page.goto("/");

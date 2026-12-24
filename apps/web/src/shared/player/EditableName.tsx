@@ -2,7 +2,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/shared/components/Icon";
 import { setNickname } from "./session";
 
-export function EditableName({ nickname }: { nickname: string }) {
+export function EditableName({ nickname, suffix }: { nickname: string; suffix?: string }) {
   const [view, setView] = useState<"unopened" | "editing" | "closed">("unopened");
 
   if (view === "editing") {
@@ -14,14 +14,14 @@ export function EditableName({ nickname }: { nickname: string }) {
       title="Change your name"
       autoFocus={view === "closed"}
       onClick={() => setView("editing")}
-      className="group min-w-0 cursor-pointer text-left wrap-anywhere decoration-muted underline-offset-4 outline-none focus-visible:underline"
+      className="group min-w-0 cursor-pointer [text-align:inherit] wrap-anywhere decoration-muted underline-offset-4 outline-none focus-visible:underline"
     >
       {nickname}{" "}
       <span className="whitespace-nowrap text-muted">
-        (you)
+        {suffix}
         <Icon
           name="pencil"
-          className="mb-0.5 ml-2 inline size-3.5 transition-colors group-hover:text-accent group-focus-visible:text-accent"
+          className={`mb-0.5 inline size-3.5 transition-colors group-hover:text-accent group-focus-visible:text-accent ${suffix ? "ml-2" : "-mr-5 ml-1.5"}`}
         />
       </span>
     </button>

@@ -1,14 +1,15 @@
 import type { RaceView } from "@/features/race/connection/raceState";
 import { celebrate, isWin } from "@/features/race/results/celebration";
+import { GhostQuestion } from "@/features/race/results/GhostQuestion";
 import { MyResult } from "@/features/race/results/MyResult";
 import { RaceOutcomeView } from "@/features/race/results/RaceOutcomeView";
+import { ResultsLayout } from "@/features/race/results/ResultsLayout";
 import { Standings } from "@/features/race/results/Standings";
 import { Button } from "@/shared/components/Button";
 import { Readout } from "@/shared/components/Readout";
 import { CopyLink } from "./CopyLink";
 import { GhostSwitch } from "./GhostSwitch";
-import { LobbyLayout } from "./LobbyLayout";
-import { Members } from "./Members";
+import { WaitingRoom } from "./WaitingRoom";
 
 interface RaceLobbyProps {
   view: RaceView;
@@ -30,9 +31,22 @@ export function RaceLobby({
   onStart,
 }: RaceLobbyProps) {
   const { code, members, hostId, results, outcome } = view;
-  const host = members.find((member) => member.playerId === hostId);
-  const myPlacing = results?.find((placing) => placing.playerId === me);
-  const racers = results?.length ?? 0;
+
+  if (!results) {
+    return (
+      <WaitingRoom
+        view={view}
+        me={me}
+        maxPlayers={maxPlayers}
+        withGhosts={withGhosts}
+        onGhostsChange={onGhostsChange}
+        onStart={onStart}
+      />
+    );
+  }
+
+  const myPlacing = results.find((placing) => placing.playerId === me);
+  const racers = results.length;
   const moment = myPlacing ? celebrate(myPlacing, racers, outcome) : null;
 
   const actions = !closed && (
@@ -42,28 +56,19 @@ export function RaceLobby({
           <GhostSwitch on={withGhosts} onChange={onGhostsChange} />
         </div>
       )}
-      <CopyLink link={`${window.location.origin}/room/${code}`} />
+      <CopyLink look="secondary" link={`${window.location.origin}/room/${code}`} />
       {hostId === me ? (
-        <Button
-          look="primary"
-          icon={results ? "refresh" : "play"}
-          data-testid={results ? "rematch" : "start-race"}
-          onClick={onStart}
-        >
-          {results ? "Rematch" : "Start race"}
+        <Button look="primary" icon="refresh" data-testid="rematch" onClick={onStart}>
+          Rematch
         </Button>
       ) : (
-        <p className="text-sm text-muted">
-          {results
-            ? "Waiting for the host to start a rematch."
-            : `Waiting for ${host?.nickname ?? "the host"} to start.`}
-        </p>
+        <p className="text-sm text-muted">Waiting for the host to start a rematch.</p>
       )}
     </>
   );
 
   return (
-    <LobbyLayout
+    <ResultsLayout
       won={myPlacing && isWin(myPlacing, racers)}
       readouts={
         myPlacing ? (
@@ -74,19 +79,9 @@ export function RaceLobby({
       }
       actions={actions}
     >
-      {results ? (
-        <>
-          {myPlacing && outcome && <RaceOutcomeView placing={myPlacing} outcome={outcome} />}
-          <Standings members={members} me={me} placings={results} />
-        </>
-      ) : (
-        <Members
-          members={members}
-          me={me}
-          heading={`${members.length} of ${maxPlayers}`}
-          detail={({ playerId }) => playerId === hostId && "host"}
-        />
-      )}
-    </LobbyLayout>
+      {myPlacing && outcome && <RaceOutcomeView placing={myPlacing} outcome={outcome} />}
+      <Standings members={members} me={me} placings={results} />
+      {myPlacing && <GhostQuestion />}
+    </ResultsLayout>
   );
 }

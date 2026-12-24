@@ -9,7 +9,7 @@ test.setTimeout(120_000);
 async function finishAndAnswer(page: Page, text: string, answer: "Yes" | "No") {
   await page.keyboard.type(text, { delay: 50 });
   await expect(page.getByTestId("ghost-consent")).toContainText(
-    "Let your typing tests and races appear as anonymous ghosts for other players?",
+    "Can other people race against your ghost?",
   );
   await page.getByRole("button", { name: answer }).click();
 }
