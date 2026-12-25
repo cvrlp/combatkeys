@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Icon } from "@/shared/components/Icon";
 import { AccountLink } from "./AccountLink";
-import { CreateRoomButton } from "./CreateRoomButton";
 import { LogoMark } from "./LogoMark";
 import { NavLink } from "./NavLink";
 
 const NAV_ICON =
-  "block cursor-pointer rounded-md p-2 text-muted transition hover:text-fg disabled:opacity-50";
+  "block cursor-pointer rounded-md p-2 text-muted transition hover:text-fg";
 
 export function SiteHeader() {
   return (
@@ -24,7 +23,9 @@ export function SiteHeader() {
         <NavLink href="/race" label="Quick race" className={NAV_ICON}>
           <Icon name="flag" className="size-5" />
         </NavLink>
-        <CreateRoomButton className={NAV_ICON} />
+        <NavLink href="/race/friend" label="Race a friend" className={NAV_ICON}>
+          <Icon name="people" className="size-5" />
+        </NavLink>
         <Link href="/leaderboards" aria-label="Leaderboards" title="Leaderboards" className={NAV_ICON}>
           <Icon name="crown" className="size-5" />
         </Link>

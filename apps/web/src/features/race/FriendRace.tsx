@@ -1,51 +1,77 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { Room } from "@/shared/api/client";
 import { Connecting } from "@/shared/components/Notice";
+import { onRestartRequest } from "@/shared/lib/restartRequest";
 import { newRoom, type NewRoom } from "./newRoom";
 import { NoRace } from "./NoRace";
+import { PrivateRoom } from "./PrivateRoom";
+
+const ROOMS = "/room/";
 
 export function FriendRace() {
-  const [{ attempt, problem }, setState] = useState<{ attempt: number; problem: string | null }>({
-    attempt: 1,
-    problem: null,
-  });
+  const path = usePathname();
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [attempt, setAttempt] = useState(1);
 
-  function tryAgain() {
-    setState({ attempt: attempt + 1, problem: null });
-  }
+  useEffect(() => () => setAttempt((last) => last + 1), []);
 
-  useEffect(() => () => setState((last) => ({ attempt: last.attempt + 1, problem: null })), []);
-
-  if (problem) {
+  if (!path.startsWith(ROOMS)) {
     return (
-      <NoRace action="Try again" onRaceAgain={tryAgain}>
-        {problem}
-      </NoRace>
+      <Creating
+        key={attempt}
+        onCreated={(room) => {
+          setRooms([...rooms, room]);
+          window.history.replaceState(null, "", ROOMS + room.code);
+        }}
+        onTryAgain={() => setAttempt(attempt + 1)}
+      />
     );
   }
-  return <Creating key={attempt} onFailed={(problem) => setState({ attempt, problem })} />;
+  const room = rooms.find(({ code }) => path === ROOMS + code);
+  return room ? <PrivateRoom key={room.code} room={room} /> : <RoomFromServer />;
 }
 
-function Creating({ onFailed }: { onFailed: (problem: string) => void }) {
-  const router = useRouter();
+interface CreatingProps {
+  onCreated: (room: Room) => void;
+  onTryAgain: () => void;
+}
+
+function Creating({ onCreated, onTryAgain }: CreatingProps) {
+  const [problem, setProblem] = useState<string | null>(null);
   const request = useRef<Promise<NewRoom>>(null);
 
-  const show = useEffectEvent((room: NewRoom) => {
-    if ("code" in room) router.replace(`/room/${room.code}`);
-    else onFailed(room.problem);
+  const show = useEffectEvent((answer: NewRoom) => {
+    if ("room" in answer) onCreated(answer.room);
+    else setProblem(answer.problem);
   });
   useEffect(() => {
     let wanted = true;
     request.current ??= newRoom();
-    void request.current.then((room) => {
-      if (wanted) show(room);
+    void request.current.then((answer) => {
+      if (wanted) show(answer);
     });
     return () => {
       wanted = false;
     };
   }, []);
 
+  const onRestart = useEffectEvent(() => {
+    if (problem) onTryAgain();
+  });
+  useEffect(() => onRestartRequest(() => onRestart()), []);
+
+  if (!problem) return <Connecting />;
+  return (
+    <NoRace action="Try again" onRaceAgain={onTryAgain}>
+      {problem}
+    </NoRace>
+  );
+}
+
+function RoomFromServer() {
+  useEffect(() => window.location.reload(), []);
   return <Connecting />;
 }

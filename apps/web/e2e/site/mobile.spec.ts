@@ -38,7 +38,6 @@ test("an invite opened on a phone says who sent it and what to do", async ({ pag
 
 test("a room you just made on a phone doesn't say someone invited you", async ({ page }) => {
   await page.goto("/race/friend");
-  await page.getByRole("button", { name: "I have a keyboard" }).click();
   await page.waitForURL(/\/room\//);
   const invite = page.getByTestId("keyboard-required");
   await expect(invite).toContainText("Races need a real keyboard.");

@@ -6,7 +6,7 @@ function logo(page: Page) {
 }
 
 async function openLobby(page: Page) {
-  await page.getByRole("button", { name: "Race a friend" }).click();
+  await page.getByRole("link", { name: "Race a friend" }).click();
   await expect(page.getByTestId("members").filter({ visible: true })).toBeVisible();
 }
 
@@ -109,6 +109,15 @@ test.describe("before the server has answered a click", () => {
     await page.getByRole("banner").getByRole("link", { name: "Leaderboards" }).click();
     await expect(page.getByRole("heading", { name: "leaderboards" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Which list" })).toBeVisible();
+    await expect(page.getByTestId("typing-area")).toBeHidden();
+  });
+
+  test("race a friend opens the room", async ({ page }) => {
+    await openTypingTest(page);
+    await holdPages(page);
+    await page.getByRole("banner").getByRole("link", { name: "Race a friend" }).click();
+    await expect(page.getByTestId("members")).toBeVisible();
+    await expect(page).toHaveURL(/\/room\/[2-9A-HJKMNP-Z]{6}$/);
     await expect(page.getByTestId("typing-area")).toBeHidden();
   });
 

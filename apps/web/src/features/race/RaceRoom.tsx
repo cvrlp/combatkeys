@@ -6,10 +6,10 @@ import { ErrorCode } from "@/features/race/gen/combatkeys/race/v1/race_pb";
 import { RaceLobby } from "@/features/race/lobby/RaceLobby";
 import { Alert } from "@/shared/components/Notice";
 import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
-import { UPDATING } from "./wording";
+import { ROOM_GONE, UPDATING } from "./wording";
 
 const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
-  [ErrorCode.ROOM_NOT_FOUND]: "This race room doesn't exist or has closed.",
+  [ErrorCode.ROOM_NOT_FOUND]: ROOM_GONE,
   [ErrorCode.ROOM_FULL]: "This room is full.",
   [ErrorCode.REPLACED]: "You opened this room in another tab.",
   [ErrorCode.UNSUPPORTED_PROTOCOL]: "The site has been updated. Reload the page to race.",

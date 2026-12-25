@@ -85,7 +85,7 @@ test("coming back from a race room doesn't save the result again", async ({ page
   await finishAndAnswer(page, text, "No");
   await expect(page.getByTestId("save-status")).toHaveText("Saved");
 
-  await page.getByRole("button", { name: "Race a friend" }).click();
+  await page.getByRole("link", { name: "Race a friend" }).click();
   await expect(page.getByTestId("members")).toBeVisible();
   let saves = 0;
   page.on("request", (request) => {

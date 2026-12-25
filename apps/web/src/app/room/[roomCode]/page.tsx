@@ -1,12 +1,9 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { PhoneInvite } from "@/features/race/PhoneInvite";
-import { RaceRoom } from "@/features/race/RaceRoom";
+import { PrivateRoom } from "@/features/race/PrivateRoom";
 import { serverApi } from "@/shared/api/serverApi";
 import { Page } from "@/shared/components/Page";
-import { PlayerGate } from "@/shared/player/PlayerGate";
-import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 
 export const instant = false;
 
@@ -38,14 +35,9 @@ export async function generateMetadata(
 
 export default async function RacePage({ params }: PageProps<"/room/[roomCode]">) {
   const { roomCode } = await params;
-  const { code, host, maxPlayers } = await fetchRoom(roomCode);
   return (
     <Page title="Private race">
-      <KeyboardRequired notice={<PhoneInvite host={host} code={code} />}>
-        <PlayerGate>
-          <RaceRoom code={code} maxPlayers={maxPlayers} />
-        </PlayerGate>
-      </KeyboardRequired>
+      <PrivateRoom room={await fetchRoom(roomCode)} />
     </Page>
   );
 }

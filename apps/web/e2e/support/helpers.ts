@@ -90,7 +90,7 @@ export async function refuse(page: Page, path: string, code: string) {
 
 export async function createRoom(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Race a friend" }).click();
+  await page.getByRole("link", { name: "Race a friend" }).click();
   await page.waitForURL(/\/room\/[2-9A-HJKMNP-Z]{6}$/);
   await enterRoom(page);
   return page.url();

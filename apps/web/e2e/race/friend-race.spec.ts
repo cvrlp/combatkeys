@@ -1,5 +1,9 @@
+import { create, toBinary } from "@bufbuild/protobuf";
 import { expect, test, type Page } from "@playwright/test";
-import { ErrorCode } from "../../src/features/race/gen/combatkeys/race/v1/race_pb";
+import {
+  ErrorCode,
+  ServerMessageSchema,
+} from "../../src/features/race/gen/combatkeys/race/v1/race_pb";
 import {
   API,
   attribute,
@@ -66,7 +70,7 @@ test("two guests race through a private link, even if one clock is 30 s fast", a
     Object.defineProperty(performance, "timeOrigin", { value: fast });
   });
   const link = await createRoom(host);
-  await expect(host.getByRole("button", { name: "Race a friend" })).not.toBeFocused();
+  await expect(host.getByRole("link", { name: "Race a friend" })).not.toBeFocused();
   await expect(host.getByRole("heading", { name: "race your friends" })).toBeVisible();
   await expect(openPlaces(host)).toHaveCount(7);
   await openRoom(guest, link);
@@ -221,7 +225,7 @@ test("a new name shows for everyone, between races too, and is kept for the next
   await expect(results).not.toContainText("Rival-2");
 
   await host.goto("/");
-  await host.getByRole("button", { name: "Race a friend" }).click();
+  await host.getByRole("link", { name: "Race a friend" }).click();
   await expect(members(host)).toContainText("Typist_1");
 });
 
@@ -458,6 +462,47 @@ test("the race fits a narrow window without sideways scrolling", async ({ page: 
   await expectNoSidewaysScroll(host, guest);
 });
 
+test("Back and Forward return to the same room, and asking again makes a new one", async ({
+  page,
+}) => {
+  const link = await createRoom(page);
+  await page.getByRole("banner").getByRole("link", { name: "Typing test" }).click();
+  await expect(page.getByTestId("typing-area")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(link);
+  await expect(members(page)).toHaveCount(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await page.goForward();
+  await expect(page).toHaveURL(link);
+  await expect(members(page)).toHaveCount(1);
+
+  await page.getByRole("banner").getByRole("link", { name: "Race a friend" }).click();
+  await expect(page).not.toHaveURL(link);
+  await expect(page).toHaveURL(ROOM);
+  await expect(members(page)).toHaveCount(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(link);
+  await expect(members(page)).toHaveCount(1);
+});
+
+test("a room that has closed says so when Back returns to it", async ({ page }) => {
+  const link = await createRoom(page);
+  await page.getByRole("banner").getByRole("link", { name: "Leaderboards" }).click();
+  await expect(page.getByRole("heading", { name: "leaderboards" })).toBeVisible();
+  const gone = create(ServerMessageSchema, {
+    body: { case: "error", value: { code: ErrorCode.ROOM_NOT_FOUND } },
+  });
+  await page.routeWebSocket(/\/v1\/ws$/, (socket) => {
+    socket.onMessage(() => socket.send(Buffer.from(toBinary(ServerMessageSchema, gone))));
+  });
+  await page.goBack();
+  await expect(page).toHaveURL(link);
+  await expect(page.getByText("This race room doesn't exist or has closed.")).toBeVisible();
+});
+
 test("opening the room in a second tab closes the first", async ({ page }) => {
   const link = await createRoom(page);
   const second = await page.context().newPage();
@@ -488,7 +533,7 @@ for (const { when, code, text } of [
     if (code) await refuse(page, "/v1/rooms", code);
     else await page.route(`${API}/v1/rooms`, (route) => route.abort());
     await page.goto("/");
-    await page.getByRole("button", { name: "Race a friend" }).click();
+    await page.getByRole("link", { name: "Race a friend" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(text);
     await expect(page.getByTestId("typing-area")).toBeHidden();
     await expect(page.getByRole("banner").getByRole("alert")).toHaveCount(0);
@@ -504,7 +549,7 @@ for (const { when, code, text } of [
 test("asking for a room again later doesn't show the old problem", async ({ page }) => {
   await refuse(page, "/v1/rooms", "server_full");
   await page.goto("/");
-  const friend = page.getByRole("button", { name: "Race a friend" });
+  const friend = page.getByRole("link", { name: "Race a friend" });
   const alert = page.getByRole("main").getByRole("alert");
   await friend.click();
   await expect(alert).toHaveText("Couldn't create a room.");
