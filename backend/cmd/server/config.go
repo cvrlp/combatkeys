@@ -10,6 +10,7 @@ import (
 	"github.com/getsentry/sentry-go"
 
 	"github.com/cvrlp/combatkeys/backend/internal/account"
+	"github.com/cvrlp/combatkeys/backend/internal/mail"
 )
 
 const minVisitorKey = 32
@@ -26,6 +27,7 @@ type config struct {
 	logLevel           slog.Level
 	firebase           account.Settings
 	turnstileSecret    string
+	mail               mail.Settings
 	sentryDSN          string
 	release            string
 }
@@ -54,6 +56,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	if cfg.turnstileSecret == "" {
 		return config{}, errors.New("TURNSTILE_SECRET is not set")
+	}
+	if cfg.mail, err = mail.LoadSettings(getenv); err != nil {
+		return config{}, err
 	}
 	if site := getenv("SITE_URL"); site != "" {
 		if cfg.siteURL, err = parseOrigin("SITE_URL", site); err != nil {

@@ -26,11 +26,7 @@ func (s *server) CreateAccount(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) || !validUsername(w, body.Username) {
 		return
 	}
-	if err := s.cfg.Captcha.Check(r.Context(), body.CaptchaToken); errors.Is(err, captcha.ErrFailed) {
-		writeError(w, http.StatusBadRequest, apigen.ErrorCodeCaptchaFailed, "the bot check failed")
-		return
-	} else if err != nil {
-		s.internalError(w, r, err)
+	if !s.passesBotCheck(w, r, body.CaptchaToken) {
 		return
 	}
 	id, ok := s.verifyFirebase(w, r)
@@ -63,6 +59,17 @@ func (s *server) CreateAccount(w http.ResponseWriter, r *http.Request) {
 	s.games.Rename(created.ID, created.Nickname)
 	s.setSessionCookie(w, token)
 	writeJSON(w, http.StatusCreated, toAPIPlayer(created))
+}
+
+func (s *server) passesBotCheck(w http.ResponseWriter, r *http.Request, token string) bool {
+	err := s.cfg.Captcha.Check(r.Context(), token)
+	switch {
+	case errors.Is(err, captcha.ErrFailed):
+		writeError(w, http.StatusBadRequest, apigen.ErrorCodeCaptchaFailed, "the bot check failed")
+	case err != nil:
+		s.internalError(w, r, err)
+	}
+	return err == nil
 }
 
 func (s *server) CheckUsername(w http.ResponseWriter, r *http.Request, name string) {

@@ -21,6 +21,8 @@ type limit struct {
 var (
 	making         = limit{atOnce: 60, then: rate.Every(3 * time.Second)}
 	everythingElse = limit{atOnce: 120, then: 5}
+	oneReceiver    = limit{atOnce: 3, then: rate.Every(10 * time.Minute)}
+	everyReceiver  = limit{atOnce: 100, then: rate.Every(4 * time.Minute)}
 )
 
 const forgetAfter = 10 * time.Minute
@@ -40,12 +42,16 @@ func limitVisitors(visitor func(*http.Request) string, next http.Handler) http.H
 			b = makers
 		}
 		if wait := b.take(visitor(r)); wait > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(int((wait+time.Second-1)/time.Second)))
-			writeError(w, http.StatusTooManyRequests, apigen.ErrorCodeTooManyRequests, "too many requests; wait a few seconds")
+			writeTooMany(w, wait, "too many requests; wait a few seconds")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func writeTooMany(w http.ResponseWriter, wait time.Duration, message string) {
+	w.Header().Set("Retry-After", strconv.Itoa(int((wait+time.Second-1)/time.Second)))
+	writeError(w, http.StatusTooManyRequests, apigen.ErrorCodeTooManyRequests, message)
 }
 
 func makesSomething(r *http.Request) bool {
@@ -53,10 +59,29 @@ func makesSomething(r *http.Request) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/v1/session", "/v1/account", "/v1/sign-in", "/v1/rooms", "/v1/quick-race":
+	case "/v1/session", "/v1/account", "/v1/sign-in", "/v1/rooms", "/v1/quick-race",
+		"/v1/password-reset", "/v1/me/verification-email", "/v1/me/email-change":
 		return true
 	}
 	return false
+}
+
+type emailLimits struct {
+	byReceiver *buckets
+	all        *buckets
+}
+
+func newEmailLimits() *emailLimits {
+	return &emailLimits{byReceiver: newBuckets(oneReceiver), all: newBuckets(everyReceiver)}
+}
+
+func (l *emailLimits) take(receivers ...string) (wait time.Duration, everyone bool) {
+	for _, receiver := range receivers {
+		if wait := l.byReceiver.take(strings.ToLower(receiver)); wait > 0 {
+			return wait, false
+		}
+	}
+	return l.all.take(""), true
 }
 
 type bucket struct {
@@ -65,28 +90,30 @@ type bucket struct {
 }
 
 type buckets struct {
-	limit     limit
-	mu        sync.Mutex
-	byVisitor map[string]*bucket
-	cleaned   time.Time
+	limit       limit
+	forgetAfter time.Duration
+	mu          sync.Mutex
+	byKey       map[string]*bucket
+	cleaned     time.Time
 }
 
 func newBuckets(l limit) *buckets {
-	return &buckets{limit: l, byVisitor: map[string]*bucket{}, cleaned: time.Now()}
+	fullAgain := time.Duration(float64(l.atOnce) / float64(l.then) * float64(time.Second))
+	return &buckets{limit: l, forgetAfter: max(forgetAfter, fullAgain), byKey: map[string]*bucket{}, cleaned: time.Now()}
 }
 
-func (b *buckets) take(visitor string) (wait time.Duration) {
+func (b *buckets) take(key string) (wait time.Duration) {
 	now := time.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if now.Sub(b.cleaned) >= forgetAfter {
-		maps.DeleteFunc(b.byVisitor, func(_ string, old *bucket) bool { return now.Sub(old.used) >= forgetAfter })
+	if now.Sub(b.cleaned) >= b.forgetAfter {
+		maps.DeleteFunc(b.byKey, func(_ string, old *bucket) bool { return now.Sub(old.used) >= b.forgetAfter })
 		b.cleaned = now
 	}
-	mine, ok := b.byVisitor[visitor]
+	mine, ok := b.byKey[key]
 	if !ok {
 		mine = &bucket{limiter: rate.NewLimiter(b.limit.then, b.limit.atOnce)}
-		b.byVisitor[visitor] = mine
+		b.byKey[key] = mine
 	}
 	mine.used = now
 	turn := mine.limiter.ReserveN(now, 1)

@@ -266,6 +266,95 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /v1/me/verification-email:
+    post:
+      operationId: sendVerificationEmail
+      summary: Send the account a link that confirms its email
+      description: >
+        Needs a Firebase ID token. The email goes to the address in it. A 5xx
+        answer means nothing was sent, and the caller can let Firebase send its
+        own email instead.
+      security:
+        - session: []
+          firebase: []
+      responses:
+        "204":
+          description: The email is on its way.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/me/email-change:
+    post:
+      operationId: sendEmailChange
+      summary: Send a link that changes the account's email
+      description: >
+        Needs a Firebase ID token from a sign-in in the last 5 minutes. The link
+        goes to the new address, and the email changes when it's opened. A 5xx
+        answer means nothing was sent, and the caller can let Firebase send its
+        own email instead.
+      security:
+        - session: []
+          firebase: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChange"
+      responses:
+        "204":
+          description: The email is on its way.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
+  /v1/password-reset:
+    post:
+      operationId: sendPasswordReset
+      summary: Send a link that sets a new password
+      description: >
+        Answers the same whether or not an account uses the address. A 5xx
+        answer means nothing was sent, and the caller can let Firebase send its
+        own email instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordReset"
+      responses:
+        "204":
+          description: If an account uses the address, the email is on its way.
+        "400":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        default:
+          $ref: "#/components/responses/Error"
+
   /v1/usernames/{name}:
     get:
       operationId: checkUsername
@@ -683,6 +772,9 @@ components:
             - invalid_x
             - invalid_website
             - link_not_allowed
+            - invalid_email
+            - email_taken
+            - email_unavailable
             - no_session
             - text_not_found
             - body_too_large
@@ -735,6 +827,24 @@ components:
       required: [username, captchaToken]
       properties:
         username:
+          type: string
+        captchaToken:
+          type: string
+
+    EmailChange:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+
+    PasswordReset:
+      type: object
+      additionalProperties: false
+      required: [email, captchaToken]
+      properties:
+        email:
           type: string
         captchaToken:
           type: string

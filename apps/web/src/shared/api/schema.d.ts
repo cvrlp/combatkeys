@@ -194,6 +194,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/verification-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the account a link that confirms its email
+         * @description Needs a Firebase ID token. The email goes to the address in it. A 5xx answer means nothing was sent, and the caller can let Firebase send its own email instead.
+         */
+        post: operations["sendVerificationEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a link that changes the account's email
+         * @description Needs a Firebase ID token from a sign-in in the last 5 minutes. The link goes to the new address, and the email changes when it's opened. A 5xx answer means nothing was sent, and the caller can let Firebase send its own email instead.
+         */
+        post: operations["sendEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a link that sets a new password
+         * @description Answers the same whether or not an account uses the address. A 5xx answer means nothing was sent, and the caller can let Firebase send its own email instead.
+         */
+        post: operations["sendPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/usernames/{name}": {
         parameters: {
             query?: never;
@@ -422,7 +482,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "account_banned" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "invalid_bio" | "bio_not_allowed" | "invalid_github" | "invalid_x" | "invalid_website" | "link_not_allowed" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "too_many_requests" | "internal";
+            code: "invalid_request" | "invalid_events" | "invalid_idempotency_key" | "invalid_nickname" | "invalid_username" | "name_not_allowed" | "name_taken" | "name_change_too_soon" | "captcha_failed" | "invalid_firebase_token" | "account_exists" | "already_signed_in" | "no_account" | "account_banned" | "not_an_account" | "wrong_account" | "sign_in_too_old" | "no_guest_result" | "player_not_found" | "invalid_bio" | "bio_not_allowed" | "invalid_github" | "invalid_x" | "invalid_website" | "link_not_allowed" | "invalid_email" | "email_taken" | "email_unavailable" | "no_session" | "text_not_found" | "body_too_large" | "unsupported_media_type" | "not_finished" | "abandoned" | "implausible_result" | "not_ready" | "no_texts" | "room_not_found" | "server_full" | "server_restarting" | "forbidden_origin" | "too_many_connections" | "too_many_requests" | "internal";
             message: string;
         };
         Player: {
@@ -441,6 +501,13 @@ export interface components {
         };
         NewAccount: {
             username: string;
+            captchaToken: string;
+        };
+        EmailChange: {
+            email: string;
+        };
+        PasswordReset: {
+            email: string;
             captchaToken: string;
         };
         UsernameCheck: {
@@ -958,6 +1025,85 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    sendVerificationEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email is on its way. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    sendEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description The email is on its way. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    sendPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordReset"];
+            };
+        };
+        responses: {
+            /** @description If an account uses the address, the email is on its way. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

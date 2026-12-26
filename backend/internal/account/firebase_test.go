@@ -32,13 +32,15 @@ func newEmulatorFirebase(t *testing.T) *Firebase {
 
 type emulatorUser struct {
 	uid     string
+	email   string
 	idToken string
 }
 
 func signUp(t *testing.T) emulatorUser {
 	t.Helper()
+	email := "typist-" + strings.ToLower(rand.Text()[:10]) + "@example.com"
 	body, err := json.Marshal(map[string]any{
-		"email":             "typist-" + strings.ToLower(rand.Text()[:10]) + "@example.com",
+		"email":             email,
 		"password":          "Typist-123",
 		"returnSecureToken": true,
 	})
@@ -58,7 +60,7 @@ func signUp(t *testing.T) emulatorUser {
 	if err := json.NewDecoder(res.Body).Decode(&got); err != nil || res.StatusCode != http.StatusOK || got.IDToken == "" {
 		t.Fatalf("sign up in the emulator: status %d, %v", res.StatusCode, err)
 	}
-	return emulatorUser{uid: got.LocalID, idToken: got.IDToken}
+	return emulatorUser{uid: got.LocalID, email: email, idToken: got.IDToken}
 }
 
 func TestVerify(t *testing.T) {
@@ -70,8 +72,8 @@ func TestVerify(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if got.UID != user.uid || got.Provider != "password" {
-		t.Errorf("Verify = %+v, want UID %s with provider password", got, user.uid)
+	if got.UID != user.uid || got.Provider != "password" || got.Email != user.email {
+		t.Errorf("Verify = %+v, want UID %s with provider password and email %s", got, user.uid, user.email)
 	}
 	if age := time.Since(got.SignedInAt); age < -5*time.Second || age > time.Minute {
 		t.Errorf("signed in at %v, want within the last minute", got.SignedInAt)

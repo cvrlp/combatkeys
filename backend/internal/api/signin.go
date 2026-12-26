@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/cvrlp/combatkeys/backend/internal/account"
 	"github.com/cvrlp/combatkeys/backend/internal/api/apigen"
 	"github.com/cvrlp/combatkeys/backend/internal/player"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
@@ -119,7 +120,10 @@ func (s *server) SignOut(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.requirePlayer(w, r)
-	if !ok || !s.requireRecentSignIn(w, r, p) {
+	if !ok {
+		return
+	}
+	if _, ok := s.requireRecentSignIn(w, r, p); !ok {
 		return
 	}
 	if err := s.store.EndAllSessions(r.Context(), p.ID); err != nil {
@@ -140,22 +144,30 @@ func outlivingRequest(r *http.Request) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(r.Context()), firebaseTimeout)
 }
 
-func (s *server) requireRecentSignIn(w http.ResponseWriter, r *http.Request, p store.Player) bool {
-	if p.Kind != store.KindUser {
-		writeError(w, http.StatusForbidden, apigen.ErrorCodeNotAnAccount, "only an account can do this")
-		return false
-	}
-	id, ok := s.verifyFirebase(w, r)
+func (s *server) requireRecentSignIn(w http.ResponseWriter, r *http.Request, p store.Player) (account.Identity, bool) {
+	id, ok := s.requireOwnSignIn(w, r, p)
 	if !ok {
-		return false
-	}
-	if p.FirebaseUID == nil || id.UID != *p.FirebaseUID {
-		writeError(w, http.StatusForbidden, apigen.ErrorCodeWrongAccount, "the Firebase ID token belongs to another account")
-		return false
+		return account.Identity{}, false
 	}
 	if s.cfg.Now().Sub(id.SignedInAt) > recentSignIn {
 		writeError(w, http.StatusUnauthorized, apigen.ErrorCodeSignInTooOld, "sign in again to do this")
-		return false
+		return account.Identity{}, false
 	}
-	return true
+	return id, true
+}
+
+func (s *server) requireOwnSignIn(w http.ResponseWriter, r *http.Request, p store.Player) (account.Identity, bool) {
+	if p.Kind != store.KindUser {
+		writeError(w, http.StatusForbidden, apigen.ErrorCodeNotAnAccount, "only an account can do this")
+		return account.Identity{}, false
+	}
+	id, ok := s.verifyFirebase(w, r)
+	if !ok {
+		return account.Identity{}, false
+	}
+	if p.FirebaseUID == nil || id.UID != *p.FirebaseUID {
+		writeError(w, http.StatusForbidden, apigen.ErrorCodeWrongAccount, "the Firebase ID token belongs to another account")
+		return account.Identity{}, false
+	}
+	return id, true
 }

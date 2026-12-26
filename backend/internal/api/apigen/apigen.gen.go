@@ -24,10 +24,13 @@ const (
 	ErrorCodeBioNotAllowed         ErrorCode = "bio_not_allowed"
 	ErrorCodeBodyTooLarge          ErrorCode = "body_too_large"
 	ErrorCodeCaptchaFailed         ErrorCode = "captcha_failed"
+	ErrorCodeEmailTaken            ErrorCode = "email_taken"
+	ErrorCodeEmailUnavailable      ErrorCode = "email_unavailable"
 	ErrorCodeForbiddenOrigin       ErrorCode = "forbidden_origin"
 	ErrorCodeImplausibleResult     ErrorCode = "implausible_result"
 	ErrorCodeInternal              ErrorCode = "internal"
 	ErrorCodeInvalidBio            ErrorCode = "invalid_bio"
+	ErrorCodeInvalidEmail          ErrorCode = "invalid_email"
 	ErrorCodeInvalidEvents         ErrorCode = "invalid_events"
 	ErrorCodeInvalidFirebaseToken  ErrorCode = "invalid_firebase_token"
 	ErrorCodeInvalidGithub         ErrorCode = "invalid_github"
@@ -77,6 +80,10 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case ErrorCodeCaptchaFailed:
 		return true
+	case ErrorCodeEmailTaken:
+		return true
+	case ErrorCodeEmailUnavailable:
+		return true
 	case ErrorCodeForbiddenOrigin:
 		return true
 	case ErrorCodeImplausibleResult:
@@ -84,6 +91,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeInternal:
 		return true
 	case ErrorCodeInvalidBio:
+		return true
+	case ErrorCodeInvalidEmail:
 		return true
 	case ErrorCodeInvalidEvents:
 		return true
@@ -309,6 +318,11 @@ type Details struct {
 	X string `json:"x"`
 }
 
+// EmailChange defines model for EmailChange.
+type EmailChange struct {
+	Email string `json:"email"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    ErrorCode `json:"code"`
@@ -372,6 +386,12 @@ type NextRaceTitle struct {
 
 	// Title The name of the rating's band: under 900, from 900, from 1050, from 1250, and from 1500.
 	Title RaceTitle `json:"title"`
+}
+
+// PasswordReset defines model for PasswordReset.
+type PasswordReset struct {
+	CaptchaToken string `json:"captchaToken"`
+	Email        string `json:"email"`
 }
 
 // Place defines model for Place.
@@ -659,8 +679,14 @@ type UpdateMeJSONRequestBody = UpdateMe
 // SetDetailsJSONRequestBody defines body for SetDetails for application/json ContentType.
 type SetDetailsJSONRequestBody = Details
 
+// SendEmailChangeJSONRequestBody defines body for SendEmailChange for application/json ContentType.
+type SendEmailChangeJSONRequestBody = EmailChange
+
 // SettleGuestResultJSONRequestBody defines body for SettleGuestResult for application/json ContentType.
 type SettleGuestResultJSONRequestBody = GuestResultChoice
+
+// SendPasswordResetJSONRequestBody defines body for SendPasswordReset for application/json ContentType.
+type SendPasswordResetJSONRequestBody = PasswordReset
 
 // SubmitResultJSONRequestBody defines body for SubmitResult for application/json ContentType.
 type SubmitResultJSONRequestBody = NewResult
@@ -694,6 +720,9 @@ type ServerInterface interface {
 	// SetDetails Set the account's bio and links
 	// (PUT /v1/me/details)
 	SetDetails(w http.ResponseWriter, r *http.Request)
+	// SendEmailChange Send a link that changes the account's email
+	// (POST /v1/me/email-change)
+	SendEmailChange(w http.ResponseWriter, r *http.Request)
 	// SettleGuestResult Keep or discard the guest result offered at sign-in
 	// (POST /v1/me/guest-result)
 	SettleGuestResult(w http.ResponseWriter, r *http.Request)
@@ -703,6 +732,12 @@ type ServerInterface interface {
 	// SignOutEverywhere End every session of the account
 	// (POST /v1/me/sign-out-everywhere)
 	SignOutEverywhere(w http.ResponseWriter, r *http.Request)
+	// SendVerificationEmail Send the account a link that confirms its email
+	// (POST /v1/me/verification-email)
+	SendVerificationEmail(w http.ResponseWriter, r *http.Request)
+	// SendPasswordReset Send a link that sets a new password
+	// (POST /v1/password-reset)
+	SendPasswordReset(w http.ResponseWriter, r *http.Request)
 	// GetProfile An account's public profile
 	// (GET /v1/players/{name})
 	GetProfile(w http.ResponseWriter, r *http.Request, name string)
@@ -945,6 +980,20 @@ func (siw *ServerInterfaceWrapper) SetDetails(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// SendEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) SendEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SettleGuestResult operation middleware
 func (siw *ServerInterfaceWrapper) SettleGuestResult(w http.ResponseWriter, r *http.Request) {
 
@@ -1036,6 +1085,34 @@ func (siw *ServerInterfaceWrapper) SignOutEverywhere(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutEverywhere(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendVerificationEmail operation middleware
+func (siw *ServerInterfaceWrapper) SendVerificationEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendVerificationEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendPasswordReset operation middleware
+func (siw *ServerInterfaceWrapper) SendPasswordReset(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendPasswordReset(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1463,6 +1540,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/guest-result", wrapper.SettleGuestResult)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/me/details", wrapper.SetDetails)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/sign-out-everywhere", wrapper.SignOutEverywhere)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/verification-email", wrapper.SendVerificationEmail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/me/email-change", wrapper.SendEmailChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/password-reset", wrapper.SendPasswordReset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/usernames/{name}", wrapper.CheckUsername)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/players/{name}", wrapper.GetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/leaderboards/{mode}/{length}", wrapper.GetLeaderboard)

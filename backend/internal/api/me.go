@@ -112,8 +112,10 @@ func (s *server) DeleteMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	isAccount := p.Kind == store.KindUser
-	if isAccount && !s.requireRecentSignIn(w, r, p) {
-		return
+	if isAccount {
+		if _, ok := s.requireRecentSignIn(w, r, p); !ok {
+			return
+		}
 	}
 	s.games.SignOut(p.ID)
 	if err := s.store.DeletePlayer(r.Context(), p.ID); err != nil && !errors.Is(err, store.ErrNotFound) {

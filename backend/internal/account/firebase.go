@@ -13,6 +13,7 @@ import (
 
 type Identity struct {
 	UID        string
+	Email      string
 	Provider   string
 	SignedInAt time.Time
 }
@@ -53,8 +54,10 @@ func (f *Firebase) Verify(ctx context.Context, idToken string) (Identity, error)
 	case err != nil:
 		return Identity{}, fmt.Errorf("verify a sign-in token: %w", err)
 	}
+	email, _ := token.Claims["email"].(string)
 	return Identity{
 		UID:        token.UID,
+		Email:      email,
 		Provider:   token.Firebase.SignInProvider,
 		SignedInAt: time.Unix(token.AuthTime, 0),
 	}, nil

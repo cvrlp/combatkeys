@@ -1,6 +1,6 @@
 # 8. Accounts through Firebase
 
-**Status:** Accepted
+**Status:** Accepted. The parts about emails were replaced by [ADR 13](0013-account-emails.md).
 
 ## Context
 

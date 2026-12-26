@@ -1,0 +1,7 @@
+{{.Heading}}
+
+Open the link {{.Before}} {{.Address}}{{.After}}
+
+{{.Link}}
+
+{{.Footer}}

@@ -20,6 +20,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/captcha"
 	"github.com/cvrlp/combatkeys/backend/internal/frontdoor"
 	"github.com/cvrlp/combatkeys/backend/internal/game"
+	"github.com/cvrlp/combatkeys/backend/internal/mail"
 	"github.com/cvrlp/combatkeys/backend/internal/results"
 	"github.com/cvrlp/combatkeys/backend/internal/retention"
 	"github.com/cvrlp/combatkeys/backend/internal/store"
@@ -87,6 +88,11 @@ func run(ctx context.Context, getenv func(string) string, stdout io.Writer) erro
 	}
 	if cfg.clientIPHeader != "" {
 		apiConfig.Visitor = visitors.Address
+	}
+	if cfg.mail == (mail.Settings{}) {
+		logger.Warn("SMTP_PASSWORD is not set, so Firebase sends its own plain account emails")
+	} else {
+		apiConfig.Mailer = mail.NewSender(cfg.mail)
 	}
 	handler := api.NewHandler(st, games, apiConfig, logger)
 	if cfg.siteURL != nil {

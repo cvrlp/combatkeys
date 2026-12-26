@@ -14,7 +14,7 @@ The rules of the game were spread over the server. The database package also ran
   |---|---|---|
   | Entry points | `api`, `game`, `admin`, `frontdoor`, `retention`, `visitor` | Take a request, a race or a timer, and answer it |
   | Results | `results` | Decide what a finished test or race is worth |
-  | Storage and outside services | `store`, `account`, `captcha` | Talk to Postgres, Firebase and Cloudflare |
+  | Storage and outside services | `store`, `account`, `captcha`, `mail` | Talk to Postgres, Firebase, Cloudflare and the mail server |
   | Rules | `engine`, `content`, `cheat`, `rating`, `player` | Plain calculations, without libraries, network or files |
 
 - **`results` decides what counts.** It scores a finished test from its keystrokes, refuses impossible ones, runs the cheat check and works out the new ratings. `api` turns its answers into HTTP. `game` still referees a race key by key while it runs, and hands the finished race to `results`.

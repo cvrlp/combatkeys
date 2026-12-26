@@ -39,7 +39,7 @@ func passes(h http.Handler, visitor, method, path string) (n int, refused *httpt
 
 func TestMakingThingsIsLimited(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/v1/session", "/v1/account", "/v1/sign-in", "/v1/rooms", "/v1/quick-race"} {
+	for _, path := range []string{"/v1/session", "/v1/account", "/v1/sign-in", "/v1/rooms", "/v1/quick-race", "/v1/password-reset", "/v1/me/verification-email", "/v1/me/email-change"} {
 		synctest.Test(t, func(t *testing.T) {
 			h := limited()
 			n, refused := passes(h, "ann", http.MethodPost, path)
@@ -148,8 +148,80 @@ func TestUnusedBucketsAreRemoved(t *testing.T) {
 		b.take("still here")
 		time.Sleep(6 * time.Minute)
 		b.take("new")
-		if len(b.byVisitor) != 2 {
-			t.Errorf("%d buckets kept, want only the 2 used in the last 10 minutes", len(b.byVisitor))
+		if len(b.byKey) != 2 {
+			t.Errorf("%d buckets kept, want only the 2 used in the last 10 minutes", len(b.byKey))
+		}
+	})
+}
+
+func TestEmailsToOneAddressAreLimited(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		limits := newEmailLimits()
+		send := func(address string) int {
+			n := 0
+			for wait, _ := limits.take(address); wait == 0 && n < 1000; wait, _ = limits.take(address) {
+				n++
+			}
+			return n
+		}
+		if n := send("ann@example.com"); n != 3 {
+			t.Errorf("%d emails at once, want 3", n)
+		}
+		if n := send("Ann@Example.com"); n != 0 {
+			t.Errorf("%d more with other capitals, want 0", n)
+		}
+		if n := send("bob@example.com"); n != 3 {
+			t.Errorf("bob got %d, want 3", n)
+		}
+		time.Sleep(11 * time.Minute)
+		if n := send("ann@example.com"); n != 1 {
+			t.Errorf("%d more after 11 minutes, want 1", n)
+		}
+	})
+}
+
+func TestAllEmailsStayUnderTheMailboxLimit(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		limits := newEmailLimits()
+		sent, asked := 0, 0
+		var last bool
+		for range 24 * 60 {
+			for range 5 {
+				asked++
+				var wait time.Duration
+				if wait, last = limits.take(fmt.Sprint(asked)); wait == 0 {
+					sent++
+				}
+			}
+			time.Sleep(time.Minute)
+		}
+		if sent < 400 || sent > 480 {
+			t.Errorf("%d emails in a day, want 400 to 480, because Gmail stops at 500", sent)
+		}
+		if !last {
+			t.Error("the refusal doesn't say that every email is held back")
+		}
+	})
+}
+
+func TestTheEmailLimitSurvivesAQuietHour(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		limits := newEmailLimits()
+		for i := range 100 {
+			limits.take(fmt.Sprint("first", i))
+		}
+		time.Sleep(time.Hour)
+		sent := 0
+		for i := range 100 {
+			if wait, _ := limits.take(fmt.Sprint("second", i)); wait == 0 {
+				sent++
+			}
+		}
+		if sent != 15 {
+			t.Errorf("%d emails after a quiet hour, want 15", sent)
 		}
 	})
 }

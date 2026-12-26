@@ -24,7 +24,7 @@ var layers = []struct {
 	packages []string
 }{
 	{"rules", []string{"cheat", "content", "engine", "player", "rating"}},
-	{"storage and outside services", []string{"account", "captcha", "store"}},
+	{"storage and outside services", []string{"account", "captcha", "mail", "store"}},
 	{"results", []string{"results"}},
 	{"entry points", []string{"admin", "api", "frontdoor", "game", "retention", "visitor"}},
 }

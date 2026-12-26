@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/cvrlp/combatkeys/backend/internal/account"
+	"github.com/cvrlp/combatkeys/backend/internal/mail"
 )
 
 const serviceAccount = `{"type":"service_account","project_id":"combatkeys"}`
@@ -50,6 +51,9 @@ func TestLoadConfig(t *testing.T) {
 		"FIREBASE_PROJECT_ID":      "combatkeys",
 		"FIREBASE_SERVICE_ACCOUNT": serviceAccount,
 		"TURNSTILE_SECRET":         "real-secret",
+		"SMTP_ADDRESS":             "smtp.example.com:587",
+		"SMTP_USERNAME":            "support@example.com",
+		"SMTP_PASSWORD":            "app-password",
 		"SENTRY_DSN":               "https://public@o1.ingest.sentry.io/2",
 		"FLY_IMAGE_REF":            "registry.fly.io/combatkeys:deployment-1",
 	}))
@@ -61,6 +65,7 @@ func TestLoadConfig(t *testing.T) {
 		logLevel:        slog.LevelDebug,
 		firebase:        account.Settings{ProjectID: "combatkeys", ServiceAccount: serviceAccount},
 		turnstileSecret: "real-secret",
+		mail:            mail.Settings{Address: "smtp.example.com:587", Username: "support@example.com", Password: "app-password"},
 		sentryDSN:       "https://public@o1.ingest.sentry.io/2",
 		release:         "registry.fly.io/combatkeys:deployment-1",
 	}
@@ -86,6 +91,7 @@ func TestLoadConfigRefusesUnsafeAccountSettings(t *testing.T) {
 		mention string
 	}{
 		"no project":                       {map[string]string{"FIREBASE_PROJECT_ID": ""}, "FIREBASE_PROJECT_ID is not set"},
+		"a password with no mail server":   {map[string]string{"SMTP_PASSWORD": "app-password"}, "SMTP_ADDRESS"},
 		"no bot check secret":              {map[string]string{"TURNSTILE_SECRET": ""}, "TURNSTILE_SECRET is not set"},
 		"no emulator and no key":           {map[string]string{"FIREBASE_AUTH_EMULATOR_HOST": ""}, "FIREBASE_SERVICE_ACCOUNT is not set"},
 		"the emulator and a key":           {map[string]string{"FIREBASE_SERVICE_ACCOUNT": serviceAccount}, "can't both be set"},
