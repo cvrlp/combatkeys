@@ -9,7 +9,7 @@ import (
 	"github.com/cvrlp/combatkeys/backend/internal/store/dbgen"
 )
 
-const MinTypingMs = 1_800_000
+const MinTypingMs = 300_000
 
 type LeaderboardQuery struct {
 	Mode   string

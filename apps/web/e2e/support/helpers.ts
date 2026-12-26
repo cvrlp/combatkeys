@@ -16,7 +16,7 @@ export const MAILBOX = "http://127.0.0.1:8025";
 export const PASSWORD = "Abcdef1!";
 const DUMMY_CAPTCHA_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const PERSON_GAPS_MS = [45, 80, 60, 120, 55, 95, 70];
-const LONGEST_TEST_MS = 600_000;
+const FIVE_MINUTES_MS = 300_000;
 
 export async function openTypingTest(page: Page, mode = "passage") {
   await page.context().addCookies([{ name: "mode", value: mode, domain: "localhost", path: "/" }]);
@@ -276,16 +276,14 @@ export async function saveTest(
   await saveEvents(browser, { wordTest: { mode, length, seed } }, events);
 }
 
-export async function typeForHalfAnHour(browser: APIRequestContext) {
-  for (let typedMs = 0; typedMs < 30 * 60_000; typedMs += LONGEST_TEST_MS) {
-    const { typed, test } = await randomPassage(browser);
-    const last = typed.length - 1;
-    const events = [...typed].map((key, i) => ({
-      key,
-      t: Math.round((i * LONGEST_TEST_MS) / last),
-    }));
-    await saveEvents(browser, test, events);
-  }
+export async function typeForFiveMinutes(browser: APIRequestContext) {
+  const { typed, test } = await randomPassage(browser);
+  const last = typed.length - 1;
+  const events = [...typed].map((key, i) => ({
+    key,
+    t: Math.round((i * FIVE_MINUTES_MS) / last),
+  }));
+  await saveEvents(browser, test, events);
 }
 
 export async function emailLinks(

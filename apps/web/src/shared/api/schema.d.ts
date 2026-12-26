@@ -297,7 +297,7 @@ export interface paths {
         };
         /**
          * The best result of each account for one test length
-         * @description 50 to a page, by WPM, then accuracy, then the earliest. Accounts appear after 30 minutes of typing, unless they hide themselves.
+         * @description 50 to a page, by WPM, then accuracy, then the earliest. Accounts appear after 5 minutes of typing, unless they hide themselves.
          */
         get: operations["getLeaderboard"];
         put?: never;

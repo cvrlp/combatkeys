@@ -176,7 +176,7 @@ func TestLeaderboardSkipsFailedResults(t *testing.T) {
 	wantPlaces(t, s, script)
 }
 
-func TestLeaderboardNeedsThirtyMinutes(t *testing.T) {
+func TestLeaderboardNeedsFiveMinutes(t *testing.T) {
 	t.Parallel()
 	s, pool := newStore(t)
 	syncTexts(t, s, textA)
@@ -187,10 +187,10 @@ func TestLeaderboardNeedsThirtyMinutes(t *testing.T) {
 	saveRace(t, s, newRace(finisher(ann.ID, 1, 40_000)))
 	failed := newWordsResult(ann.ID, "words", 50)
 	failed.Checks.Verdict = "too_even"
-	saveResult(t, s, scored(failed, 90, 1, 100_000))
-	removed := typedFor(t, s, ann.ID, 100_000)
+	saveResult(t, s, scored(failed, 90, 1, 50_000))
+	removed := typedFor(t, s, ann.ID, 50_000)
 	exec(t, pool, "UPDATE results SET removed_at = now() WHERE id = $1", removed.ID)
-	typedFor(t, s, ann.ID, 1_499_999)
+	typedFor(t, s, ann.ID, 99_999)
 	typedFor(t, s, newPlayer(t, s).ID, store.MinTypingMs)
 	wantLeaderboard(t, s, sixtySeconds)
 	wantPlaces(t, s, ann)

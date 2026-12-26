@@ -6,7 +6,7 @@ import {
   expectNoSidewaysScroll,
   saveTest,
   signInAs,
-  typeForHalfAnHour,
+  typeForFiveMinutes,
 } from "../support/helpers";
 
 const PAGE_SIZE = 50;
@@ -28,7 +28,7 @@ test.setTimeout(60_000);
 
 async function placedAccount(gaps: readonly number[]) {
   const account = await existingAccount();
-  await typeForHalfAnHour(account.request);
+  await typeForFiveMinutes(account.request);
   await saveTest(account.request, TIME_60, gaps);
   return account;
 }
@@ -74,7 +74,7 @@ test("the header's crown opens time 60 of all time", async ({ page }) => {
   await expect(page).toHaveTitle("Leaderboards · CombatKeys");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("leaderboards");
   await expect(page.getByRole("main")).toContainText(
-    "Accounts appear after 30 minutes of typing. Today starts at midnight Philippine time.",
+    "Accounts appear after 5 minutes of typing. Today starts at midnight Philippine time.",
   );
   await expect(page.getByRole("columnheader")).toHaveText([
     "#",

@@ -33,7 +33,7 @@ export const SETTINGS = {
   linkBlocked: "That link isn't allowed.",
   profileSaved: "Profile saved.",
   passwordSaved: "Password saved.",
-  leaderboardRule: "Accounts appear after 30 minutes of typing.",
+  leaderboardRule: "Accounts appear after 5 minutes of typing.",
   hiddenHint: "Your profile and results stay visible.",
   noResults: "No results yet.",
   saveFailed: "Couldn't save. Try again.",

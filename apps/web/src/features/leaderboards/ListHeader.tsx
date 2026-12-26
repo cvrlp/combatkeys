@@ -3,7 +3,7 @@ import { LeaderboardPicker } from "./LeaderboardPicker";
 import type { LeaderboardQuery } from "./query";
 
 const WHO_APPEARS = {
-  test: "Accounts appear after 30 minutes of typing. Today starts at midnight Philippine time.",
+  test: "Accounts appear after 5 minutes of typing. Today starts at midnight Philippine time.",
   races: "Accounts appear after 10 rated races. Quick races against other accounts are rated.",
 };
 

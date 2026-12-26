@@ -32,7 +32,7 @@ A public list also needs someone to look after it. Until there's an admin page, 
 **The lists**
 
 - There's one list for each length (15, 30 and 60 seconds; 10, 25 and 50 words), for all time and for today, which starts at midnight in Manila. Each account appears once, with its best result. The order is WPM, then accuracy, then whoever got there first, and no two accounts share a place.
-- An account is placed once it has typed for 30 minutes in total, unless it's banned or has hidden itself. Guests are never placed.
+- An account is placed once it has typed for 5 minutes in total, unless it's banned or has hidden itself. Guests are never placed. The minimum was 30 minutes until 2026-12-26, when every list on the day-old site was still empty.
 - Each request works out its list with one SQL query. There's no cache and no table of places to keep in step, so a ban, a removed result or a hidden account shows at once. Two indexes keep it quick: with 2,000 accounts and 400,000 results, a list took 37 ms and a profile's places 80 ms.
 
 **Bans and removed results**
@@ -52,11 +52,11 @@ A public list also needs someone to look after it. Until there's an admin page, 
 - The check catches simple scripts, not careful ones. A script that copies a person's uneven rhythm passes, and so does a replay of real typing. The server still can't tell whether 60 real seconds went by, and someone could still look for a seed with short words (ADR 6). The worker and the owner's eye remain the next line.
 - An honest person could fail the check without knowing why they aren't placed. The limits were set with room to spare, and they should be checked against real typing before launch.
 - A cheater can still guess. Their profile shows the failed result as their best with no place beside it, or with a lower place than it deserves.
-- Every saved result counts towards the 30 minutes, including failed and removed ones.
+- Every saved result counts towards the 5 minutes, including failed and removed ones.
 - `rescore` only checks results that have no verdict yet. If a limit or the formula changes, the old verdicts must be cleared first. It also needs the keystrokes, so only clear the verdicts of results that still have them. A result with neither stays off the lists.
 - A notice sent while the server is reconnecting to Postgres is lost. The ban still holds, because the sessions are already gone, but the banned player can finish a race that's under way.
 - Other open pages of a banned account find out at their next request.
-- A banned person can still play as a guest or make a new account, because the site doesn't track IP addresses. A new account needs 30 minutes of typing before it's placed.
+- A banned person can still play as a guest or make a new account, because the site doesn't track IP addresses. A new account needs only 5 minutes of typing before it's placed, so the minimum slows a cheater down very little. It can go up again as the site grows.
 - The rules for who is placed appear in two queries, one for the lists and one for a profile's places, because sqlc can't share part of a query. They must change together.
 - Every request does the full work. If the lists get slow, a short cache is the first thing to try, and the public endpoint needs a rate limit before launch.
 - Still to come: race ratings and their list (Phase 3.7c), the admin page after launch, and running `cmd/admin` on the host (Phase 3.5).
