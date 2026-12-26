@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectAuthEmulator, getAuth, type Auth, type User } from "firebase/auth";
 
 let auth: Auth | undefined;
 
@@ -20,4 +20,8 @@ export function firebaseAuth(): Auth {
     }
   }
   return auth;
+}
+
+export async function bearer(user: User) {
+  return { Authorization: `Bearer ${await user.getIdToken()}` };
 }

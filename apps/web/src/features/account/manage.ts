@@ -7,18 +7,17 @@ import {
   linkWithPopup,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
-  sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   unlink,
   updatePassword,
-  verifyBeforeUpdateEmail,
   type User,
 } from "firebase/auth";
 import { api } from "@/shared/api/client";
 import { knownPlayer } from "@/shared/player/session";
-import { firebaseAuth } from "./firebase";
-import { bearer, leaveAccount, signOutOfFirebase, startSession } from "./signIn";
+import { Refused } from "./emails";
+import { bearer, firebaseAuth } from "./firebase";
+import { leaveAccount, signOutOfFirebase, startSession } from "./signIn";
 import { MESSAGES, SETTINGS } from "./wording";
 
 export type Provider = "google" | "github";
@@ -46,6 +45,11 @@ const FAILURES: Record<string, string | null> = {
   "auth/email-already-in-use": MESSAGES.emailTaken,
   "auth/requires-recent-login": SETTINGS.signInAgain,
   "auth/user-disabled": MESSAGES.banned,
+  email_taken: MESSAGES.emailTaken,
+  invalid_email: MESSAGES.notAnEmail,
+  too_many_requests: MESSAGES.tooManyEmails,
+  wrong_account: SETTINGS.otherAccount,
+  account_banned: MESSAGES.banned,
 };
 
 function providerFor(provider: Provider) {
@@ -64,20 +68,21 @@ export function methodsOf(user: User): MethodId[] {
     .filter((id): id is MethodId => KNOWN_METHODS.includes(id));
 }
 
+function codeOf(error: unknown): string | null {
+  return error instanceof FirebaseError || error instanceof Refused ? error.code : null;
+}
+
 export function settingsFailure(error: unknown): string | null {
-  if (error instanceof FirebaseError && Object.hasOwn(FAILURES, error.code)) {
-    return FAILURES[error.code];
-  }
-  return SETTINGS.saveFailed;
+  const code = codeOf(error);
+  return code !== null && Object.hasOwn(FAILURES, code) ? FAILURES[code] : SETTINGS.saveFailed;
 }
 
 export async function retryAfterFreshSignIn<T>(ask: Ask, action: () => Promise<T>): Promise<T | null> {
   try {
     return await action();
   } catch (error) {
-    if (!(error instanceof FirebaseError) || error.code !== "auth/requires-recent-login") {
-      throw error;
-    }
+    const code = codeOf(error);
+    if (code !== "auth/requires-recent-login" && code !== "sign_in_too_old") throw error;
     if (!(await ask())) return null;
     return action();
   }
@@ -98,14 +103,6 @@ export async function savePassword(user: User, password: string): Promise<void> 
   }
   if (!user.email) throw new Error("the Firebase user has no email");
   await linkWithCredential(user, EmailAuthProvider.credential(user.email, password));
-}
-
-export async function changeEmail(user: User, email: string): Promise<void> {
-  await verifyBeforeUpdateEmail(user, email);
-}
-
-export async function sendVerification(user: User): Promise<void> {
-  await sendEmailVerification(user);
 }
 
 export async function reauthenticate(user: User, how: FreshSignIn): Promise<void> {

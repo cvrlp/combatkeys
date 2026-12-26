@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   API,
   PASSWORD,
-  emailLinks,
+  onlyEmailTo,
   existingAccount,
   newEmail,
   newUsername,
@@ -132,13 +132,7 @@ test("changing the password asks for a fresh sign-in when Firebase wants one, an
   await emailSection.getByLabel("new email").fill(newAddress);
   await emailSection.getByRole("button", { name: "Send link" }).click();
   await expect(emailSection).toContainText(`A link is on its way to ${newAddress}.`);
-  await expect
-    .poll(async () =>
-      (await emailLinks(email, "VERIFY_AND_CHANGE_EMAIL")).map(
-        (code: { newEmail: string }) => code.newEmail,
-      ),
-    )
-    .toEqual([newAddress]);
+  expect((await onlyEmailTo(newAddress)).subject).toBe("Confirm your new email for CombatKeys");
 
   await page.goto("/account");
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -326,7 +320,7 @@ test.describe(() => {
     const { email } = await accountInBrowser(page);
     await expect(page.getByText("Check your inbox to verify your email.")).toBeVisible();
     await page.getByRole("button", { name: "Send again" }).click();
-    await expect.poll(async () => (await emailLinks(email, "VERIFY_EMAIL")).length).toBe(1);
+    expect((await onlyEmailTo(email)).subject).toBe("Confirm your email for CombatKeys");
 
     await page.goto("/account/settings");
     const methods = section(page, "sign-in methods");

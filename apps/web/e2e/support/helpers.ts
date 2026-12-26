@@ -4,6 +4,7 @@ import {
   expect,
   request,
   type APIRequestContext,
+  type Locator,
   type Page,
   type WebSocketRoute,
 } from "@playwright/test";
@@ -11,6 +12,7 @@ import { ServerMessageSchema } from "../../src/features/race/gen/combatkeys/race
 
 export const API = process.env.API_URL ?? "http://localhost:8080";
 export const AUTH_EMULATOR = "http://127.0.0.1:9099";
+export const MAILBOX = "http://127.0.0.1:8025";
 export const PASSWORD = "Abcdef1!";
 const DUMMY_CAPTCHA_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const PERSON_GAPS_MS = [45, 80, 60, 120, 55, 95, 70];
@@ -300,6 +302,32 @@ export async function emailLinks(
     (code: { email: string; requestType: string }) =>
       code.email === email && code.requestType === requestType,
   );
+}
+
+interface Email {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+export async function emailsTo(address: string): Promise<Email[]> {
+  const mailbox = await request.newContext();
+  const emails: Email[] = await (await mailbox.get(`${MAILBOX}/messages`)).json();
+  return emails.filter(({ to }) => to === address);
+}
+
+export async function onlyEmailTo(address: string) {
+  await expect.poll(async () => (await emailsTo(address)).length).toBe(1);
+  const [{ subject, text }] = await emailsTo(address);
+  const link = /^http\S+$/m.exec(text)?.[0];
+  if (!link) throw new Error("the email has no link");
+  return { subject, link };
+}
+
+export async function waitForBotCheck(where: Page | Locator) {
+  await expect(where.getByTestId("captcha")).toHaveAttribute("data-solved", "true", {
+    timeout: 15_000,
+  });
 }
 
 export function firebaseUsersStored(page: Page) {

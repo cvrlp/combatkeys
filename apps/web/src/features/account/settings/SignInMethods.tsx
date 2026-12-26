@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
+import { changeEmail } from "@/features/account/emails";
 import { firebaseAuth } from "@/features/account/firebase";
 import {
   DONE,
   FAILURE,
-  HINT,
   INPUT,
   LABEL,
   PRIMARY,
@@ -15,7 +15,6 @@ import {
 } from "@/features/account/form";
 import {
   addProvider,
-  changeEmail,
   methodsOf,
   removeMethod,
   retryAfterFreshSignIn,
@@ -24,9 +23,9 @@ import {
   type Ask,
   type MethodId,
 } from "@/features/account/manage";
-import { PASSWORD_RULE, passwordProblem } from "@/features/account/password";
-import { PasswordInput } from "@/features/account/PasswordInput";
-import { linkSent, MESSAGES, SETTINGS } from "@/features/account/wording";
+import { NewPassword } from "@/features/account/NewPassword";
+import { PASSWORD_RULE } from "@/features/account/password";
+import { linkSent, SETTINGS } from "@/features/account/wording";
 import { SettingsSection } from "./SettingsSection";
 
 const ROWS: { method: MethodId; name: string; on: string; off: string }[] = [
@@ -34,76 +33,6 @@ const ROWS: { method: MethodId; name: string; on: string; off: string }[] = [
   { method: "github.com", name: "GitHub", on: "connected", off: "not connected" },
   { method: "password", name: "Password", on: "set", off: "not set" },
 ];
-
-interface NewPasswordProps {
-  submit: string;
-  onSave: (password: string) => Promise<boolean>;
-  onCancel: () => void;
-}
-
-function NewPassword({ submit, onSave, onCancel }: NewPasswordProps) {
-  const id = useId();
-  const [password, setPassword] = useState("");
-  const [again, setAgain] = useState("");
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const problem = passwordProblem(password);
-  const differ = again !== password;
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setTried(true);
-        if (problem || differ || busy) return;
-        setBusy(true);
-        if (!(await onSave(password))) setBusy(false);
-      }}
-    >
-      <div>
-        <label htmlFor={`${id}-new`} className={LABEL}>
-          new password
-        </label>
-        <PasswordInput
-          id={`${id}-new`}
-          required
-          autoFocus
-          autoComplete="new-password"
-          aria-invalid={tried && problem !== null}
-          aria-describedby={`${id}-rule`}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <p id={`${id}-rule`} className={`${HINT} ${tried && problem ? "text-error" : "text-muted"}`}>
-          {PASSWORD_RULE}
-        </p>
-      </div>
-      <div>
-        <label htmlFor={`${id}-again`} className={LABEL}>
-          new password again
-        </label>
-        <PasswordInput
-          id={`${id}-again`}
-          required
-          autoComplete="new-password"
-          aria-invalid={tried && differ}
-          value={again}
-          onChange={(event) => setAgain(event.target.value)}
-        />
-        {tried && differ && <p className={`${HINT} text-error`}>{MESSAGES.passwordsDiffer}</p>}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancel} className={SECONDARY}>
-          Cancel
-        </button>
-        <button type="submit" disabled={busy} className={PRIMARY}>
-          {submit}
-        </button>
-      </div>
-    </form>
-  );
-}
 
 function NewEmail({ onSend, onCancel }: { onSend: (email: string) => Promise<boolean>; onCancel: () => void }) {
   const id = useId();

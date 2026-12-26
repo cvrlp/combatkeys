@@ -38,7 +38,7 @@ Open http://localhost:3000. Use `localhost`, not `127.0.0.1`, so the browser sen
 
 | Command | What it does |
 | --- | --- |
-| `task dev` | Runs the API on port 8080 and the web app on port 3000 |
+| `task dev` | Runs the API on port 8080 and the web app on port 3000. Account emails show up at http://localhost:8025. |
 | `task test` | Runs the TypeScript and Go tests. The Go tests start their own Postgres with testcontainers. |
 | `task e2e` | Brings the database up to date, then runs the Playwright tests against the API, the web app and Postgres. It reuses `task dev` if that's running. |
 | `task generate` | Regenerates the code built from the SQL queries, the OpenAPI contract and the race protocol |

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const CONTACT_EMAIL = "combatkeys.support@gmail.com";
-const LAST_CHANGED = "22 December 2026";
+const LAST_CHANGED = "26 December 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -75,6 +75,10 @@ export default function PrivacyPage() {
             These go to Firebase, Google&apos;s sign-in service, and not into our own database. We can
             see your email address there, but never your password.
           </Item>
+          <Item label="Emails we send you.">
+            To confirm or change your address, or to reset your password. Gmail sends them, and our
+            mailbox keeps a copy.
+          </Item>
           <Item label="Technical logs.">
             Which page or action was requested, when, and what went wrong. A profile&apos;s address
             includes its username, but your email address, your network address and what you typed
@@ -111,6 +115,7 @@ export default function PrivacyPage() {
           <Item label="Keystrokes:">
             180 days at most. Runs that can appear as ghosts are kept for as long as you allow it.
           </Item>
+          <Item label="Emails we sent you:">until you ask us to delete them.</Item>
           <Item label="Everything else:">until you delete your account or ask us to delete it.</Item>
           <Item label="After you delete your account,">
             its data leaves our database at once and our backups within 14 days. Google can take up
@@ -124,9 +129,9 @@ export default function PrivacyPage() {
             sign-in, at Firebase, which also logs network addresses for a few weeks.
           </Item>
           <Item label="Other services we use:">
-            Vercel for the pages, GitHub for private backups, Sentry for error reports, and
-            Cloudflare Turnstile to keep bots from signing up. Some of them see your network
-            address.
+            Vercel for the pages, Gmail for account emails, GitHub for private backups, Sentry for
+            error reports, and Cloudflare Turnstile to keep bots from signing up. Some of them see
+            your network address.
           </Item>
         </Section>
 

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import type { User } from "firebase/auth";
+import { sendVerification } from "@/features/account/emails";
 import { FAILURE, HEADING } from "@/features/account/form";
-import { firebaseUser, methodsOf, sendVerification } from "@/features/account/manage";
+import { firebaseUser, methodsOf, settingsFailure } from "@/features/account/manage";
 import { signOut } from "@/features/account/signIn";
 import { useAccount } from "@/features/account/useAccount";
 import { SETTINGS } from "@/features/account/wording";
@@ -21,14 +22,18 @@ const ACTION =
 function VerifyEmail() {
   const [user, setUser] = useState<User | null>(null);
   const [sent, setSent] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     async function check() {
       const found = await firebaseUser().catch(() => null);
       if (!found) return;
-      await found.reload().catch(() => {});
+      try {
+        await found.reload();
+      } catch {
+        return;
+      }
       const unverified = !found.emailVerified && methodsOf(found).includes("password");
       if (live && unverified) setUser(found);
     }
@@ -41,12 +46,12 @@ function VerifyEmail() {
   if (!user) return null;
 
   async function sendAgain(to: User) {
-    setFailed(false);
+    setFailure(null);
     try {
       await sendVerification(to);
       setSent(true);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure(settingsFailure(error));
     }
   }
 
@@ -60,7 +65,7 @@ function VerifyEmail() {
           Send again
         </button>
       )}
-      {failed && <span className="ml-2 text-error">{SETTINGS.saveFailed}</span>}
+      {failure && <span className="ml-2 text-error">{failure}</span>}
     </p>
   );
 }

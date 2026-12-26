@@ -10,8 +10,8 @@ import {
   members,
   newEmail,
   newUsername,
-  emailLinks,
   firebaseUsersStored,
+  waitForBotCheck,
 } from "../support/helpers";
 
 test.describe.configure({ mode: "parallel" });
@@ -28,12 +28,6 @@ function signInSide(page: Page) {
 
 function createSide(page: Page) {
   return page.getByRole("region", { name: "create account" });
-}
-
-async function waitForBotCheck(page: Page) {
-  await expect(page.getByTestId("captcha")).toHaveAttribute("data-solved", "true", {
-    timeout: 15_000,
-  });
 }
 
 async function fillRegistration(page: Page, username: string, email: string) {
@@ -79,7 +73,6 @@ test("a guest who creates an account keeps their test, and races without the pen
   await expect(header(page).getByRole("link", { name: username })).toBeVisible();
   expect(disabledWhileSending).toBe(true);
   expect(await myResultIds(page)).toContain(result.id);
-  await expect.poll(async () => (await emailLinks(email, "VERIFY_EMAIL")).length).toBe(1);
 
   await createRoom(page);
   const me = members(page).filter({ hasText: username });
@@ -248,24 +241,6 @@ test.describe(() => {
     await page.waitForURL("/");
     await expect(header(page).getByRole("link", { name: username })).toBeVisible();
   });
-});
-
-test("forgot password sends a reset link", async ({ page }) => {
-  const email = newEmail();
-  await firebaseUser(email);
-  await page.goto("/sign-in");
-
-  await signInSide(page).getByRole("button", { name: "forgot password?" }).click();
-  const reset = page.getByRole("region", { name: "reset password" });
-  await reset.getByLabel("email").fill(email);
-  await reset.getByRole("button", { name: "Send reset link" }).click();
-
-  await expect(reset.getByRole("status")).toHaveText(
-    "If an account uses that email, a reset link is on its way.",
-  );
-  await expect.poll(async () => (await emailLinks(email, "PASSWORD_RESET")).length).toBe(1);
-  await reset.getByRole("button", { name: "back to sign in" }).click();
-  await expect(signInSide(page)).toBeVisible();
 });
 
 test("a name refused when creating the account frees the email to try again", async ({ page }) => {

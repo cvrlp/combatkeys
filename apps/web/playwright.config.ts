@@ -22,6 +22,11 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: "pnpm mailbox",
+      url: "http://127.0.0.1:8025",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: "go run ./cmd/server",
       cwd: BACKEND_DIR,
       url: "http://localhost:8080/readyz",

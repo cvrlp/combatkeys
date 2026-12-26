@@ -104,9 +104,14 @@ tasks:
     cmds:
       - pnpm exec firebase emulators:start --only auth --project demo-combatkeys
 
+  dev:mail:
+    desc: Catch the emails the API sends, and show the newest on http://localhost:8025
+    cmds:
+      - pnpm --filter web mailbox
+
   dev:
-    desc: Run the Firebase Auth Emulator, the API server and the web app together
-    deps: [dev:auth, dev:api, dev:web]
+    desc: Run the Firebase Auth Emulator, the mailbox, the API server and the web app together
+    deps: [dev:auth, dev:mail, dev:api, dev:web]
 
   e2e:
     desc: Run the end-to-end tests against the real stack

@@ -11,6 +11,9 @@ export const BACKEND_ENV = {
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID ?? "demo-combatkeys",
   FIREBASE_AUTH_EMULATOR_HOST: process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "127.0.0.1:9099",
   TURNSTILE_SECRET: process.env.TURNSTILE_SECRET ?? "1x0000000000000000000000000000000AA",
+  SMTP_ADDRESS: process.env.SMTP_ADDRESS ?? "127.0.0.1:1025",
+  SMTP_USERNAME: process.env.SMTP_USERNAME ?? "support@example.com",
+  SMTP_PASSWORD: process.env.SMTP_PASSWORD ?? "local-only",
 };
 
 async function runGo(command: string, args: string[]) {

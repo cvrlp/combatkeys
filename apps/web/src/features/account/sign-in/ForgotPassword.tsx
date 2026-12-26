@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Refused, sendPasswordReset } from "@/features/account/emails";
 import {
   FAILURE,
   HEADING,
@@ -10,22 +11,41 @@ import {
   SECTION,
   TEXT_BUTTON,
 } from "@/features/account/form";
-import { sendPasswordReset } from "@/features/account/signIn";
 import { MESSAGES } from "@/features/account/wording";
+import { useCaptcha } from "./Captcha";
+
+const REFUSALS: Partial<Record<Refused["code"], string>> = {
+  captcha_failed: MESSAGES.captchaFailed,
+  invalid_email: MESSAGES.notAnEmail,
+  too_many_requests: MESSAGES.tooManyEmails,
+};
 
 export function ForgotPassword({ onBack }: { onBack: () => void }) {
   const id = useId();
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"ready" | "sending" | "sent" | "failed">("ready");
+  const captcha = useCaptcha();
+  const [state, setState] = useState<"ready" | "sending" | "sent">("ready");
+  const [failure, setFailure] = useState<string | null>(null);
 
   async function send() {
     if (state === "sending") return;
+    setFailure(null);
+    if (!captcha.token) {
+      setState("ready");
+      setFailure(MESSAGES.captchaFailed);
+      captcha.reset();
+      return;
+    }
     setState("sending");
     try {
-      await sendPasswordReset(email.trim());
+      await sendPasswordReset(email.trim(), captcha.token);
       setState("sent");
-    } catch {
-      setState("failed");
+    } catch (error) {
+      setState("ready");
+      const refusal = error instanceof Refused ? REFUSALS[error.code] : undefined;
+      setFailure(refusal ?? MESSAGES.resetFailed);
+    } finally {
+      captcha.reset();
     }
   }
 
@@ -56,13 +76,14 @@ export function ForgotPassword({ onBack }: { onBack: () => void }) {
             className={INPUT}
           />
         </div>
+        {captcha.box}
         <div>
           <button type="submit" disabled={state === "sending"} className={`${PRIMARY} w-full`}>
             Send reset link
           </button>
-          {state === "failed" && (
+          {failure && (
             <p role="alert" className={FAILURE}>
-              Couldn&apos;t send the link. Try again.
+              {failure}
             </p>
           )}
         </div>

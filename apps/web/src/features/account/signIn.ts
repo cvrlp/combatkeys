@@ -4,8 +4,6 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   deleteUser,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as signOutOfAuth,
@@ -14,7 +12,8 @@ import {
 import type { components } from "@/shared/api/schema";
 import { api, type Result } from "@/shared/api/client";
 import { forgetPlayer, getPlayer, setPlayer } from "@/shared/player/session";
-import { firebaseAuth } from "./firebase";
+import { sendVerification } from "./emails";
+import { bearer, firebaseAuth } from "./firebase";
 import { MESSAGES, USERNAME_RULE } from "./wording";
 
 export type SignInOutcome =
@@ -51,10 +50,6 @@ function failure(error: unknown): SignInOutcome {
   return { kind: "error", message: MESSAGES.failed };
 }
 
-export async function bearer(user: User) {
-  return { Authorization: `Bearer ${await user.getIdToken()}` };
-}
-
 export async function startSession(user: User): Promise<SignInOutcome> {
   const { data, error } = await api.POST("/v1/sign-in", { headers: await bearer(user) });
   if (data) {
@@ -75,7 +70,7 @@ async function createAccount(user: User, username: string, captchaToken: string)
   if (data) {
     setPlayer(data);
     if (!user.emailVerified && user.providerData.some((p) => p.providerId === "password")) {
-      sendEmailVerification(user).catch(() => {});
+      sendVerification(user).catch(() => {});
     }
     return { kind: "signed-in", guestResult: null };
   }
@@ -166,16 +161,5 @@ export async function settleGuestResult(keep: boolean): Promise<void> {
   const { response } = await api.POST("/v1/me/guest-result", { body: { keep } });
   if (!response.ok && response.status !== 404) {
     throw new Error(`POST /v1/me/guest-result failed with ${response.status}`);
-  }
-}
-
-export async function sendPasswordReset(email: string): Promise<void> {
-  try {
-    await sendPasswordResetEmail(firebaseAuth(), email);
-  } catch (error) {
-    const unknownEmail =
-      error instanceof FirebaseError &&
-      (error.code === "auth/user-not-found" || error.code === "auth/invalid-email");
-    if (!unknownEmail) throw error;
   }
 }

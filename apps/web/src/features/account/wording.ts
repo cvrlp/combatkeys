@@ -12,6 +12,9 @@ export const MESSAGES = {
   nameBlocked: "That name isn't allowed.",
   emailsDiffer: "The emails don't match.",
   passwordsDiffer: "The passwords don't match.",
+  notAnEmail: "That isn't an email address.",
+  tooManyEmails: "Too many emails. Try again in 10 minutes.",
+  resetFailed: "Couldn't send the link. Try again.",
   resetSent: "If an account uses that email, a reset link is on its way.",
 };
 
