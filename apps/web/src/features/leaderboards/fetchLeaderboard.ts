@@ -1,5 +1,13 @@
 import type { Api, Leaderboard, RaceLeaderboard } from "@/shared/api/client";
-import type { TestQuery } from "./query";
+import type { LeaderboardQuery, TestQuery } from "./query";
+
+export type List = ({ kind: "test" } & Leaderboard) | ({ kind: "races" } & RaceLeaderboard);
+
+export async function fetchList(api: Api, query: LeaderboardQuery): Promise<List> {
+  return query.list === "races"
+    ? { kind: "races", ...(await fetchRaceLeaderboard(api, query.page)) }
+    : { kind: "test", ...(await fetchLeaderboard(api, query)) };
+}
 
 export async function fetchLeaderboard(
   api: Api,

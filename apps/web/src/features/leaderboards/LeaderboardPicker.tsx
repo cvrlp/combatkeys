@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Picker, PickerGroup, pickerOption } from "@/shared/components/Picker";
 import { WORD_MODES, fullName } from "@/shared/typing/mode";
-import { leaderboardHref, type LeaderboardQuery } from "./query";
+import { ListLink } from "./ListLink";
+import type { LeaderboardQuery } from "./query";
 
 const PERIODS = [
   { period: "all", label: "all time" },
@@ -18,15 +18,14 @@ interface OptionProps {
 
 function Option({ query, chosen, label, children }: OptionProps) {
   return (
-    <Link
-      href={leaderboardHref(query)}
-      scroll={false}
-      aria-label={label}
-      aria-current={chosen ? "true" : undefined}
+    <ListLink
+      query={query}
+      chosen={chosen}
+      label={label}
       className={`px-3 sm:px-4 ${pickerOption(chosen)}`}
     >
       {children}
-    </Link>
+    </ListLink>
   );
 }
 

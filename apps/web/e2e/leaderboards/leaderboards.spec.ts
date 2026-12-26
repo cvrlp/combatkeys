@@ -186,6 +186,18 @@ test("picking a test and a period keeps the other choice, starts at page 1 and s
   await expect(row(page, champion.username)).toBeVisible();
 });
 
+test("a list that can't be fetched says so, and Try again fetches it", async ({ page }) => {
+  await page.route(`${API}/v1/leaderboards/**`, (route) => route.abort());
+  await page.goto("/leaderboards");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Couldn't load this list.");
+  await expect(list(page, "60 seconds")).toHaveAttribute("aria-current", "true");
+
+  await page.unroute(`${API}/v1/leaderboards/**`);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(row(page, champion.username)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
 test("an empty list says so", async ({ page }) => {
   const today = await page.request.get(`${API}/v1/leaderboards/words/50?period=today`);
   const { entries } = await today.json();

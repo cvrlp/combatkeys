@@ -121,6 +121,23 @@ test.describe("before the server has answered a click", () => {
     await expect(page.getByTestId("typing-area")).toBeHidden();
   });
 
+  test("another leaderboard shows its list", async ({ page }) => {
+    await page.goto("/leaderboards");
+    const main = page.getByRole("main");
+    const list = main.getByRole("table").or(main.getByText("Nobody is on this list yet."));
+    await expect(list).toBeVisible();
+    await holdPages(page);
+    const answer = page.waitForResponse(/\/v1\/leaderboards\/words\/25/);
+    await main.getByRole("link", { name: "25 words" }).click();
+    await answer;
+    await expect(page).toHaveURL("/leaderboards?mode=words&length=25&period=all");
+    await expect(main.getByRole("link", { name: "25 words" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(list).toBeVisible();
+  });
+
   test("going back to the typing test shows the same text", async ({ page }) => {
     const { area, text } = await openTypingTest(page);
     await page.getByRole("banner").getByRole("link", { name: "Quick race" }).click();
