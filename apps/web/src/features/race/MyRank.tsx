@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useKnownPlayer } from "@/shared/player/useKnownPlayer";
 import { useProfile } from "@/shared/player/useProfile";
 import { RacePanel } from "@/shared/ranks/RacePanel";
+import { RankInfo } from "@/shared/ranks/RankInfo";
 import { RankKey } from "@/shared/ranks/RankKey";
 
 const NOTE = "text-sm text-muted";
@@ -18,7 +19,7 @@ function Panel({ children }: { children?: ReactNode }) {
   return (
     <section
       aria-label="races"
-      className="flex min-h-36 items-center gap-3 rounded-xl bg-stripe p-5 sm:gap-5"
+      className="relative flex min-h-36 items-center gap-3 rounded-xl bg-stripe p-5 sm:gap-5"
     >
       {children}
     </section>
@@ -30,7 +31,10 @@ function GuestRank() {
     <Panel>
       <RankKey title={null} className="-ml-2 size-20 sm:ml-0 sm:size-26" />
       <div className="space-y-1">
-        <p className="text-2xl">no rank yet</p>
+        <div className="flex flex-wrap items-baseline gap-x-4 sm:relative">
+          <p className="text-2xl">no rank yet</p>
+          <RankInfo />
+        </div>
         <p className={NOTE}>
           <Link href="/sign-in?next=/race" className="text-accent transition-colors hover:text-fg">
             Create an account
@@ -51,12 +55,5 @@ function AccountRank({ name }: { name: string }) {
       </Panel>
     );
   }
-  return (
-    <>
-      {profile ? <RacePanel race={profile.race} /> : <Panel />}
-      <p className={NOTE}>
-        Your rating changes when you race another account. Ghosts and guests don&apos;t count.
-      </p>
-    </>
-  );
+  return profile ? <RacePanel race={profile.race} mine /> : <Panel />;
 }

@@ -1,0 +1,11 @@
+{
+  "start": 1000,
+  "placementRaces": 10,
+  "ranks": [
+    { "title": "keystarter", "from": null },
+    { "title": "typist", "from": 900 },
+    { "title": "wordsmith", "from": 1050 },
+    { "title": "typemaster", "from": 1250 },
+    { "title": "god_of_typing", "from": 1500 }
+  ]
+}

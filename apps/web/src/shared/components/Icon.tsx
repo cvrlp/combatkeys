@@ -17,6 +17,12 @@ const SHAPES = {
   ),
   flag: <path d="M4.5 19.5v-15h15L16 9l3.5 4.5h-15" />,
   ghost: <path d="M5 20v-9a7 7 0 0 1 14 0v9l-3.5-2.5L12 20l-3.5-2.5zM9.5 11h.01M14.5 11h.01" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5h.01" />
+    </>
+  ),
   keyboard: (
     <>
       <rect x="1" y="4.5" width="22" height="15" rx="2.5" />

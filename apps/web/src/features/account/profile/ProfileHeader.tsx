@@ -30,7 +30,7 @@ function lastTests(tests: number): string {
   return tests === 1 ? "last test" : `last ${tests} tests`;
 }
 
-export function ProfileHeader({ profile }: { profile: Profile }) {
+export function ProfileHeader({ profile, mine }: { profile: Profile; mine?: boolean }) {
   const links = linksOf(profile);
   return (
     <div className="flex flex-col gap-8">
@@ -81,7 +81,7 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
           )}
         </dl>
       </div>
-      <RacePanel race={profile.race} />
+      <RacePanel race={profile.race} mine={mine} />
     </div>
   );
 }

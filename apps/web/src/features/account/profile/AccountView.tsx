@@ -89,7 +89,7 @@ export function AccountView() {
 
   return (
     <div className="flex w-full flex-col gap-10 py-10">
-      {profile && <ProfileHeader profile={profile} />}
+      {profile && <ProfileHeader profile={profile} mine />}
       {loadFailed && (
         <p role="alert" className={FAILURE}>
           {SETTINGS.loadFailed}

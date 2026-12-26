@@ -64,3 +64,9 @@ Each file: call `consistency(events, durationMs)` and compare it with `expected`
 - Count the keys other than Backspace in each full second. Consistency is `100 × (1 − standard deviation / average)` of those counts, never below 0.
 - The last part-second is left out.
 - Under 2 full seconds it's 100. With no typed keys in any full second it's 0.
+
+## Ranks
+
+`ranks/cutoffs.json` holds the race ranks: the starting rating, how many rated races come before a rank shows, and the lowest rating of each rank, lowest rank first. `from` is `null` for the lowest rank, which has no lowest rating.
+
+The server (`backend/internal/rating`) decides ranks. The web app (`apps/web/src/shared/ranks`) only shows the numbers. Both are tested against this file.

@@ -43,7 +43,8 @@ Most races on a new site are against ghosts ([ADR 5](0005-ghosts.md)) or guests,
   | 300 | 3–17% | 35–43% |
 
   The ranges come from how much a person's speed was made to vary from race to race. The number of accounts, from 30 to 1,000, made little difference.
-- The server decides the rank name from the rounded rating, so a page can't show 1050 next to the name for 1049. The browser only has the wording and the logos.
+- The server decides the rank name from the rounded rating, so a page can't show 1050 next to the name for 1049. The browser has the wording and the logos.
+- The "all ranks" box lists every rank with its ratings, so the browser also has a copy of the cutoffs, the starting rating and the 10 races. It only shows them. Both sides are tested against `spec/conformance/ranks/cutoffs.json`, so a copy that's out of date fails a test.
 - The rating and the rank name stay hidden for the first 10 rated races, because early ratings jump around. The API leaves them out too.
 - In code and in the API, `rank` already means a place on a list, so a rank name is called a `title`.
 
@@ -65,7 +66,7 @@ Most races on a new site are against ghosts ([ADR 5](0005-ghosts.md)) or guests,
 - Banning a cheater, or removing their result, doesn't give back the points they took. The history makes that possible, but nothing does it yet.
 - Someone whose honest result fails the cheat check gets no points and isn't told why, as in ADR 9.
 - The list fills slowly, because most quick races at launch are against ghosts or guests.
-- Ratings spread out the longer people play, so the top rank gets less rare. The cutoffs rest on made-up players and should be checked against real ones. They're one table in the code, and changing it renames everyone at once without touching a rating.
+- Ratings spread out the longer people play, so the top rank gets less rare. The cutoffs rest on made-up players and should be checked against real ones. They're one table on the server, and changing it renames everyone at once without touching a rating. The shared file and the browser's copy change with it.
 - There's no lowest rating. Someone who loses for many hundreds of races could drop below 0.
 - If saving a race fails, the racers still see their results, but the race is lost and no rating changes. It's written to the log and not tried again.
 - Deleting an account deletes its side of the history. The others keep their points and their own history.
