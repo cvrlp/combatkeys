@@ -14,6 +14,7 @@ import {
   members,
   openPlaces,
   openRoom,
+  openTypingTest,
   passage,
   pretendServer,
   refuse,
@@ -460,6 +461,60 @@ test("the race fits a narrow window without sideways scrolling", async ({ page: 
   await expect(host.getByTestId("race-results")).toBeVisible();
   await expect(guest.getByTestId("race-results")).toBeVisible();
   await expectNoSidewaysScroll(host, guest);
+});
+
+test("a new room is on screen before its live connection is up", async ({ page }) => {
+  await page.routeWebSocket(/\/v1\/ws$/, () => {});
+  await openTypingTest(page);
+  await page.getByRole("link", { name: "Race a friend" }).click();
+  await expect(page).toHaveURL(ROOM);
+
+  await expect(page.getByRole("heading", { name: "race your friends" })).toBeVisible();
+  await expect(members(page)).toHaveText(
+    [new RegExp(`^${await nickname(page)}.*you · host · guest$`)],
+    { timeout: 2000 },
+  );
+  await expect(openPlaces(page)).toHaveCount(7);
+  await expect(page.getByText(new URL(page.url()).pathname)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+});
+
+test("starting a race while the room still connects starts it once it can", async ({ page }) => {
+  let connect = () => {};
+  const allowed = new Promise<void>((resolve) => (connect = resolve));
+  await page.routeWebSocket(/\/v1\/ws$/, async (socket) => {
+    await allowed;
+    socket.connectToServer();
+  });
+  await openTypingTest(page);
+  await page.getByRole("link", { name: "Race a friend" }).click();
+  await page.getByTestId("start-race").click({ timeout: 2000 });
+  await expect(page.getByTestId("start-race")).toBeVisible();
+  connect();
+  await expect(page.getByTestId("countdown")).toBeVisible();
+});
+
+test("the second click of a double click on Race a friend doesn't make another room", async ({
+  page,
+}) => {
+  let made = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/v1/rooms")) made++;
+  });
+  await openTypingTest(page);
+  await page.addStyleTag({ content: ":root { --fade: 3s !important }" });
+  const friend = page.getByRole("link", { name: "Race a friend" });
+  await friend.click();
+  await expect(page).toHaveURL(ROOM);
+  const link = page.url();
+  made = 0;
+  await friend.dispatchEvent("click", { detail: 2 });
+  await page.waitForTimeout(8000);
+
+  await expect(page).toHaveURL(link);
+  await expect(page.getByText(new URL(link).pathname)).toBeVisible();
+  await expect(members(page)).toHaveCount(1);
+  expect(made).toBe(0);
 });
 
 test("Back and Forward return to the same room, and asking again makes a new one", async ({

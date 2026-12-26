@@ -10,7 +10,7 @@ import {
   type RaceStanding,
   type ServerMessage,
 } from "@/features/race/gen/combatkeys/race/v1/race_pb";
-import type { NextRaceTitle, RaceTitle } from "@/shared/api/client";
+import type { NextRaceTitle, Player, RaceTitle } from "@/shared/api/client";
 
 export interface RaceMember {
   playerId: string;
@@ -19,7 +19,7 @@ export interface RaceMember {
 
 export interface RoomMember extends RaceMember {
   guest: boolean;
-  title: RaceTitle | null;
+  title?: RaceTitle | null;
 }
 
 export interface Racer extends RaceMember {
@@ -80,6 +80,19 @@ export const initialRaceView: RaceView = {
   outcome: null,
   error: null,
 };
+
+export function newRoomView(
+  code: string,
+  { id, nickname, kind }: Pick<Player, "id" | "nickname" | "kind">,
+): RaceView {
+  return {
+    ...initialRaceView,
+    code,
+    phase: RacePhase.WAITING,
+    hostId: id,
+    members: [{ playerId: id, nickname, guest: kind === "guest" }],
+  };
+}
 
 const TITLE_OF: Record<SentTitle, RaceTitle | null> = {
   [SentTitle.UNSPECIFIED]: null,

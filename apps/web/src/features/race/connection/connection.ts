@@ -56,6 +56,7 @@ export function connectToRoom(
   let joined = false;
   let openedAt = 0;
   let lostAt: number | null = null;
+  let startOnJoin: ClientBody | null = null;
 
   const log = createKeystrokeLog((raceId, keystrokes) =>
     send({ case: "keystrokeBatch", value: { raceId, keystrokes } }),
@@ -121,6 +122,8 @@ export function connectToRoom(
     lostAt = null;
     onJoin({ playerId, clockOffset });
     send({ case: "joinRoom", value: { code } });
+    if (startOnJoin) send(startOnJoin);
+    startOnJoin = null;
     schedule(ping, PING_MS);
   }
 
@@ -171,7 +174,9 @@ export function connectToRoom(
 
   return {
     start: (withGhosts) => {
-      if (joined) send({ case: "ready", value: { withGhosts } });
+      const ready: ClientBody = { case: "ready", value: { withGhosts } };
+      if (joined) send(ready);
+      else if (clockOffset === null) startOnJoin = ready;
     },
     sendKeystroke: log.push,
     finish: log.flush,

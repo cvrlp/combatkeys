@@ -4,11 +4,16 @@ import { KeyboardRequired } from "@/shared/typing/KeyboardRequired";
 import { PhoneInvite } from "./PhoneInvite";
 import { RaceRoom } from "./RaceRoom";
 
-export function PrivateRoom({ room: { code, host, maxPlayers } }: { room: Room }) {
+interface PrivateRoomProps {
+  room: Room;
+  justMade?: boolean;
+}
+
+export function PrivateRoom({ room: { code, host, maxPlayers }, justMade }: PrivateRoomProps) {
   return (
     <KeyboardRequired notice={<PhoneInvite host={host} code={code} />}>
       <PlayerGate>
-        <RaceRoom code={code} maxPlayers={maxPlayers} />
+        <RaceRoom code={code} maxPlayers={maxPlayers} justMade={justMade} />
       </PlayerGate>
     </KeyboardRequired>
   );

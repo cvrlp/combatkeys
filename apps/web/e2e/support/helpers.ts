@@ -103,6 +103,7 @@ export async function openRoom(page: Page, link: string) {
 
 async function enterRoom(page: Page) {
   await expect(page.getByTestId("members")).toBeVisible();
+  await expect(page.getByTestId("race-room")).toHaveAttribute("data-connection", "open");
 }
 
 export function members(page: Page) {

@@ -49,6 +49,7 @@ export function RaceScreen({ room, cannotStart, children }: RaceScreenProps) {
     <section
       data-testid="race-room"
       data-phase={PHASE_NAME[phase]}
+      data-connection={connection}
       className="flex w-full flex-1 flex-col justify-center gap-6"
     >
       {warning && <Alert>{warning}</Alert>}

@@ -140,6 +140,25 @@ describe("connectToRoom", () => {
     expect(socket.takeSent()).toMatchObject([{ case: "ready", value: { withGhosts } }]);
   });
 
+  it("starts the race once it has joined, if you asked while it was connecting", () => {
+    const { connection, socket } = connect();
+    connection.start(true);
+    socket.dispatchEvent(new Event("open"));
+    expect(socket.takeSent().map((body) => body.case)).toEqual(["hello"]);
+
+    socket.receive({ case: "welcome", value: { playerId: "me" } });
+    for (let i = 0; i < 5; i++) answerPing(socket, 5000);
+    expect(socket.takeSent()).toMatchObject([
+      { case: "joinRoom", value: { code: "K7M2QX" } },
+      { case: "ready", value: { withGhosts: true } },
+    ]);
+
+    socket.drop();
+    vi.advanceTimersByTime(1000);
+    welcomeBack();
+    expect(FakeSocket.last.takeSent().map((body) => body.case)).toEqual(["hello", "joinRoom"]);
+  });
+
   it("sends keystrokes in batches, and the last ones as soon as you finish", () => {
     const { connection, socket } = join();
     socket.receive({ case: "countdown", value: { raceId: "race-1" } });

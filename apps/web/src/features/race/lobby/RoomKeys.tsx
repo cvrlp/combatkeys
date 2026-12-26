@@ -53,11 +53,11 @@ interface MemberKeyProps {
 }
 
 function MemberKey({ member: { nickname, guest, title }, isMe, isHost }: MemberKeyProps) {
-  const rank = title ? TITLES[title] : "no rank yet";
+  const rank = title === null ? "no rank yet" : title && TITLES[title];
   const notes = [isMe && "you", isHost && "host", guest ? "guest" : rank];
   return (
     <li className={`${PLACE} ${isMe ? "text-accent" : ""}`}>
-      {guest ? <GuestKey pressed className={KEY} /> : <RankKey title={title} pressed className={KEY} />}
+      {guest ? <GuestKey pressed className={KEY} /> : <RankKey title={title ?? null} pressed className={KEY} />}
       <div className="max-w-full min-w-0 px-1 wrap-anywhere max-sm:flex-1">
         {isMe && guest ? <EditableName nickname={nickname} /> : nickname}
         <p className="mt-0.5 text-xs text-muted lowercase">{notes.filter(Boolean).join(" · ")}</p>

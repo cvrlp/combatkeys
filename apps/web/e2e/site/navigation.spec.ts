@@ -121,6 +121,13 @@ test.describe("before the server has answered a click", () => {
     await expect(page.getByTestId("typing-area")).toBeHidden();
   });
 
+  test("race a friend shows the room while the page still fades in", async ({ page }) => {
+    await openTypingTest(page);
+    await page.addStyleTag({ content: ":root { --fade: 5s !important }" });
+    await page.getByRole("banner").getByRole("link", { name: "Race a friend" }).click();
+    await expect(page.getByTestId("members")).toBeVisible({ timeout: 3000 });
+  });
+
   test("another leaderboard shows its list", async ({ page }) => {
     await page.goto("/leaderboards");
     const main = page.getByRole("main");

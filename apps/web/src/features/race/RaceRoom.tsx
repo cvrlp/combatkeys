@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { newRoomView } from "@/features/race/connection/raceState";
 import { useRaceRoom } from "@/features/race/connection/useRaceRoom";
-import { ErrorCode } from "@/features/race/gen/combatkeys/race/v1/race_pb";
+import { ErrorCode, RacePhase } from "@/features/race/gen/combatkeys/race/v1/race_pb";
 import { RaceLobby } from "@/features/race/lobby/RaceLobby";
 import { Alert } from "@/shared/components/Notice";
+import { useKnownPlayer } from "@/shared/player/useKnownPlayer";
 import { RaceScreen, SIGNED_OUT, STANDINGS_STAY } from "./RaceScreen";
 import { ROOM_GONE, UPDATING } from "./wording";
 
@@ -20,10 +22,16 @@ const CLOSED_BECAUSE: Partial<Record<ErrorCode, string>> = {
 interface RaceRoomProps {
   code: string;
   maxPlayers: number;
+  justMade?: boolean;
 }
 
-export function RaceRoom({ code, maxPlayers }: RaceRoomProps) {
-  const room = useRaceRoom(code);
+export function RaceRoom({ code, maxPlayers, justMade }: RaceRoomProps) {
+  const joined = useRaceRoom(code);
+  const player = useKnownPlayer();
+  const arriving = justMade && player && joined.view.phase === RacePhase.UNSPECIFIED;
+  const room = arriving
+    ? { ...joined, me: player.id, view: { ...newRoomView(code, player), error: joined.view.error } }
+    : joined;
   const { view, me, connection, start } = room;
   const [withGhosts, setWithGhosts] = useState(false);
   const closed = connection === "closed";

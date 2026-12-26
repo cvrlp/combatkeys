@@ -21,9 +21,9 @@ export function NavLink({ href, label, className, children }: NavLinkProps) {
       onClick={(e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.currentTarget.blur();
-        if (window.location.pathname !== href) return;
-        e.preventDefault();
-        requestRestart();
+        const here = window.location.pathname === href;
+        if (here || e.detail > 1) e.preventDefault();
+        if (here) requestRestart();
       }}
     >
       {children}

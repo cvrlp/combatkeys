@@ -6,7 +6,12 @@ import {
   RaceTitle,
   ServerMessageSchema,
 } from "@/features/race/gen/combatkeys/race/v1/race_pb";
-import { initialRaceView, reduceRace, type RaceView } from "@/features/race/connection/raceState";
+import {
+  initialRaceView,
+  newRoomView,
+  reduceRace,
+  type RaceView,
+} from "@/features/race/connection/raceState";
 
 type ServerBody = MessageInitShape<typeof ServerMessageSchema>["body"];
 
@@ -23,6 +28,23 @@ function progress(raceId: string, ...players: [id: string, length: number][]): S
 function after(view: RaceView, ...bodies: ServerBody[]): RaceView {
   return bodies.reduce((v, body) => reduceRace(v, create(ServerMessageSchema, { body })), view);
 }
+
+describe("newRoomView", () => {
+  it.each([
+    { kind: "guest" as const, guest: true },
+    { kind: "user" as const, guest: false },
+  ])("shows a $kind who just made a room as its host, alone in it", ({ kind, guest }) => {
+    const view = newRoomView("K7M2QX", { id: "ana-id", nickname: "Ana", kind });
+
+    expect(view).toEqual({
+      ...initialRaceView,
+      code: "K7M2QX",
+      phase: RacePhase.WAITING,
+      hostId: "ana-id",
+      members: [{ playerId: "ana-id", nickname: "Ana", guest, title: undefined }],
+    });
+  });
+});
 
 const ana = { playerId: "ana-id", nickname: "Ana" };
 const ben = { playerId: "ben-id", nickname: "Ben" };

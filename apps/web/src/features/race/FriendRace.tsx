@@ -13,25 +13,39 @@ const ROOMS = "/room/";
 
 export function FriendRace() {
   const path = usePathname();
+  const [lastPath, setLastPath] = useState(path);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [justMade, setJustMade] = useState<Room | null>(null);
   const [attempt, setAttempt] = useState(1);
+  const asking = !path.startsWith(ROOMS);
 
-  useEffect(() => () => setAttempt((last) => last + 1), []);
-
-  if (!path.startsWith(ROOMS)) {
-    return (
-      <Creating
-        key={attempt}
-        onCreated={(room) => {
-          setRooms([...rooms, room]);
-          window.history.replaceState(null, "", ROOMS + room.code);
-        }}
-        onTryAgain={() => setAttempt(attempt + 1)}
-      />
-    );
+  if (path !== lastPath) {
+    setLastPath(path);
+    if (asking) setJustMade(null);
   }
-  const room = rooms.find(({ code }) => path === ROOMS + code);
-  return room ? <PrivateRoom key={room.code} room={room} /> : <RoomFromServer />;
+
+  useEffect(
+    () => () => {
+      setJustMade(null);
+      setAttempt((last) => last + 1);
+    },
+    [],
+  );
+
+  const room = asking ? justMade : rooms.find(({ code }) => path === ROOMS + code);
+  if (room) return <PrivateRoom key={room.code} room={room} justMade={room === justMade} />;
+  if (!asking) return <RoomFromServer />;
+  return (
+    <Creating
+      key={attempt}
+      onCreated={(room) => {
+        setRooms([...rooms, room]);
+        setJustMade(room);
+        window.history.replaceState(null, "", ROOMS + room.code);
+      }}
+      onTryAgain={() => setAttempt(attempt + 1)}
+    />
+  );
 }
 
 interface CreatingProps {
